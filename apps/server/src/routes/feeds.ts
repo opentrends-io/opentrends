@@ -1,10 +1,8 @@
 import { Hono } from "hono";
-
 import { parseDigestEntries } from "../trends/services/digest-json";
 import {
 	getTrendsPage,
 	TopicNotFoundError,
-	TrendsSnapshotsUnavailableError,
 } from "../trends/services/get-trends-page";
 import {
 	normalizeSummaryWindow,
@@ -13,6 +11,7 @@ import {
 	TrendsSummaryPendingError,
 } from "../trends/services/get-trends-summary";
 import { normalizeTranslationLanguage } from "../trends/services/translate-news-items";
+import { TrendsSnapshotsUnavailableError } from "../trends/services/trends-snapshots-unavailable";
 import type { NewsItem, TrendsPageData } from "../trends/types";
 
 // RSS 2.0 for readers and automations: a topic's latest items across its

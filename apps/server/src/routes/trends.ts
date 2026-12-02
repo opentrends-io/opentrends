@@ -23,7 +23,6 @@ import {
 	PREVIEW_TRENDS_ITEMS_PER_SOURCE,
 	TopicNotFoundError,
 	type TrendsPageCacheStatus,
-	TrendsSnapshotsUnavailableError,
 } from "../trends/services/get-trends-page";
 import {
 	HEADER_CITATION_LIMIT,
@@ -46,6 +45,7 @@ import {
 	type TranslationMode,
 } from "../trends/services/translate-news-items";
 import { TRANSLATION_PAGE_CACHE_CONTROL } from "../trends/services/translation-http-cache";
+import { TrendsSnapshotsUnavailableError } from "../trends/services/trends-snapshots-unavailable";
 import type { TopicId } from "../trends/types";
 
 interface WaitUntilContext {

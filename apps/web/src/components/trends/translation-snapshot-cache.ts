@@ -124,7 +124,10 @@ export function applyCachedTranslations(
 					(translation.translation &&
 						translation.translation.language !== locale) ||
 					translation.originalTitle !== original.title ||
-					translation.originalDescription !== original.description ||
+					(translation.translation?.textHash && item.translation?.textHash
+						? translation.translation.textHash !== item.translation.textHash ||
+							item.translation.language !== locale
+						: translation.originalDescription !== original.description) ||
 					(item.original &&
 						(item.translation?.updatedAt ?? 0) >=
 							(translation.translation?.updatedAt ?? 0))

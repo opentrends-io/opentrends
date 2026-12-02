@@ -10,6 +10,8 @@ import {
 } from "./translation-job-store";
 import { translationPolicy } from "./translation-policy";
 
+import { TrendsSnapshotsUnavailableError } from "./trends-snapshots-unavailable";
+
 export const TRANSLATION_LANGUAGES = [
 	"en",
 	"zh",
@@ -24,6 +26,7 @@ export type TranslationLanguage = (typeof TRANSLATION_LANGUAGES)[number];
 // Kept for old callers; neither mode is allowed to generate on a read.
 export type TranslationMode = "background" | "sync";
 export interface TranslationOptions {
+	requireCacheRead?: boolean;
 	waitUntil?: (promise: Promise<unknown>) => void;
 }
 const CJK = /[\u3400-\u9fff]/;
@@ -200,17 +203,18 @@ function jobStatus(
 		: { state: "unknown", reason: "registration", nextPollAt: now + 10_000 };
 }
 
-async function boundedRead<T>(read: Promise<T>, fallback: T): Promise<T> {
+async function boundedRead<T>(read: Promise<T>): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		return await Promise.race([
 			read,
-			new Promise<T>((resolve) => {
-				timer = setTimeout(() => resolve(fallback), 3000);
+			new Promise<T>((_, reject) => {
+				timer = setTimeout(
+					() => reject(new Error("Translation read timed out")),
+					3000
+				);
 			}),
 		]);
-	} catch {
-		return fallback;
 	} finally {
 		clearTimeout(timer);
 	}
@@ -222,7 +226,7 @@ export async function translateNewsItems(
 	items: NewsItem[],
 	lang: TranslationLanguage,
 	_mode: TranslationMode = "background",
-	_options: TranslationOptions = {}
+	options: TranslationOptions = {}
 ): Promise<NewsItem[]> {
 	const pending = items.filter((item) => needsTranslation(item, lang));
 	const [rows, statuses] = pending.length
@@ -232,12 +236,15 @@ export async function translateNewsItems(
 						itemIds: pending.map((item) => item.id),
 						sourceIds: pending.map((item) => item.sourceId),
 						lang,
-					}),
-					[]
-				),
-				boundedRead(
-					readStatuses(pending, lang),
-					new Map<string, TranslationStatus>()
+					})
+				).catch((error: unknown) => {
+					if (options.requireCacheRead) {
+						throw new TrendsSnapshotsUnavailableError(error);
+					}
+					return [];
+				}),
+				boundedRead(readStatuses(pending, lang)).catch(
+					() => new Map<string, TranslationStatus>()
 				),
 			])
 		: ([[], new Map<string, TranslationStatus>()] as const);
@@ -297,7 +304,10 @@ export async function translateTrendsPage(
 	const all = page.sections.flatMap((section) =>
 		section.sources.flatMap((source) => source.items)
 	);
-	const translated = await translateNewsItems(all, lang, mode, options);
+	const translated = await translateNewsItems(all, lang, mode, {
+		...options,
+		requireCacheRead: true,
+	});
 	let index = 0;
 	return {
 		...page,

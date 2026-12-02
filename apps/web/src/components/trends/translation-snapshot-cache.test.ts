@@ -90,3 +90,33 @@ describe("translation snapshot cache", () => {
 		expect(cached.sections[0]?.sources[0]?.items[0]?.title).toBe("Updated");
 	});
 });
+
+test("slim ready titles survive full originals only for the same content hash and locale", () => {
+	const storage = new MemoryStorage();
+	const ready = page("Original", "译文");
+	const raw = page("Original");
+	const item = raw.sections[0]?.sources[0]?.items[0];
+	const saved = ready.sections[0]?.sources[0]?.items[0];
+	if (!(item && saved)) {
+		throw new Error("Missing fixture item");
+	}
+	const status = {
+		language: "zh",
+		textHash: "same",
+		checkedAt: 1,
+		state: "ready" as const,
+	};
+	saved.translation = status;
+	item.translation = { ...status, state: "unknown" };
+	item.description = "Original description omitted from ready payload";
+	storePageTranslations(ready, "zh", storage);
+	const title = () =>
+		applyCachedTranslations(raw, "zh", storage).sections[0]?.sources[0]
+			?.items[0]?.title;
+	expect(title()).toBe("译文");
+	item.translation.textHash = "changed";
+	expect(title()).toBe("Original");
+	item.description = undefined;
+	expect(title()).toBe("Original");
+	expect(applyCachedTranslations(raw, "en", storage)).toBe(raw);
+});

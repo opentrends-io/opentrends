@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { runWithWorkerBindings, type WorkerBindings } from "../../runtime";
 import type { TrendsPageData } from "../types";
@@ -40,6 +40,13 @@ test("fresh shared page picks up saved translations without rebuilding or callin
 								url: "https://example.test/1",
 								fetchedAt: now,
 							},
+							{
+								id: "2",
+								sourceId: "openai-news",
+								title: "Still pending",
+								url: "https://example.test/2",
+								fetchedAt: now,
+							},
 						],
 					},
 				],
@@ -47,6 +54,8 @@ test("fresh shared page picks up saved translations without rebuilding or callin
 		],
 	};
 	let writes = 0;
+	let unavailable = false;
+	const binding = db.binding();
 	const bindings = {
 		BETTER_AUTH_SECRET: "x".repeat(32),
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -56,7 +65,13 @@ test("fresh shared page picks up saved translations without rebuilding or callin
 		LLM_API_KEY: "test-only",
 		LLM_BASE_URL: "https://model.invalid/v1",
 		LLM_MODEL: "test",
-		DB: db.binding(),
+		DB: {
+			...binding,
+			batch: (statements: D1PreparedStatement[]) =>
+				unavailable
+					? Promise.reject(new Error("fixture storage unavailable"))
+					: binding.batch(statements),
+		},
 		HOT_CACHE: {
 			get: () =>
 				Promise.resolve({
@@ -100,6 +115,48 @@ test("fresh shared page picks up saved translations without rebuilding or callin
 			expect(
 				after.page.sections[0]?.sources[0]?.items[0]?.original?.title
 			).toBe(title);
+			unavailable = true;
+			const clock = spyOn(Date, "now").mockReturnValue(now + 12_000);
+			try {
+				const kept = await getTrendsPageWithCacheInfo("ai", "zh");
+				expect(kept.page.sections[0]?.sources[0]?.items[0]).toMatchObject({
+					title: "研究人员发布新模型",
+					translation: { state: "ready" },
+				});
+			} finally {
+				clock.mockRestore();
+			}
+			// A fresh isolate has only the raw snapshot. A failed lookup must never
+			// publish successfully read English/unknown or poison the shared cache.
+			clearTrendsPageCache();
+			await expect(getTrendsPageWithCacheInfo("ai", "zh")).rejects.toThrow();
+			const { trendsRoutes } = await import("../../routes/trends");
+			const context = {
+				waitUntil: () => undefined,
+				passThroughOnException: () => undefined,
+				props: {},
+			};
+			for (const topic of ["featured", "ai"]) {
+				for (const mode of [
+					"",
+					"&translations=sync",
+					"&translations=background",
+				]) {
+					clearTrendsPageCache();
+					unavailable = true;
+					const path = `/${topic}?items=preview&lang=zh${mode}`;
+					const read = () => trendsRoutes.request(path, {}, {}, context);
+					expect((await read()).status).toBe(503);
+					unavailable = false;
+					const response = await read();
+					expect(response.status).toBe(200);
+					const body = (await response.json()) as TrendsPageData;
+					expect(body.sections[0]?.sources[0]?.items[0]).toMatchObject({
+						title: "研究人员发布新模型",
+						translation: { state: "ready" },
+					});
+				}
+			}
 			expect(writes).toBe(0);
 			expect(db.batchedSql.some((sql) => sql.includes("source_snapshot"))).toBe(
 				false

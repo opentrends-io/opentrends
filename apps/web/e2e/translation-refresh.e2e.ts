@@ -334,3 +334,98 @@ test("network failure keeps the original, expires the spinner and bounds polling
 	).toBe(true);
 	await page.screenshot({ path: testInfo.outputPath("failure-mobile.png") });
 });
+
+const CHINESE_HEADLINE = /中文报道/;
+
+test("a slim translated list keeps every ready headline through degraded polls and a reload", async ({
+	page,
+}) => {
+	await page.clock.install();
+	const sources = ["theverge", "techcrunch", "ars", "bbc", "bloomberg"];
+	await page.route("**/api/auth/**", (route) => route.fulfill({ json: null }));
+	let degraded = false;
+	let generation = 0;
+	await page.route("**/api/trends/featured?**", (route) => {
+		generation++;
+		return route.fulfill({
+			json: {
+				id: "featured",
+				title: "精选",
+				updatedAt: generation,
+				sections: [
+					{
+						id: "news",
+						title: "News",
+						sources: sources.map((sourceId) => ({
+							sourceId,
+							title: sourceId,
+							status: "ok",
+							items: [
+								{
+									id: "same-id",
+									sourceId,
+									url: `https://example.test/${sourceId}`,
+									fetchedAt: 1,
+									title: degraded
+										? `Article ${sourceId}`
+										: `中文报道 ${sourceId}`,
+									description: degraded ? "Original description" : "报道说明",
+									...(degraded
+										? {}
+										: { original: { title: `Article ${sourceId}` } }),
+									translation: {
+										state: degraded ? "unknown" : "ready",
+										textHash: sourceId,
+										language: "zh",
+										checkedAt: 1,
+									},
+								},
+								{
+									id: "new",
+									sourceId,
+									url: `https://example.test/new-${sourceId}`,
+									fetchedAt: 1,
+									title: `Incoming ${generation}`,
+									translation: {
+										state: "unknown",
+										textHash: "new",
+										language: "zh",
+										checkedAt: 1,
+									},
+								},
+							],
+						})),
+					},
+				],
+			},
+		});
+	});
+	await page.goto("/e2e/fixtures/translation-refresh.html?state=empty");
+	const headlines = page.getByRole("link", { name: CHINESE_HEADLINE });
+	await expect(headlines).toHaveCount(sources.length);
+	const assertReady = async () => {
+		await expect(headlines).toHaveCount(sources.length);
+		await expect(headlines.locator("[data-translation-state]")).toHaveCount(0);
+	};
+	// Check the intermediate render itself; the changing control row proves
+	// the degraded response has reached the DOM before checking the titles.
+	degraded = true;
+	await page.clock.fastForward(10_000);
+	await expect(
+		page.getByText("Incoming 2", { exact: true }).first()
+	).toBeVisible();
+	await assertReady();
+	await page.reload();
+	await expect(
+		page.getByText("Incoming 3", { exact: true }).first()
+	).toBeVisible();
+	await assertReady();
+	for (let step = 0; step < 5; step++) {
+		degraded = !degraded;
+		await page.clock.fastForward(60_000);
+		await expect(
+			page.getByText(`Incoming ${step + 4}`, { exact: true }).first()
+		).toBeVisible();
+		await assertReady();
+	}
+});
