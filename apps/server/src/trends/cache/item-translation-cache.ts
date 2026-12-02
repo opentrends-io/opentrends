@@ -7,7 +7,6 @@ const { sourceItemTranslation } = schema;
 // D1 rejects statements with more than 100 bound parameters. Each exact
 // source lookup binds the language and source id before its item ids.
 const TRANSLATION_READ_PARAM_BUDGET = 90;
-const BROAD_SOURCE_READ_THRESHOLD = 8;
 
 type TranslationRow = typeof sourceItemTranslation.$inferSelect;
 
@@ -71,12 +70,6 @@ export function packTranslationReadBatches(
 	}
 
 	const itemsBySource = groupItemsBySource(sourceIds, itemIds);
-	if (itemsBySource.size > BROAD_SOURCE_READ_THRESHOLD) {
-		return chunk([...itemsBySource.keys()], TRANSLATION_READ_PARAM_BUDGET).map(
-			(batch) => ({ itemIds: [], sourceIds: batch })
-		);
-	}
-
 	const batches: TranslationReadBatch[] = [];
 	const itemBudget = TRANSLATION_READ_PARAM_BUDGET - 1;
 	for (const [sourceId, sourceItems] of itemsBySource) {

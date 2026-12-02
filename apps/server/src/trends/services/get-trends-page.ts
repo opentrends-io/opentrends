@@ -33,6 +33,8 @@ import {
 	translateTrendsPage,
 } from "./translate-news-items";
 
+import { TrendsSnapshotsUnavailableError } from "./trends-snapshots-unavailable";
+
 export type TrendsPageCacheStatus =
 	| "bypass"
 	| "hit"
@@ -62,15 +64,14 @@ const inFlightTrendsPageRefreshes = new Map<string, Promise<TrendsPageData>>();
 // can still contain English after another isolate has saved its Chinese text.
 // Reconcile only missing translations, using the read-only background path.
 // Coalesce readers of the same snapshot; never rebuild sources or call a model.
+interface TranslationRead {
+	expiresAt: number;
+	lastGood: TrendsPageData;
+	result: Promise<TrendsPageData>;
+}
 const translationReads = new WeakMap<
 	TrendsPageData,
-	Map<
-		TranslationLanguage,
-		{
-			expiresAt: number;
-			result: Promise<TrendsPageData>;
-		}
-	>
+	Map<TranslationLanguage, TranslationRead>
 >();
 
 function refreshCachedTranslations(
@@ -80,13 +81,41 @@ function refreshCachedTranslations(
 	if (!hasPendingTranslations(page, lang)) {
 		return Promise.resolve(page);
 	}
-	const reads = translationReads.get(page) ?? new Map();
+	const reads =
+		translationReads.get(page) ??
+		new Map<TranslationLanguage, TranslationRead>();
 	const existing = reads.get(lang);
 	if (existing && existing.expiresAt > Date.now()) {
 		return existing.result;
 	}
-	const result = translateTrendsPage(page, lang, "background");
-	reads.set(lang, { expiresAt: Date.now() + 10_000, result });
+	const lastGood = existing?.lastGood ?? page;
+	const result = translateTrendsPage(lastGood, lang, "background")
+		.then((updated) => {
+			entry.lastGood = updated;
+			return updated;
+		})
+		.catch((error: unknown) => {
+			if (
+				error instanceof TrendsSnapshotsUnavailableError &&
+				lastGood.sections.some((section) =>
+					section.sources.some((source) =>
+						source.items.some((item) => item.original)
+					)
+				)
+			) {
+				return lastGood;
+			}
+			if (reads.get(lang) === entry) {
+				reads.delete(lang);
+			}
+			throw error;
+		});
+	const entry: TranslationRead = {
+		expiresAt: Date.now() + 10_000,
+		lastGood,
+		result,
+	};
+	reads.set(lang, entry);
 	translationReads.set(page, reads);
 	return result;
 }
@@ -104,14 +133,6 @@ export class TopicNotFoundError extends Error {
 	constructor(topic: string) {
 		super(`Unknown trends topic: ${topic}`);
 		this.name = "TopicNotFoundError";
-	}
-}
-
-export class TrendsSnapshotsUnavailableError extends Error {
-	constructor(cause: unknown) {
-		super("Trends source snapshots are temporarily unavailable.");
-		this.name = "TrendsSnapshotsUnavailableError";
-		this.cause = cause;
 	}
 }
 

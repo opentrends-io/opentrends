@@ -33,12 +33,15 @@ describe("item translation cache reads", () => {
 				batch.sourceIds.length + batch.itemIds.length + 1
 			).toBeLessThanOrEqual(D1_BOUND_PARAMETER_LIMIT);
 		}
-		expect(batches).toEqual([
-			{
-				itemIds: [],
-				sourceIds: Array.from({ length: 77 }, (_, i) => `source-${i}`),
-			},
-		]);
+		expect(batches.flatMap((batch) => batch.itemIds)).toEqual(itemIds);
+		for (const batch of batches) {
+			expect(batch.sourceIds).toHaveLength(1);
+			expect(
+				batch.itemIds.every((id) =>
+					id.startsWith(`item-${batch.sourceIds[0]?.slice(7)}-`)
+				)
+			).toBe(true);
+		}
 	});
 
 	test("splits a single source with more items than one statement can bind", async () => {

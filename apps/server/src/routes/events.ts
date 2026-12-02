@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-
 import { EventEmbeddingNotConfiguredError } from "../trends/services/event-embedding";
 import {
 	type EventFeedView,
@@ -7,14 +6,12 @@ import {
 	getEventFeed,
 } from "../trends/services/event-feed";
 import { getEventStories } from "../trends/services/event-stories";
-import {
-	TopicNotFoundError,
-	TrendsSnapshotsUnavailableError,
-} from "../trends/services/get-trends-page";
+import { TopicNotFoundError } from "../trends/services/get-trends-page";
 import {
 	normalizeTranslationLanguage,
 	type TranslationMode,
 } from "../trends/services/translate-news-items";
+import { TrendsSnapshotsUnavailableError } from "../trends/services/trends-snapshots-unavailable";
 
 interface WaitUntilContext {
 	executionCtx?: {
