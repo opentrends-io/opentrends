@@ -25,7 +25,7 @@ function PrivacyPage() {
 					Privacy Policy / 隐私政策
 				</h1>
 				<p className="mt-3 text-[var(--text-secondary)] text-sm">
-					Last updated / 最近更新：2026-09-29
+					Last updated / 最近更新：2026-12-03
 				</p>
 			</header>
 
@@ -67,6 +67,14 @@ function PrivacyPage() {
 					Our GA4 loader does not run when it detects a DNT/GPC signal or a
 					previously recorded denial. This statement does not claim the same
 					behavior for Ahrefs or infrastructure logs.
+				</p>
+				<p>
+					Through GA4 we record which pages are opened, how long they stay in
+					view, how far they are scrolled, which controls are used (for example
+					a layout switch, a summary&apos;s share button or the language menu),
+					and which links to other sites are followed, recorded by the
+					link&apos;s address without its query. We do not record what you type,
+					your searches, form contents or your account details.
 				</p>
 				<h3 className="font-semibold">Retention and your choices</h3>
 				<p>
@@ -120,6 +128,10 @@ function PrivacyPage() {
 					GA4 加载器检测到 DNT/GPC
 					信号或已记录的拒绝选择时不会运行；这一说明不代表 Ahrefs
 					或基础设施日志具有完全相同的行为。
+				</p>
+				<p>
+					通过
+					GA4，我们记录打开了哪些页面、页面停留多久、滚动到多深、用了哪些控件（例如切换布局、摘要的分享按钮、语言菜单），以及点开了哪些指向其他网站的链接（只记链接地址，不含问号后的参数）。我们不记录你输入的文字、搜索内容、表单内容或账户信息。
 				</p>
 				<h3 className="font-semibold">保留与选择</h3>
 				<p>

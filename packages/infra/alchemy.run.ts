@@ -210,6 +210,12 @@ export const web = await TanStackStart("web", {
 		...(process.env.VITE_AI_EVENTS_URL
 			? { VITE_AI_EVENTS_URL: alchemy.env.VITE_AI_EVENTS_URL }
 			: {}),
+		...(process.env.VITE_GA_MEASUREMENT_ID
+			? { VITE_GA_MEASUREMENT_ID: alchemy.env.VITE_GA_MEASUREMENT_ID }
+			: {}),
+		...(process.env.VITE_AHREFS_ANALYTICS_KEY
+			? { VITE_AHREFS_ANALYTICS_KEY: alchemy.env.VITE_AHREFS_ANALYTICS_KEY }
+			: {}),
 	},
 });
 

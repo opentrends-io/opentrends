@@ -95,6 +95,7 @@ function AccountMenu() {
 						buttonVariants({ size: "sm", variant: "outline" }),
 						"h-7 border-[var(--border-default)] bg-transparent px-2.5 text-[var(--text-primary)] hover:bg-[var(--state-hover-subtle)]"
 					)}
+					data-analytics="open_sign_in"
 					onClick={() => setSignInOpen(true)}
 					type="button"
 				>
@@ -346,6 +347,7 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 					{aiEventsUrl ? (
 						<a
 							className={segmentClassName}
+							data-analytics="open_ai_events"
 							href={aiEventsUrl}
 							title={t("nav.aiEventsTitle")}
 						>

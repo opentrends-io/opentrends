@@ -14,6 +14,7 @@ import {
 	GITHUB_REPOSITORY_URL,
 	type GitHubRepositoryStats,
 } from "@/functions/get-github-repository-stats";
+import { AHREFS_ANALYTICS, GA_LOADER } from "@/lib/analytics";
 import { HTML_LANG, isLocale, useLocale } from "@/lib/i18n";
 import { buildSeo } from "@/lib/seo";
 import type { orpc } from "@/utils/orpc";
@@ -27,8 +28,6 @@ export interface RouterAppContext {
 	queryClient: QueryClient;
 }
 
-const AHREFS_ANALYTICS_KEY = "aqTYEDbRyZ9C1uHShFzNnw";
-const AHREFS_ANALYTICS_SRC = "https://analytics.ahrefs.com/analytics.js";
 const RouterDevtools = import.meta.env.DEV
 	? lazy(() =>
 			import("@tanstack/react-router-devtools").then((module) => ({
@@ -99,18 +98,25 @@ function RootDocument() {
 					}}
 					type="application/ld+json"
 				/>
-				<script
-					data-ga-id="G-XJR14VWEGN"
-					data-hosts="opentrends.io,www.opentrends.io"
-					data-site="opentrends"
-					defer
-					src="/dc-analytics.js"
-				/>
-				<script
-					async
-					data-key={AHREFS_ANALYTICS_KEY}
-					src={AHREFS_ANALYTICS_SRC}
-				/>
+				{GA_LOADER ? (
+					<script
+						data-events="on"
+						data-ga-id={GA_LOADER.id}
+						data-hosts={GA_LOADER.hosts}
+						data-max-commands={GA_LOADER.maxCommands}
+						data-paths="full"
+						data-site="opentrends"
+						defer
+						src="/dc-analytics.js"
+					/>
+				) : null}
+				{AHREFS_ANALYTICS ? (
+					<script
+						async
+						data-key={AHREFS_ANALYTICS.key}
+						src={AHREFS_ANALYTICS.src}
+					/>
+				) : null}
 			</head>
 			<body
 				className="bg-[var(--surface-app)] text-foreground"

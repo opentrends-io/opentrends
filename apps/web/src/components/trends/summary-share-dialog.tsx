@@ -180,6 +180,8 @@ export function SummaryShareDialog({
 				<div className="flex items-center justify-end gap-2 border-[var(--border-default)] border-t px-3 py-2">
 					{canCopyImages() ? (
 						<Button
+							data-analytics="share_summary"
+							data-analytics-choice="copy"
 							disabled={state.status !== "ready"}
 							onClick={handleCopy}
 							size="sm"
@@ -192,6 +194,8 @@ export function SummaryShareDialog({
 					{state.status === "ready" ? (
 						<a
 							className="inline-flex h-7 items-center gap-1 bg-[var(--accent-blue)] px-2.5 text-[12px] text-white transition-colors hover:bg-[var(--accent-blue-hover)] [&_svg]:size-3.5"
+							data-analytics="share_summary"
+							data-analytics-choice="download"
 							download={fileName}
 							href={state.url}
 						>

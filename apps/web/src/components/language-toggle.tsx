@@ -68,6 +68,8 @@ export default function LanguageToggle() {
 					const active = current === locale;
 					return (
 						<DropdownMenuItem
+							data-analytics="change_language"
+							data-analytics-choice={locale}
 							key={locale}
 							onClick={() => {
 								if (active) {

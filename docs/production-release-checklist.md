@@ -14,7 +14,7 @@
 - [ ] 定向测试覆盖布局保存、摘要十条 SSR 与折叠、404、静态来源目录、事件聚类反例、翻译缓存及重试。
 - [ ] 候选冻结后一次 `bun test`、`bun x ultracite check`、Web/Server `tsc --noEmit`、前后端构建与浏览器回归。
 - [ ] 核对 `.env.local` 等没有覆盖构建变量；不打印凭据。
-- [ ] Web 构建使用 `VITE_SITE_URL=https://opentrends.io`、`VITE_SERVER_URL=https://api.opentrends.io`、`VITE_AI_EVENTS_URL=https://aievents.yytyyf.com/`（漏了顶栏「活动」会消失），Worker 为 `opentrends-web-production`、API 绑定为 `opentrends-api-production`。
+- [ ] Web 构建使用 `VITE_SITE_URL=https://opentrends.io`、`VITE_SERVER_URL=https://api.opentrends.io`，以及只属于官网的三项：`VITE_AI_EVENTS_URL=https://aievents.yytyyf.com/?utm_source=opentrends&utm_medium=nav`（漏了顶栏「活动」会消失）、`VITE_GA_MEASUREMENT_ID=G-XJR14VWEGN`、`VITE_AHREFS_ANALYTICS_KEY=aqTYEDbRyZ9C1uHShFzNnw`（漏了网站统计会停）。构建后在产物里确认三项都在；Worker 为 `opentrends-web-production`、API 绑定为 `opentrends-api-production`。
 - [ ] 生产模型必须匹配 `packages/infra/src/production-model-policy.ts`；摘要与翻译为批准的 Qwen3-30B，不从 Preview 或历史配置盲拷贝。
 - [ ] 上传不等于上线。API 上传后先运行 `bun run deploy:production:api <candidate-version>`；获授权后用 `--deploy --expected-current <active-version>` 切流量并读回。不得绕过校验使用裸部署命令。
 - [ ] 不运行未经核对的全栈 Alchemy 部署，不重新创建资源、不改变 cron/queue/Secrets；Web 独立上传与切换。

@@ -105,6 +105,10 @@ Alchemy injects `VITE_SERVER_URL` into the web app. Optionally configure:
 - `VITE_SITE_URL`
 - `VITE_AI_EVENTS_URL`: an AI events calendar linked from the header for
   Chinese readers. Unset, the header has no events link.
+- `VITE_GA_MEASUREMENT_ID`, `VITE_AHREFS_ANALYTICS_KEY`: site analytics.
+  Unset, no analytics script is loaded. GA4 runs only on the host of
+  `VITE_SITE_URL` and skips visitors who send Do Not Track or Global Privacy
+  Control.
 
 ## Caching
 

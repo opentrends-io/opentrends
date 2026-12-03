@@ -98,6 +98,8 @@ function Wall({
 								? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverse)]"
 								: "border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
 						)}
+						data-analytics="landing_source_filter"
+						data-analytics-choice={chip.id}
 						key={chip.id}
 						onClick={() => {
 							setFilter(chip.id);

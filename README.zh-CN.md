@@ -90,6 +90,7 @@ Alchemy 会为 Web 注入 `VITE_SERVER_URL`。按需配置：
 
 - `VITE_SITE_URL`
 - `VITE_AI_EVENTS_URL`：顶栏给中文读者的「活动」链接，指向一个 AI 活动日历。不配置就不显示。
+- `VITE_GA_MEASUREMENT_ID`、`VITE_AHREFS_ANALYTICS_KEY`：网站统计。不配置就不加载任何统计脚本。GA4 只在 `VITE_SITE_URL` 的域名上运行，访客开了「不要跟踪」或 GPC 时不运行。
 
 ## 缓存
 
