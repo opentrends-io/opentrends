@@ -103,6 +103,8 @@ Optional trend and summary settings include:
 Alchemy injects `VITE_SERVER_URL` into the web app. Optionally configure:
 
 - `VITE_SITE_URL`
+- `VITE_AI_EVENTS_URL`: an AI events calendar linked from the header for
+  Chinese readers. Unset, the header has no events link.
 
 ## Caching
 

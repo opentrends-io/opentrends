@@ -1,3 +1,4 @@
+import { env } from "@opentrends/env/web";
 import { buttonVariants } from "@opentrends/ui/components/button";
 import {
 	DropdownMenu,
@@ -49,10 +50,11 @@ const TOPIC_IDS = [
 	"cn",
 ] as const;
 
-// The AI events calendar, a separate site for now. Linked from the header
-// for Chinese readers only: every event it lists is in mainland China.
-// Opens in the same tab, so the two sites read as one.
-const AI_EVENTS_URL = "https://aievents.yytyyf.com/";
+// An AI events calendar run alongside the site, configured per deployment
+// with VITE_AI_EVENTS_URL; unset, the header has no events link. Shown to
+// Chinese readers only: the calendar on opentrends.io lists events in
+// mainland China. Opens in the same tab, so the two sites read as one.
+const AI_EVENTS_URL = env.VITE_AI_EVENTS_URL;
 
 const GITHUB_STATS_STALE_MS = 10 * 60_000;
 const GITHUB_STATS_GC_MS = 60 * 60_000;
@@ -251,7 +253,8 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 		? `Open OpenTrends on GitHub, ${githubStars} stars`
 		: "Open OpenTrends on GitHub";
 	const githubUrl = githubStats.data?.url ?? GITHUB_REPOSITORY_URL;
-	const showAiEvents = locale === "zh" || locale === "zh-Hant";
+	const aiEventsUrl =
+		locale === "zh" || locale === "zh-Hant" ? AI_EVENTS_URL : undefined;
 	const agentsLink = (className: string) => (
 		<Link
 			activeOptions={{ exact: false }}
@@ -337,13 +340,13 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 						aria-hidden
 						className={cn(
 							"mx-1.5 h-4 w-px shrink-0 bg-[var(--border-default)]",
-							!showAiEvents && "max-md:hidden"
+							!aiEventsUrl && "max-md:hidden"
 						)}
 					/>
-					{showAiEvents ? (
+					{aiEventsUrl ? (
 						<a
 							className={segmentClassName}
-							href={AI_EVENTS_URL}
+							href={aiEventsUrl}
 							title={t("nav.aiEventsTitle")}
 						>
 							{t("nav.aiEvents")}
