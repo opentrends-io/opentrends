@@ -71,7 +71,7 @@ const EN: LandingStrings = {
 	eyebrow: "Open source · Free · No account needed",
 	heroTitle: "An information radar for people and AI.",
 	heroBody: (n) =>
-		`Only first-hand sources: company newsrooms, lab blogs and the original press. Stories several outlets report are merged into one event, every day gets a ten-line brief with its sources, and headlines are translated into your language. ${n ?? "Hundreds of"} sources, half English and half Chinese, most read straight from the publisher. Free, no account.`,
+		`Only first-hand sources: company newsrooms, lab blogs and the original press. Reports of the same story from several outlets are merged into one, every day gets a ten-line brief with its sources, and headlines are translated into your language. ${n ?? "Hundreds of"} sources, half English and half Chinese, most read straight from the publisher. Free, no account.`,
 	ctaFeed: "Open today's feed",
 	ctaAgent: "Connect Claude or Codex",
 	mcpHint: "Your AI reads the same data. One command:",
@@ -82,8 +82,8 @@ const EN: LandingStrings = {
 			body: "One card per source with its latest items; hot lists keep their own order.",
 		},
 		{
-			title: "Events",
-			body: "Stories several outlets are reporting, merged into one event with every outlet listed.",
+			title: "Stories",
+			body: "What several outlets are reporting, merged into one story with every outlet listed.",
 		},
 		{
 			title: "Feed",
@@ -92,17 +92,17 @@ const EN: LandingStrings = {
 	],
 	viewsCaption: "Screenshots of the live site",
 	viewsOpen: "Open this view",
-	eventsKicker: "Events",
+	eventsKicker: "Stories",
 	eventsTitle:
-		"Stories several outlets report become one event, in your language.",
+		"Reports from several outlets become one story, in your language.",
 	eventsBody:
-		"When the same story shows up in more than one outlet, the reports are merged into one event with every outlet listed and each report's own wording a click away. Headlines are translated into eight languages with the original kept. Events filter press noise; lab blogs and communities like Hacker News are first-hand already and stay in their own cards.",
+		"When the same story shows up in more than one outlet, the reports are merged into one story with every outlet listed and each report's own wording a click away. Headlines are translated into eight languages with the original kept. Stories filter press noise; lab blogs and communities like Hacker News are first-hand already and stay in their own cards.",
 	eventsMergeLine: (count, first, hours) =>
 		`${count} outlets · first reported by ${first} · within ${hours} h`,
 	eventsLive: "Today · live",
 	eventsExample: "Example",
 	eventsOriginal: "Original",
-	eventsMore: "Browse today's events",
+	eventsMore: "Browse today's stories",
 	kindLabels: {
 		author: "Author",
 		community: "Community",
@@ -181,7 +181,7 @@ const EN: LandingStrings = {
 	finalTitle: "People read it. AI reads it. The same sources.",
 	seoTitle: "An information radar for people and AI",
 	seoDescription:
-		"OpenTrends reads hundreds of first-hand sources across AI, hardware, biotech, programming and the Chinese web, merges the stories several outlets report into events, writes a cited daily brief, and translates headlines into eight languages. People read it on the page; agents read it over MCP, the API and RSS. Open source and free.",
+		"OpenTrends reads hundreds of first-hand sources across AI, hardware, biotech, programming and the Chinese web, merges what several outlets report into one story, writes a cited daily brief, and translates headlines into eight languages. People read it on the page; agents read it over MCP, the API and RSS. Open source and free.",
 };
 
 const ZH: LandingStrings = {

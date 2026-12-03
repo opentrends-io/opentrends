@@ -25,7 +25,7 @@ export function EventPagesStrip() {
 	return (
 		<section className="mb-4 border border-[var(--border-default)] bg-[var(--surface-card)]">
 			<h2 className="border-[var(--border-subtle)] border-b px-4 py-2 font-semibold text-[12px] text-[var(--text-muted)]">
-				{edition === "zh" ? "事件专题" : "Event pages"}
+				{edition === "zh" ? "事件专题" : "Story pages"}
 			</h2>
 			<ul className={pages.length > 1 ? "grid sm:grid-cols-2" : "grid"}>
 				{pages.map((page) => (
