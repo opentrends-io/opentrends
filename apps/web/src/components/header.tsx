@@ -49,6 +49,11 @@ const TOPIC_IDS = [
 	"cn",
 ] as const;
 
+// The AI events calendar, a separate site for now. Linked from the header
+// for Chinese readers only: every event it lists is in mainland China.
+// Opens in the same tab, so the two sites read as one.
+const AI_EVENTS_URL = "https://aievents.yytyyf.com/";
+
 const GITHUB_STATS_STALE_MS = 10 * 60_000;
 const GITHUB_STATS_GC_MS = 60 * 60_000;
 
@@ -246,6 +251,18 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 		? `Open OpenTrends on GitHub, ${githubStars} stars`
 		: "Open OpenTrends on GitHub";
 	const githubUrl = githubStats.data?.url ?? GITHUB_REPOSITORY_URL;
+	const showAiEvents = locale === "zh" || locale === "zh-Hant";
+	const agentsLink = (className: string) => (
+		<Link
+			activeOptions={{ exact: false }}
+			className={cn(segmentClassName, className)}
+			params={{ locale: localeParam }}
+			title={t("nav.skillsTitle")}
+			to="/{-$locale}/agents"
+		>
+			{t("nav.skills")}
+		</Link>
+	);
 
 	return (
 		<header className="sticky top-0 z-[80] min-w-0 overflow-hidden border-[var(--border-default)] border-b bg-[var(--surface-sidebar)] shadow-[0_1px_0_rgba(0,0,0,0.02)]">
@@ -293,31 +310,46 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 						<AccountMenu />
 					</div>
 				</div>
-				<nav className="order-2 flex w-full min-w-0 items-center gap-0.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] md:order-1 md:min-w-0 md:flex-1 [&::-webkit-scrollbar]:hidden">
-					<Link
-						aria-label={t("nav.homeAria")}
-						className="mr-3 hidden h-5 shrink-0 items-center leading-none md:inline-flex"
-						params={{ locale: localeParam }}
-						to="/{-$locale}"
-					>
-						<Logo />
-					</Link>
-					{TOPIC_IDS.map((id) => (
-						<TopicLink id={id} key={id} localeParam={localeParam} />
-					))}
+				<nav className="order-2 flex w-full min-w-0 items-center gap-0.5 md:order-1 md:min-w-0 md:flex-1">
+					{/* The topics scroll sideways when they do not fit, with a fade at
+					    the edge to say so; what follows the divider stays in view.
+					    On phones only 活动 is kept in view: 给 Agent scrolls with the
+					    topics, as it always has. */}
+					<div className="flex min-w-0 items-center gap-0.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] max-md:flex-1 max-lg:pr-5 max-lg:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)] [&::-webkit-scrollbar]:hidden">
+						<Link
+							aria-label={t("nav.homeAria")}
+							className="mr-3 hidden h-5 shrink-0 items-center leading-none md:inline-flex"
+							params={{ locale: localeParam }}
+							to="/{-$locale}"
+						>
+							<Logo />
+						</Link>
+						{TOPIC_IDS.map((id) => (
+							<TopicLink id={id} key={id} localeParam={localeParam} />
+						))}
+						<span
+							aria-hidden
+							className="mx-1.5 h-4 w-px shrink-0 bg-[var(--border-default)] md:hidden"
+						/>
+						{agentsLink("md:hidden")}
+					</div>
 					<span
 						aria-hidden
-						className="mx-1.5 h-4 w-px shrink-0 bg-[var(--border-default)]"
+						className={cn(
+							"mx-1.5 h-4 w-px shrink-0 bg-[var(--border-default)]",
+							!showAiEvents && "max-md:hidden"
+						)}
 					/>
-					<Link
-						activeOptions={{ exact: false }}
-						className={segmentClassName}
-						params={{ locale: localeParam }}
-						title={t("nav.skillsTitle")}
-						to="/{-$locale}/agents"
-					>
-						{t("nav.skills")}
-					</Link>
+					{showAiEvents ? (
+						<a
+							className={segmentClassName}
+							href={AI_EVENTS_URL}
+							title={t("nav.aiEventsTitle")}
+						>
+							{t("nav.aiEvents")}
+						</a>
+					) : null}
+					{agentsLink("max-md:hidden")}
 				</nav>
 			</div>
 			<SearchCommand onOpenChange={setSearchOpen} open={searchOpen} />

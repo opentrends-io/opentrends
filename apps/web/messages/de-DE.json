@@ -201,6 +201,8 @@
   "sign_dialog_title": "Bei OpenTrends anmelden",
   "sign_dialog_description": "Melde dich an, um deine Leseeinstellungen geräteübergreifend zu synchronisieren.",
   "nav_skills_title": "Lass deinen KI-Agenten OpenTrends lesen",
+  "nav_ai_events": "Veranstaltungen",
+  "nav_ai_events_title": "Kalender für KI-Veranstaltungen in China",
   "search_label": "Suchen",
   "search_placeholder": "Quellen oder Schlagzeilen suchen…",
   "search_hint": "Tippe, um die Quellen dieser Seite und die bereits geladenen Schlagzeilen zu durchsuchen.",

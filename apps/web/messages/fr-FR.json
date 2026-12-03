@@ -201,6 +201,8 @@
   "sign_dialog_title": "Se connecter à OpenTrends",
   "sign_dialog_description": "Connectez-vous pour synchroniser vos préférences de lecture entre vos appareils.",
   "nav_skills_title": "Laissez votre agent IA lire OpenTrends",
+  "nav_ai_events": "Événements",
+  "nav_ai_events_title": "Agenda des événements IA en Chine",
   "search_label": "Rechercher",
   "search_placeholder": "Rechercher des sources ou des titres…",
   "search_hint": "Saisissez un mot-clé pour rechercher parmi les sources de cette page et les titres déjà chargés.",

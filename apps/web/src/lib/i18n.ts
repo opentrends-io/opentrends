@@ -282,6 +282,8 @@ const MESSAGE_IDS = {
 	"sign.dialogTitle": "sign_dialog_title",
 	"sign.dialogDescription": "sign_dialog_description",
 	"nav.skillsTitle": "nav_skills_title",
+	"nav.aiEvents": "nav_ai_events",
+	"nav.aiEventsTitle": "nav_ai_events_title",
 	"search.label": "search_label",
 	"search.placeholder": "search_placeholder",
 	"search.hint": "search_hint",

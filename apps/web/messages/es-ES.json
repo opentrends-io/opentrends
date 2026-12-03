@@ -201,6 +201,8 @@
   "sign_dialog_title": "Iniciar sesión en OpenTrends",
   "sign_dialog_description": "Inicia sesión para sincronizar tus preferencias de lectura entre dispositivos.",
   "nav_skills_title": "Deja que tu agente de IA lea OpenTrends",
+  "nav_ai_events": "Eventos",
+  "nav_ai_events_title": "Calendario de eventos de IA en China",
   "search_label": "Buscar",
   "search_placeholder": "Buscar fuentes o titulares…",
   "search_hint": "Escribe para buscar entre las fuentes de esta página y los titulares ya cargados.",
