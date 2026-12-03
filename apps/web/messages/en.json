@@ -199,6 +199,8 @@
   "sign_dialog_title": "Sign in to OpenTrends",
   "sign_dialog_description": "Sign in to sync your reading preferences across devices.",
   "nav_skills_title": "Let your AI agent read OpenTrends",
+  "nav_ai_events": "Events",
+  "nav_ai_events_title": "AI events calendar for mainland China",
   "search_label": "Search",
   "search_placeholder": "Search sources or headlines…",
   "search_hint": "Type to search the sources on this page and the headlines loaded so far.",

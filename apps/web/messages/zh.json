@@ -199,6 +199,8 @@
   "sign_dialog_title": "登录 OpenTrends",
   "sign_dialog_description": "登录后，你的阅读偏好会在设备之间同步。",
   "nav_skills_title": "让你的 AI Agent 读取 OpenTrends",
+  "nav_ai_events": "活动",
+  "nav_ai_events_title": "国内 AI 活动日历",
   "search_label": "搜索",
   "search_placeholder": "搜索来源或标题…",
   "search_hint": "输入关键词，搜索本页的来源和已加载的标题。",

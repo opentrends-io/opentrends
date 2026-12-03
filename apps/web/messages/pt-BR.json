@@ -201,6 +201,8 @@
   "sign_dialog_title": "Entrar no OpenTrends",
   "sign_dialog_description": "Entre para sincronizar suas preferências de leitura entre dispositivos.",
   "nav_skills_title": "Deixe seu agente de IA ler o OpenTrends",
+  "nav_ai_events": "Eventos",
+  "nav_ai_events_title": "Calendário de eventos de IA na China",
   "search_label": "Buscar",
   "search_placeholder": "Buscar fontes ou manchetes…",
   "search_hint": "Digite para buscar entre as fontes desta página e as manchetes já carregadas.",

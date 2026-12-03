@@ -201,6 +201,8 @@
   "sign_dialog_title": "登入 OpenTrends",
   "sign_dialog_description": "登入後，你的閱讀偏好會在裝置之間同步。",
   "nav_skills_title": "讓你的 AI Agent 讀取 OpenTrends",
+  "nav_ai_events": "活動",
+  "nav_ai_events_title": "國內 AI 活動日曆",
   "search_label": "搜尋",
   "search_placeholder": "搜尋來源或標題…",
   "search_hint": "輸入關鍵字，搜尋本頁的來源和已載入的標題。",
