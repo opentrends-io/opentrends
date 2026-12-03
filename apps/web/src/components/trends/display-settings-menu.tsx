@@ -91,7 +91,12 @@ export function LayoutSettingsMenuContent({
 						value={settings.layout}
 					>
 						{LAYOUTS.map((layout) => (
-							<DropdownMenuRadioItem key={layout.value} value={layout.value}>
+							<DropdownMenuRadioItem
+								data-analytics="change_layout"
+								data-analytics-choice={layout.value}
+								key={layout.value}
+								value={layout.value}
+							>
 								{t(layout.labelKey)}
 							</DropdownMenuRadioItem>
 						))}
@@ -141,7 +146,12 @@ export function DisplaySettingsMenuContent({
 						value={settings.layout}
 					>
 						{LAYOUTS.map((layout) => (
-							<DropdownMenuRadioItem key={layout.value} value={layout.value}>
+							<DropdownMenuRadioItem
+								data-analytics="change_layout"
+								data-analytics-choice={layout.value}
+								key={layout.value}
+								value={layout.value}
+							>
 								{t(layout.labelKey)}
 							</DropdownMenuRadioItem>
 						))}
@@ -159,6 +169,8 @@ export function DisplaySettingsMenuContent({
 								<DropdownMenuCheckboxItem
 									checked={settings[toggle.key]}
 									closeOnClick={false}
+									data-analytics="toggle_display"
+									data-analytics-choice={toggle.key}
 									key={toggle.key}
 									onCheckedChange={(checked) =>
 										setDisplaySetting(

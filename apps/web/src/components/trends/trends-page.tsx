@@ -423,6 +423,7 @@ export function TrendsPage({ displaySettingsStore, page }: TrendsPageProps) {
 				</p>
 				<button
 					className="rounded border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-1.5 text-[12px] text-[var(--text-primary)] hover:bg-[var(--state-hover-subtle)]"
+					data-analytics="show_all_sources"
 					onClick={sourcePreferences.showAllSources}
 					type="button"
 				>
@@ -618,6 +619,7 @@ function ViewBar({
 				/>
 				<button
 					className={toolButtonClassName}
+					data-analytics="open_source_manager"
 					onClick={onOpenSources}
 					type="button"
 				>
@@ -790,6 +792,7 @@ function SourceCard({
 							/>
 							<button
 								className="absolute inset-x-0 bottom-2 mx-auto hidden w-fit items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--surface-card)] px-2 py-1 text-[11px] text-[var(--text-secondary)] shadow-sm transition-colors hover:bg-[var(--state-hover-subtle)] hover:text-[var(--text-primary)] sm:flex"
+								data-analytics="expand_source"
 								onClick={() => setExpanded(true)}
 								type="button"
 							>
@@ -1040,7 +1043,11 @@ function SourceHeaderMeta({
 						/>
 					) : null}
 					<FollowMenuItem source={source} t={t} />
-					<DropdownMenuItem onClick={onPin}>
+					<DropdownMenuItem
+						data-analytics="pin_source"
+						data-analytics-choice={pinned ? "unpin" : "pin"}
+						onClick={onPin}
+					>
 						{pinned ? (
 							<PinOff aria-hidden className="size-3.5" />
 						) : (
@@ -1048,7 +1055,7 @@ function SourceHeaderMeta({
 						)}
 						{pinned ? t("card.unpinSource") : t("card.pinSource")}
 					</DropdownMenuItem>
-					<DropdownMenuItem onClick={onHide}>
+					<DropdownMenuItem data-analytics="hide_source" onClick={onHide}>
 						<EyeOff aria-hidden className="size-3.5" />
 						{t("card.hideSource")}
 					</DropdownMenuItem>
@@ -1072,7 +1079,11 @@ function FollowMenuItem({
 	const { isFollowed, toggleFollowed } = useFollowedSourcesContext();
 	const followed = isFollowed(source.sourceId);
 	return (
-		<DropdownMenuItem onClick={() => toggleFollowed(source.sourceId)}>
+		<DropdownMenuItem
+			data-analytics="follow_source"
+			data-analytics-choice={followed ? "unfollow" : "follow"}
+			onClick={() => toggleFollowed(source.sourceId)}
+		>
 			<Star
 				aria-hidden
 				className="size-3.5"

@@ -124,6 +124,8 @@ function Showcase({
 										? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--text-inverse)]"
 										: "border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
 								)}
+								data-analytics="landing_tab"
+								data-analytics-choice={String(index)}
 								key={item.title}
 								onClick={() => setActive(index)}
 								role="tab"
@@ -182,6 +184,7 @@ export function LandingHero({
 				<div className="mt-7 flex flex-wrap items-center gap-3">
 					<Link
 						className={PRIMARY_BUTTON_CLASS}
+						data-analytics="landing_cta_feed"
 						params={{ locale: localeParam, topic: "featured" }}
 						to="/{-$locale}/trends/$topic"
 					>
@@ -190,6 +193,7 @@ export function LandingHero({
 					</Link>
 					<Link
 						className={SECONDARY_BUTTON_CLASS}
+						data-analytics="landing_cta_agents"
 						params={{ locale: localeParam }}
 						to="/{-$locale}/agents"
 					>

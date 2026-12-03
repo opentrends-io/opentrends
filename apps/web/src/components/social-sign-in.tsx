@@ -78,6 +78,8 @@ export function SocialSignIn() {
 			{available.github ? (
 				<Button
 					className={buttonClassName}
+					data-analytics="sign_in_start"
+					data-analytics-choice="github"
 					disabled={Boolean(pendingProvider)}
 					onClick={() => signIn("github")}
 					type="button"
@@ -94,6 +96,8 @@ export function SocialSignIn() {
 			{available.google ? (
 				<Button
 					className={buttonClassName}
+					data-analytics="sign_in_start"
+					data-analytics-choice="google"
 					disabled={Boolean(pendingProvider)}
 					onClick={() => signIn("google")}
 					type="button"

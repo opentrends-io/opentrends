@@ -109,6 +109,7 @@ export function SearchTrigger({ onClick }: { onClick: () => void }) {
 		<button
 			aria-label={t("search.label")}
 			className="inline-flex h-7 items-center gap-2 border border-[var(--border-default)] bg-[var(--surface-card)] px-2 text-[12px] text-[var(--text-muted)] transition-colors hover:border-[var(--text-muted)] hover:text-[var(--text-secondary)] xl:w-52"
+			data-analytics="open_search"
 			onClick={onClick}
 			title={`${t("search.label")} (${t("search.shortcut")})`}
 			type="button"
@@ -378,6 +379,7 @@ function ResultRow({
 		<li>
 			<button
 				className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors ${active ? "bg-[var(--state-hover-subtle)]" : ""}`}
+				data-analytics="open_search_result"
 				onClick={onActivate}
 				onMouseEnter={onHover}
 				type="button"

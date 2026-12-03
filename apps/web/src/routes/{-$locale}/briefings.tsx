@@ -643,6 +643,7 @@ function Delivery({
 			</span>
 			<button
 				className={BUTTON_CLASS}
+				data-analytics="subscribe_briefing"
 				disabled={state === "sending"}
 				onClick={subscribe}
 				type="button"
@@ -1190,6 +1191,8 @@ function BriefingsRoute() {
 									</span>
 									<button
 										className={done ? GHOST_BUTTON_CLASS : BUTTON_CLASS}
+										data-analytics="start_topic_briefing"
+										data-analytics-choice={topic.id}
 										disabled={done}
 										onClick={() =>
 											setForm({

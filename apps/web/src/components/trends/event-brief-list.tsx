@@ -81,6 +81,7 @@ export function EventBriefList({
 					<button
 						aria-expanded={false}
 						className={FOOTER_BUTTON_CLASS}
+						data-analytics="show_briefs"
 						onClick={onExpand}
 						type="button"
 					>
@@ -90,6 +91,7 @@ export function EventBriefList({
 				{!folded && hasNextPage ? (
 					<button
 						className={FOOTER_BUTTON_CLASS}
+						data-analytics="load_more_stories"
 						disabled={isFetchingNextPage}
 						onClick={onLoadMore}
 						type="button"

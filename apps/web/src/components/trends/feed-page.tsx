@@ -376,6 +376,7 @@ function FeedPageContent({
 						{primary ? (
 							<button
 								className={toolButtonClassName}
+								data-analytics="open_source_manager"
 								onClick={() => setSourceManagerOpen(true)}
 								type="button"
 							>
@@ -438,6 +439,7 @@ function FeedPageContent({
 					{status === "hidden" && sourcePreferences && (
 						<button
 							className={toolButtonClassName}
+							data-analytics="show_all_sources"
 							onClick={sourcePreferences.showAllSources}
 							type="button"
 						>

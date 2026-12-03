@@ -74,6 +74,7 @@ export function EventStoryCard({
 		<article className="flex min-w-0 flex-col border border-[var(--border-default)] bg-[var(--surface-card)]">
 			<button
 				className="group flex min-w-0 flex-1 items-start gap-3 p-3 text-left transition-colors hover:bg-[var(--state-hover-subtle)]"
+				data-analytics="open_story"
 				onClick={onOpen}
 				type="button"
 			>

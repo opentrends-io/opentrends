@@ -44,7 +44,12 @@ export default function ThemeToggle() {
 				{OPTIONS.map(({ value, labelKey, Icon }) => {
 					const active = theme === value;
 					return (
-						<DropdownMenuItem key={value} onClick={() => setTheme(value)}>
+						<DropdownMenuItem
+							data-analytics="change_theme"
+							data-analytics-choice={value}
+							key={value}
+							onClick={() => setTheme(value)}
+						>
 							<Icon className="size-4" />
 							<span className="flex-1">{t(labelKey)}</span>
 							{active ? <Check className="size-3.5" /> : null}

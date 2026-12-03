@@ -144,6 +144,7 @@ function DigestLineBody({
 				const url = citations.get(n)?.url;
 				return url ? (
 					<button
+						data-analytics="open_citation"
 						data-streamdown="link"
 						key={n}
 						onClick={() => window.open(url, "_blank", "noopener")}
@@ -665,6 +666,7 @@ function SummaryBody({
 				{foldable ? (
 					<button
 						className="mt-1 text-[12px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+						data-analytics="summary_more"
 						onClick={() => onExpandedChange(!expanded)}
 						type="button"
 					>
@@ -1074,6 +1076,8 @@ export function TrendsSummary({
 								<button
 									aria-pressed={option === summaryWindow}
 									className={segmentClassName}
+									data-analytics="summary_window"
+									data-analytics-choice={option}
 									key={option}
 									onClick={() => setSummaryWindow(option)}
 									type="button"
@@ -1084,6 +1088,7 @@ export function TrendsSummary({
 							{digestEntries.length > 0 ? (
 								<button
 									className={`${segmentClassName} ml-1 gap-1`}
+									data-analytics="open_share"
 									onClick={() => setShareOpen(true)}
 									type="button"
 								>
@@ -1097,6 +1102,8 @@ export function TrendsSummary({
 									collapsed ? t("summary.expand") : t("summary.collapse")
 								}
 								className="ml-1 inline-flex size-7 items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--state-hover-subtle)] hover:text-[var(--text-primary)]"
+								data-analytics="toggle_summary"
+								data-analytics-choice={collapsed ? "expand" : "collapse"}
 								onClick={() => onCollapsedChange(!collapsed)}
 								title={collapsed ? t("summary.expand") : t("summary.collapse")}
 								type="button"
