@@ -207,6 +207,9 @@ export const web = await TanStackStart("web", {
 		...(process.env.VITE_SUPPORTED_LOCALES
 			? { VITE_SUPPORTED_LOCALES: alchemy.env.VITE_SUPPORTED_LOCALES }
 			: {}),
+		...(process.env.VITE_AI_EVENTS_URL
+			? { VITE_AI_EVENTS_URL: alchemy.env.VITE_AI_EVENTS_URL }
+			: {}),
 	},
 });
 

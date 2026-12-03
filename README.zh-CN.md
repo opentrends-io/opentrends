@@ -89,6 +89,7 @@ Alchemy 会在本地创建 D1、KV 和 Queues，并自动把全新的 D1 schema 
 Alchemy 会为 Web 注入 `VITE_SERVER_URL`。按需配置：
 
 - `VITE_SITE_URL`
+- `VITE_AI_EVENTS_URL`：顶栏给中文读者的「活动」链接，指向一个 AI 活动日历。不配置就不显示。
 
 ## 缓存
 
