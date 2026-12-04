@@ -1,0 +1,338 @@
+import type { OpenAPI, OpenAPIGeneratorGenerateOptions } from "@orpc/openapi";
+import { OPENTRENDS_SKILL_MANIFEST as manifest } from "./skills";
+
+type Schema = Exclude<
+	NonNullable<OpenAPI.ParameterObject["schema"]>,
+	OpenAPI.ReferenceObject
+>;
+const string: Schema = { type: "string" };
+const integer: Schema = { type: "integer" };
+const boolean: Schema = { type: "boolean" };
+const object = (
+	properties: Record<string, Schema>,
+	required?: string[]
+): Schema => ({ type: "object", properties, required });
+const array = (items: Schema): Schema => ({ type: "array", items });
+const choices = (values: readonly string[]): Schema => ({
+	type: "string",
+	enum: [...values],
+});
+const json = (description: string, schema: Schema) => ({
+	description,
+	content: { "application/json": { schema } },
+});
+const query = (
+	name: string,
+	schema: Schema = string,
+	required = false
+): OpenAPI.ParameterObject => ({ in: "query", name, required, schema });
+const lang = query("lang", choices(manifest.query.lang));
+const topic = choices(manifest.topics);
+const windowParam = query("window", choices(manifest.query.summary.window));
+const translations = query(
+	"translations",
+	choices(manifest.query.translations)
+);
+const cursor = query("cursor");
+const items = query("items", {
+	oneOf: [choices(["preview"]), { type: "integer", minimum: 1, maximum: 30 }],
+});
+const item = object(
+	{
+		id: string,
+		sourceId: string,
+		title: string,
+		url: string,
+		description: string,
+		publishedAt: integer,
+		original: object({ title: string }),
+	},
+	["id", "sourceId", "title", "url"]
+);
+const card = object(
+	{ sourceId: string, title: string, items: array(item), status: string },
+	["sourceId", "title", "items", "status"]
+);
+const event = object(
+	{ eventId: string, title: string, sourceCount: integer, summary: string },
+	["eventId", "title", "sourceCount"]
+);
+const citation = object({ n: integer, url: string, topic: string }, [
+	"n",
+	"url",
+]);
+const entry = object(
+	{ n: integer, takeaway: string, reason: string, citations: array(citation) },
+	["n", "takeaway", "citations"]
+);
+const error = (description: string) =>
+	json(description, object({ error: string }, ["error"]));
+const notFound = error("Unknown topic, source or article.");
+const unavailable = error("Data is temporarily unavailable.");
+const rss = {
+	description: "RSS 2.0 channel",
+	content: { "application/rss+xml": { schema: string } },
+};
+const pageParams = [lang, translations, items];
+const operations = {
+	search: {
+		summary: "Search retained original articles",
+		description: manifest.query.search.dateRange,
+		parameters: [
+			query("query", { type: "string", minLength: 1, maxLength: 200 }, true),
+			query("topic", topic),
+			query("since"),
+			query("until"),
+			query("limit", {
+				type: "integer",
+				minimum: 1,
+				maximum: 100,
+				default: 30,
+			}),
+			cursor,
+		],
+		responses: {
+			200: json(
+				"Page of matches",
+				object(
+					{
+						hits: array(
+							object({
+								itemId: string,
+								sourceId: string,
+								title: string,
+								url: string,
+							})
+						),
+						total: integer,
+						hasMore: boolean,
+						nextCursor: string,
+					},
+					["hits", "total", "hasMore"]
+				)
+			),
+			400: error("Invalid query, date range or cursor."),
+		},
+	},
+	article: {
+		summary: "Read a page of extracted article text",
+		description: manifest.query.article.pagination,
+		parameters: [query("itemId", string, true), cursor],
+		responses: {
+			200: json(
+				"Article content and extraction status",
+				object(
+					{
+						itemId: string,
+						sourceId: string,
+						title: string,
+						url: string,
+						status: choices([
+							"failed",
+							"ok",
+							"pending",
+							"restricted",
+							"too_short",
+						]),
+						text: string,
+						hasMore: boolean,
+						nextCursor: string,
+						contentTruncated: boolean,
+					},
+					["itemId", "sourceId", "title", "url", "status"]
+				)
+			),
+			400: error("Missing itemId or invalid cursor."),
+			404: notFound,
+			409: error("Article changed. Restart without the cursor."),
+		},
+	},
+	topic: {
+		summary: "List a topic's sources and their latest items",
+		parameters: pageParams,
+		responses: {
+			200: json(
+				"Topic page",
+				object(
+					{
+						id: string,
+						title: string,
+						sections: array(
+							object({ id: string, title: string, sources: array(card) }, [
+								"id",
+								"title",
+								"sources",
+							])
+						),
+					},
+					["id", "title", "sections"]
+				)
+			),
+			404: notFound,
+			503: unavailable,
+		},
+	},
+	source: {
+		summary: "Read one source in a topic",
+		parameters: pageParams,
+		responses: {
+			200: json("Source and latest items", card),
+			404: notFound,
+			503: unavailable,
+		},
+	},
+	summary: {
+		summary: "Read a cited digest",
+		description:
+			"Defaults to streamed Markdown. Request format=json for structured entries.",
+		parameters: [
+			lang,
+			windowParam,
+			query("format", choices(manifest.query.summary.format)),
+		],
+		responses: {
+			200: {
+				description: "Digest in the requested format",
+				content: {
+					"text/plain": { schema: string },
+					"application/json": {
+						schema: object(
+							{
+								entries: array(entry),
+								markdown: string,
+								lang: string,
+								topic: string,
+								window: string,
+								generatedAt: integer,
+							},
+							["entries", "markdown", "lang", "topic", "window", "generatedAt"]
+						),
+					},
+				},
+			},
+			202: {
+				...json(
+					"Digest is being prepared",
+					object({ status: choices(["pending"]) }, ["status"])
+				),
+				headers: {
+					"Retry-After": {
+						description: "Seconds before retrying",
+						schema: integer,
+					},
+				},
+			},
+			404: notFound,
+			503: unavailable,
+		},
+	},
+	events: {
+		summary: "List clustered stories in a topic",
+		parameters: [
+			lang,
+			translations,
+			query("limit", { type: "integer", minimum: 1 }),
+			query("offset", { type: "integer", minimum: 0 }),
+		],
+		responses: {
+			200: json(
+				"Page of stories",
+				object({ events: array(event), nextOffset: integer }, ["events"])
+			),
+			404: notFound,
+			503: unavailable,
+		},
+	},
+	sources: {
+		summary: "List sources and their health",
+		parameters: [query("mode", choices(["config"]))],
+		responses: {
+			200: json(
+				"Source directory",
+				object(
+					{
+						sources: array(
+							object({ sourceId: string, name: string, status: string }, [
+								"sourceId",
+								"name",
+								"status",
+							])
+						),
+						generatedAt: integer,
+					},
+					["sources", "generatedAt"]
+				)
+			),
+		},
+	},
+	itemsFeed: {
+		summary: "Subscribe to the latest items via RSS",
+		parameters: [lang],
+		responses: { 200: rss, 404: notFound, 503: unavailable },
+	},
+	digestFeed: {
+		summary: "Subscribe to digest editions via RSS",
+		parameters: [lang, windowParam],
+		responses: { 200: rss, 404: notFound },
+	},
+} satisfies Record<keyof typeof manifest.endpoints, OpenAPI.OperationObject>;
+
+const pathParameter = /:(\w+)/g;
+function documentPath(
+	id: keyof typeof manifest.endpoints,
+	template: string
+): [string, OpenAPI.PathItemObject] {
+	const parameters: OpenAPI.ParameterObject[] = [];
+	const path = template.replace(pathParameter, (_, name: string) => {
+		parameters.push({
+			in: "path",
+			name,
+			required: true,
+			schema: name === "topic" ? topic : string,
+		});
+		return `{${name}}`;
+	});
+	const op = operations[id];
+	return [
+		path,
+		{
+			get: {
+				...op,
+				operationId: id,
+				parameters: [...parameters, ...op.parameters],
+			},
+		},
+	];
+}
+export const publicApiSpecification = {
+	filter: false, // The oRPC router also serves private procedures. Public routes live in Hono.
+	info: { title: "OpenTrends Public API", version: manifest.version },
+	servers: [{ url: manifest.baseUrl }],
+	paths: {
+		"/api/skills/opentrends": {
+			get: {
+				operationId: "skillManifest",
+				summary: "Discover topics and public API endpoints",
+				responses: {
+					200: json(
+						"OpenTrends skill manifest",
+						object(
+							{
+								name: string,
+								baseUrl: string,
+								topics: array(string),
+								endpoints: { type: "object", additionalProperties: string },
+							},
+							["name", "baseUrl", "topics", "endpoints"]
+						)
+					),
+				},
+			},
+		},
+		...Object.fromEntries(
+			Object.entries(manifest.endpoints).map(([id, template]) =>
+				documentPath(id as keyof typeof manifest.endpoints, template)
+			)
+		),
+	},
+} satisfies OpenAPIGeneratorGenerateOptions;
