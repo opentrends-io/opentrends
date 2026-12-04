@@ -169,6 +169,15 @@ export default function Footer() {
 							{t("footer.github")}
 							<ArrowUpRight className="size-3" />
 						</a>
+						<a
+							className={PILL_LINK_CLASS}
+							href="https://discord.gg/5AwVhWaHNf"
+							rel="noopener"
+							target="_blank"
+						>
+							Discord
+							<ArrowUpRight className="size-3" />
+						</a>
 						<a className={PILL_LINK_CLASS} href={`mailto:${SUPPORT_EMAIL}`}>
 							<Mail className="size-3" />
 							{SUPPORT_EMAIL}
