@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 
-const OPENTRENDS_SKILL_MANIFEST = {
+export const OPENTRENDS_SKILL_MANIFEST = {
 	name: "opentrends",
 	version: "2026.09.30.2",
 	updatedAt: "2026-09-30T07:40:00Z",

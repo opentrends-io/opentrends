@@ -91,6 +91,7 @@ const ENDPOINTS = [
 const LINKS = [
 	["llms.txt", `${SITE_URL}/llms.txt`],
 	["MCP", MCP_URL],
+	["OpenAPI", `${API_URL}/api-reference/spec.json`],
 	["Manifest", `${API_URL}/api/skills/opentrends`],
 	["SKILL.md", SKILL_URL],
 	["GitHub", "https://github.com/opentrends-io/opentrends"],

@@ -4,7 +4,6 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -16,6 +15,7 @@ import { eventsRoutes } from "./routes/events";
 import { feedRoutes } from "./routes/feeds";
 import { imageRoutes } from "./routes/images";
 import { createMcpRoutes } from "./routes/mcp";
+import { publicApiSpecification } from "./routes/public-openapi";
 import { skillsRoutes } from "./routes/skills";
 import { sourcesRoutes } from "./routes/sources";
 import { topicsRoutes } from "./routes/topics";
@@ -165,7 +165,8 @@ app.route(
 export const apiHandler = new OpenAPIHandler(appRouter, {
 	plugins: [
 		new OpenAPIReferencePlugin({
-			schemaConverters: [new ZodToJsonSchemaConverter()],
+			docsTitle: publicApiSpecification.info.title,
+			specGenerateOptions: publicApiSpecification,
 		}),
 	],
 	interceptors: [
