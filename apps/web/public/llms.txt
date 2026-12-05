@@ -1,35 +1,44 @@
 # OpenTrends
 
-> Tech trends from 240+ sources (AI, programming, hardware, biotech, embodied AI, China tech), refreshed continuously, translated, and distilled into a ten-line daily digest with citations. Open source, self-hostable.
+> Tech news from 240+ sources (AI, programming, hardware, biotech, embodied AI, China tech), clustered into stories, ranked, translated, and distilled into a ten-line daily digest with citations. Open source, self-hostable.
 
 Agents should use the JSON API, not the HTML pages. Every endpoint is public and needs no key.
 
-## Read this first
+## Daily briefing: start here
 
-- [For Agents](https://opentrends.io/agents): the human-readable overview (skill, MCP, API)
-- [Skill](https://opentrends.io/skills/opentrends/SKILL.md): how to use the API, with the workflow and response rules
-- [Skill manifest](https://api.opentrends.io/api/skills/opentrends): current base URL, topics and endpoints (source of truth)
+`GET https://api.opentrends.io/api/stories/top?topics=ai,programming&window=24h&limit=10` — the most important stories, already merged across outlets and ranked. Each story has `title` and one-line `summary` in `lang`, English and Chinese versions when cached (null otherwise), `primarySource` with the original link, `outlets[]` with `publishedAt`, `sourceCount`, `firstSeenAt`/`lastSeenAt` (ISO UTC), `followUp`, `related[]` and `score`; the response's `ranking` field states the formula. Parameters: `topics` (comma list, default all), `window` (`6h 12h 24h 36h 48h 72h 7d`, default `36h`), `lang` (default `en`), `limit` (1–50, default 10), `minSources` (1–10, default 1).
+
+Stories are clustered from news outlets only: first-party blogs (OpenAI, Anthropic, …) and Hacker News are not in them yet. Use `search` with `sourceIds` for those.
+
+## Read this next
+
+- [Skill](https://opentrends.io/skills/opentrends/SKILL.md): the workflow and response rules
+- [Skill manifest](https://api.opentrends.io/api/skills/opentrends): current endpoints and parameters (source of truth)
 - [OpenAPI spec](https://api.opentrends.io/api-reference/spec.json)
+- [For Agents](https://opentrends.io/agents): the human-readable overview
 
-## Endpoints
+## Other endpoints
 
-- `GET https://api.opentrends.io/api/trends/{topic}/summary?format=json&lang=zh&window=today` — the digest as data: `entries[]` with `takeaway`, `reason`, `citations[]` (`url`, `topic`); `window` is `today`, `week` or `month`; `202` means it is being generated, retry after 30s
-- `GET https://api.opentrends.io/api/trends/{topic}?lang=zh&items=preview` — every source in a topic with its latest items (`title`, `url`, `publishedAt`, `hotValue`, `original.title`)
+- `GET https://api.opentrends.io/api/trends/search?query=Anthropic OR Claude&topic=ai&since=2026-12-02&until=2026-12-05` — keyword search over retained titles and descriptions, newest first, max 31 days, `nextCursor` paging; `sourceIds` (comma list) limits sources, `match=word` matches whole words
+- `GET https://api.opentrends.io/api/trends/{topic}/summary?format=json&lang=zh&window=today` — the written digest: `entries[]` with `takeaway`, `reason`, `citations[]`; `window` is `today`, `week` or `month`; `202` means it is being generated, retry after `Retry-After`
+- `GET https://api.opentrends.io/api/trends/article?sourceId={sourceId}&itemId={itemId}` — full article text, paged by `cursor`
+- `GET https://api.opentrends.io/api/trends/{topic}/events?sort=score` — clustered events of one topic (`sort=time` for newest first; page with `nextOffset`)
+- `GET https://api.opentrends.io/api/trends/{topic}?lang=zh&items=preview` — a per-source listing: every source in a topic with its latest items, unranked
 - `GET https://api.opentrends.io/api/trends/{topic}/sources/{sourceId}?lang=zh` — one source, full item list
-- `GET https://api.opentrends.io/api/trends/{topic}/events?lang=zh` — clustered stories across sources
-- `GET https://api.opentrends.io/api/sources` — all source ids and metadata
-- `GET https://api.opentrends.io/api/trends/{topic}/feed.xml?lang=zh` — latest items as RSS 2.0
-- `GET https://api.opentrends.io/api/trends/{topic}/summary.xml?lang=zh&window=today` — the digest as RSS, one entry per edition
+- `GET https://api.opentrends.io/api/topics` — topics with their source ids; `GET https://api.opentrends.io/api/sources` — source metadata and health
+- `GET https://api.opentrends.io/api/trends/{topic}/feed.xml?lang=zh` and `/summary.xml?lang=zh&window=today` — RSS 2.0
+
+An invalid value returns `400 {"error":"invalid_parameter","parameter","value","allowed","message"}`; it never silently falls back to a default.
 
 ## MCP
 
-`https://api.opentrends.io/mcp` — Streamable HTTP, stateless, no key. Tools: `get_digest`, `get_topic`, `get_source`, `get_article`, `search`. `search` accepts `since`/`until` to query retained original titles/descriptions (max 31 days), with `nextCursor` pagination. `get_article` reads current or historical bodies by `topic`, `sourceId`, and `itemId`; follow `nextCursor` while `hasMore`. Pages are 12,000 UTF-16 units, extraction is capped at 200,000 units, and `contentTruncated` reports extraction limits. Restricted or unreadable pages return a status. Claude Code: `claude mcp add --transport http opentrends https://api.opentrends.io/mcp`.
+`https://api.opentrends.io/mcp` — Streamable HTTP, stateless, no key. Tools: `get_top_stories` (call first for "what matters"), `get_digest`, `search`, `get_article`, `get_topic`, `get_source`, `list_sources`. All are read-only. Claude Code: `claude mcp add --transport http opentrends https://api.opentrends.io/mcp`.
 
 Topics: `featured` (the cross-topic landing digest), `ai`, `programming`, `hardware`, `biotech`, `embodied`, `cn`.
-Languages: `zh`, `en`, `zh-Hant`, `ru`, `fr-FR`, `es-ES`, `de-DE`, `pt-BR`.
+Languages: `en`, `zh`, `zh-Hant`, `ru`, `fr-FR`, `es-ES`, `de-DE`, `pt-BR`.
 
 ## Rules
 
-- Keep item `url` links when quoting; say which source an item came from.
+- Keep item `url` links when quoting; say which outlet an item came from and when.
 - Do not scrape `https://opentrends.io/...` pages; the API carries the same data.
 - Do not invent items, dates or links; an empty response means nothing was found.

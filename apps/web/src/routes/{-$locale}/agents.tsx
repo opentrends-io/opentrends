@@ -15,6 +15,7 @@ const API_URL = "https://api.opentrends.io";
 const SITE_URL = "https://opentrends.io";
 const SKILL_URL = `${SITE_URL}/skills/opentrends/SKILL.md`;
 const MCP_URL = `${API_URL}/mcp`;
+const TOP_STORIES_URL = `${API_URL}/api/stories/top?topics=ai,programming&window=24h&limit=10`;
 const INSTALL_PROMPT = `帮我安装这个 skill：${SKILL_URL}\n装完告诉我是否需要开启新会话。`;
 const INSTALL_PROMPT_HANT = `幫我安裝這個 skill：${SKILL_URL}\n裝完告訴我是否需要開啟新會話。`;
 const INSTALL_PROMPT_EN = `Install this skill: ${SKILL_URL}\nTell me if I need to start a new session afterwards.`;
@@ -28,35 +29,42 @@ const MCP_CODEX = `codex mcp add opentrends --url ${MCP_URL}`;
 const MCP_LOCAL = "bun run packages/mcp/src/index.ts";
 const MCP_PROMPT = `请把 OpenTrends 的 MCP server 加到我当前的工具里：地址 ${MCP_URL}，传输方式 Streamable HTTP，不需要 API key。配好后列出它提供的工具。`;
 const MCP_PROMPT_EN = `Add the OpenTrends MCP server to my tools: URL ${MCP_URL}, Streamable HTTP transport, no API key. When it is connected, list the tools it provides.`;
-const API_FIRST = `curl '${API_URL}/api/trends/ai/summary?format=json&lang=zh&window=today'`;
-const API_FIRST_EN = `curl '${API_URL}/api/trends/ai/summary?format=json&lang=en&window=today'`;
-// Real entries from the live digest on 2026-10-29, shortened to one line.
+const API_FIRST = `curl '${API_URL}/api/stories/top?topics=ai,programming&window=24h&limit=10&lang=zh'`;
+const API_FIRST_EN = `curl '${API_URL}/api/stories/top?topics=ai,programming&window=24h&limit=10'`;
+// The first story of a real response, run against the production snapshot of
+// 2026-12-05; outlets and the long ranking text are shortened. Without a
+// cached Chinese translation the title stays in its original language and
+// titleZh is null.
+const API_STORY = `      "sourceCount": 3,
+      "primarySource": { "name": "Gizmodo", "publishedAt": "2026-12-05T00:59:02.000Z",
+        "url": "https://gizmodo.com/openai-has-a-new-north-star-and-its-not-more-users-2000849290" },
+      "outlets": [
+        { "name": "The Decoder", "publishedAt": "2026-12-04T11:23:35.000Z", "url": "https://the-decoder.com/…" },
+        { "name": "TechCrunch", "publishedAt": "2026-12-05T00:14:47.000Z", "url": "https://techcrunch.com/…" },
+        { "name": "Gizmodo", "publishedAt": "2026-12-05T00:59:02.000Z", "url": "https://gizmodo.com/…" }
+      ],
+      "firstSeenAt": "2026-12-04T11:23:35.000Z", "lastSeenAt": "2026-12-05T00:59:02.000Z",
+      "followUp": false, "topics": ["ai", "featured"], "related": []
+    }
+  ]
+}`;
 const API_RESPONSE = `{
-  "topic": "ai", "window": "today", "lang": "zh", "generatedAt": 1793240921481,
-  "entries": [
+  "lang": "zh", "window": "24h", "total": 31, "ranking": "score = (10 × Σ freshness …",
+  "stories": [
     {
-      "n": 1,
-      "takeaway": "微软首次披露Azure实际收入达332亿美元",
-      "reason": "云市场格局透明度提升，与AWS差距首次量化",
-      "citations": [
-        { "n": 24, "topic": "ai", "url": "https://techcrunch.com/2026/10/28/microsoft-just-shared-azures-actual-revenue-in-dollars-33-2-billion/" }
-      ]
-    }
-  ]
-}`;
+      "rank": 1, "score": 25.75, "titleLang": "en",
+      "title": "OpenAI Has a New North Star, and It’s Not More Users",
+      "summary": "OpenAI is reportedly missing internal revenue targets, …",
+      "titleZh": null, "summaryZh": null,
+${API_STORY}`;
 const API_RESPONSE_EN = `{
-  "topic": "ai", "window": "today", "lang": "en", "generatedAt": 1793240956248,
-  "entries": [
+  "lang": "en", "window": "24h", "total": 31, "ranking": "score = (10 × Σ freshness …",
+  "stories": [
     {
-      "n": 1,
-      "takeaway": "Google launches Gemini 4 Carbon frontier model",
-      "reason": "Tops AI benchmarks with gains in coding, agentic tasks, and cybersecurity",
-      "citations": [
-        { "n": 3, "topic": "ai", "url": "https://www.theverge.com/tech/1021339/google-gemini-4-carbon-cybersecurity-frontier" }
-      ]
-    }
-  ]
-}`;
+      "rank": 1, "score": 25.75, "titleLang": "en",
+      "title": "OpenAI Has a New North Star, and It’s Not More Users",
+      "summary": "OpenAI is reportedly missing internal revenue targets, …",
+${API_STORY}`;
 const COPY_RESET_MS = 1800;
 const TABS = ["skill", "mcp", "rss", "api"] as const;
 type Tab = (typeof TABS)[number];
@@ -71,15 +79,19 @@ const TOPICS = [
 ] as const;
 
 const MCP_TOOLS = [
+	["get_top_stories", "topics?, window?, lang?, limit?, minSources?"],
 	["get_digest", "topic, window?, lang?"],
-	["get_topic", "topic, itemsPerSource?, lang?"],
-	["get_source", "topic, sourceId, lang?"],
-	["get_article", "topic, sourceId, itemId"],
-	["search", "query, topic?, lang?, limit?"],
+	["search", "query, topic?, sourceIds?, match?, since?, until?"],
+	["get_article", "sourceId, itemId, cursor?"],
+	["get_topic", "topic, itemsPerSource?, maxAgeDays?, sourceIds?"],
+	["get_source", "sourceId, topic?, lang?"],
+	["list_sources", "topic?"],
 ] as const;
 
 const ENDPOINTS = [
+	["/api/stories/top?topics=ai,programming&window=24h", "topStories"],
 	["/api/trends/{topic}/summary?format=json", "digest"],
+	["/api/trends/search?query=…", "search"],
 	["/api/trends/{topic}", "topic"],
 	["/api/trends/{topic}/sources/{sourceId}", "source"],
 	["/api/trends/{topic}/events", "events"],
@@ -176,7 +188,7 @@ const EN: Strings = {
 	],
 	mcpStepTools: [
 		"Check the tools",
-		"Once connected the agent should list these five.",
+		"Once connected the agent should list these seven.",
 	],
 	mcpStepVerify: [
 		"Ask one question to verify",
@@ -196,8 +208,14 @@ const EN: Strings = {
 		"Pick an endpoint",
 		"Everything the site shows is here as JSON.",
 	],
-	apiStepResponse: ["Read the response", "The digest comes back as data."],
+	apiStepResponse: [
+		"Read the response",
+		"Ranked stories, each with its outlets and original links.",
+	],
 	apiEndpoints: {
+		topStories:
+			"Start here: the most important stories, merged across outlets and ranked",
+		search: "Keyword search by date range, source ids and whole words",
 		digest: "The digest as entries with reasons and citation links",
 		digestFeed: "The digest as RSS, one entry per edition",
 		events: "Stories clustered across sources",
@@ -211,12 +229,12 @@ const EN: Strings = {
 		"Plain HTTPS GET, no key. Browsers, curl and any HTTP client are supported paths.",
 	apiNotes: [
 		[
-			"202 while generating",
-			"A digest that is not ready yet answers 202 with Retry-After; wait that long and ask again. The MCP tool does this for you.",
+			"Wrong values answer 400",
+			"An invalid lang, window or other value returns 400 invalid_parameter with the allowed values; it never falls back to a default.",
 		],
 		[
 			"lang and window",
-			"lang: en, zh, zh-Hant, ru, fr-FR, es-ES, de-DE, pt-BR. window: today, week, month.",
+			"lang: en, zh, zh-Hant, ru, fr-FR, es-ES, de-DE, pt-BR. Stories window: 6h to 7d (default 36h). Digest window: today, week, month; 202 means wait Retry-After seconds.",
 		],
 		[
 			"Cache headers are the pace",
@@ -229,7 +247,7 @@ const EN: Strings = {
 	],
 	apiNotesTitle: "Good to know",
 	apiSuccess:
-		"A JSON body with entries[]; each entry has takeaway, reason and citations[] with url and topic.",
+		"A JSON body with stories[], most important first; each has title, summary, sourceCount, primarySource and outlets[] with url and publishedAt.",
 	apiTitle: "API",
 	copied: "Copied",
 	copy: "Copy",
@@ -249,12 +267,12 @@ const EN: Strings = {
 		"A client that only runs local commands can start the same server from the repository.",
 	mcpLocalTitle: "Local alternative",
 	mcpSuccess:
-		"The client shows a call to get_digest, and the answer has ten lines in your language, each with citation links.",
+		"The client shows a call to get_top_stories, and the answer lists ranked stories, each with its outlets and links.",
 	mcpTitle: "MCP",
-	mcpTools: "Once connected you should see these five tools",
+	mcpTools: "Once connected you should see these seven tools",
 	mcpUrl: "Server URL",
 	mcpVerify:
-		"Call get_digest and give me today's ten for AI, with citation links.",
+		"Call get_top_stories and give me the ten most important AI stories of the last 24 hours, with links.",
 	rssDigest: "Digest feed",
 	rssIntro:
 		"For readers and automations (n8n, Zapier, a Slack bot). Pick a topic; the addresses stay stable.",
@@ -315,7 +333,7 @@ const ZH: Strings = {
 		"把这句话发给你的 Agent",
 		"它会把 server 写进自己的配置。不用安装，不用 key。",
 	],
-	mcpStepTools: ["看一眼工具", "接上后 Agent 应该列出这五个。"],
+	mcpStepTools: ["看一眼工具", "接上后 Agent 应该列出这七个。"],
 	mcpStepVerify: ["问一句验证", "真实调用一次，看得见结果。"],
 	rssDigestSuccess:
 		"阅读器里出现一条：今天的 10 条，每条带引用链接；摘要变了才会出新的一条。",
@@ -324,8 +342,10 @@ const ZH: Strings = {
 	rssStepAdd: ["把地址加进阅读器", "两条 feed，是两种东西。"],
 	apiStepFirst: ["发第一个请求", "任何 HTTP 客户端，不用 key。"],
 	apiStepEndpoints: ["挑一个端点", "网站上看到的一切，这里都有 JSON。"],
-	apiStepResponse: ["读返回", "摘要以数据形式返回。"],
+	apiStepResponse: ["读返回", "排好序的事件，每条带报道媒体和原文链接。"],
 	apiEndpoints: {
+		topStories: "从这里开始：跨媒体合并、排好序的重要事件",
+		search: "按日期范围、来源 id 和整词搜索关键词",
 		digest: "摘要：结论、原因、引用链接",
 		digestFeed: "摘要的 RSS，每期一条",
 		events: "跨来源聚合的事件",
@@ -339,12 +359,12 @@ const ZH: Strings = {
 		"纯 HTTPS GET，不用 key。浏览器跨域、curl 和任何 HTTP 客户端都是正式支持的路径。",
 	apiNotes: [
 		[
-			"生成中返回 202",
-			"摘要还没生成好时返回 202 和 Retry-After；等那么久再请求一次。MCP 工具会替你等。",
+			"参数写错返回 400",
+			"lang、window 等取值无效时返回 400 invalid_parameter，并列出可用值；不会悄悄退回默认值。",
 		],
 		[
 			"lang 和 window",
-			"lang：en、zh、zh-Hant、ru、fr-FR、es-ES、de-DE、pt-BR。window：today、week、month。",
+			"lang：en、zh、zh-Hant、ru、fr-FR、es-ES、de-DE、pt-BR。事件 window：6h 到 7d（默认 36h）。摘要 window：today、week、month；返回 202 时等 Retry-After 秒再请求。",
 		],
 		[
 			"缓存头就是节奏",
@@ -357,7 +377,7 @@ const ZH: Strings = {
 	],
 	apiNotesTitle: "先知道这几件事",
 	apiSuccess:
-		"返回 JSON，entries[] 里每条有 takeaway、reason 和带 url、topic 的 citations[]。",
+		"返回 JSON，stories[] 按重要性排序；每条有 title、summary、sourceCount、primarySource 和带 url、publishedAt 的 outlets[]。",
 	apiTitle: "API",
 	copied: "已复制",
 	copy: "复制",
@@ -376,11 +396,12 @@ const ZH: Strings = {
 	mcpLocal: "只能跑本地命令的客户端，可以从仓库直接启动同一个 server。",
 	mcpLocalTitle: "本地替代",
 	mcpSuccess:
-		"客户端显示调用了 get_digest，回答是 10 条你的语言的要点，每条带引用链接。",
+		"客户端显示调用了 get_top_stories，回答按重要性列出事件，每条带报道媒体和链接。",
 	mcpTitle: "MCP",
-	mcpTools: "连上后应看到这五个工具",
+	mcpTools: "连上后应看到这七个工具",
 	mcpUrl: "Server 地址",
-	mcpVerify: "请调用 get_digest，给我今天 AI 的 10 条，带引用链接。",
+	mcpVerify:
+		"请调用 get_top_stories，用中文给我过去 24 小时最重要的 10 条 AI 事件，带链接。",
 	rssDigest: "摘要 feed",
 	rssIntro:
 		"给阅读器和自动化工具（n8n、Zapier、Slack 机器人）。选一个主题；地址长期不变。",
@@ -434,7 +455,7 @@ const ZH_HANT: Strings = {
 		"把這句話發給你的 Agent",
 		"它會把 server 寫進自己的設定。不用安裝，不用 key。",
 	],
-	mcpStepTools: ["看一眼工具", "接上後 Agent 應該列出這五個。"],
+	mcpStepTools: ["看一眼工具", "接上後 Agent 應該列出這七個。"],
 	mcpStepVerify: ["問一句驗證", "真實呼叫一次，看得見結果。"],
 	rssDigestSuccess:
 		"閱讀器裡出現一則：今天的 10 則，每則附引用連結；摘要變了才會出新的一則。",
@@ -443,8 +464,10 @@ const ZH_HANT: Strings = {
 	rssStepAdd: ["把位址加進閱讀器", "兩條 feed，是兩種東西。"],
 	apiStepFirst: ["發第一個請求", "任何 HTTP 用戶端，不用 key。"],
 	apiStepEndpoints: ["挑一個端點", "網站上看到的一切，這裡都有 JSON。"],
-	apiStepResponse: ["讀回傳", "摘要以資料形式回傳。"],
+	apiStepResponse: ["讀回傳", "排好序的事件，每則附報導媒體和原文連結。"],
 	apiEndpoints: {
+		topStories: "從這裡開始：跨媒體合併、排好序的重要事件",
+		search: "依日期範圍、來源 id 和整詞搜尋關鍵字",
 		digest: "摘要：結論、原因、引用連結",
 		digestFeed: "摘要的 RSS，每期一則",
 		events: "跨來源聚合的事件",
@@ -458,12 +481,12 @@ const ZH_HANT: Strings = {
 		"純 HTTPS GET，不用 key。瀏覽器跨域、curl 和任何 HTTP 用戶端都是正式支援的路徑。",
 	apiNotes: [
 		[
-			"產生中回傳 202",
-			"摘要還沒產生好時回傳 202 和 Retry-After；等那麼久再請求一次。MCP 工具會替你等。",
+			"參數寫錯回傳 400",
+			"lang、window 等取值無效時回傳 400 invalid_parameter，並列出可用值；不會悄悄退回預設值。",
 		],
 		[
 			"lang 和 window",
-			"lang：en、zh、zh-Hant、ru、fr-FR、es-ES、de-DE、pt-BR。window：today、week、month。",
+			"lang：en、zh、zh-Hant、ru、fr-FR、es-ES、de-DE、pt-BR。事件 window：6h 到 7d（預設 36h）。摘要 window：today、week、month；回傳 202 時等 Retry-After 秒再請求。",
 		],
 		[
 			"快取標頭就是節奏",
@@ -476,7 +499,7 @@ const ZH_HANT: Strings = {
 	],
 	apiNotesTitle: "先知道這幾件事",
 	apiSuccess:
-		"回傳 JSON，entries[] 裡每則有 takeaway、reason 和帶 url、topic 的 citations[]。",
+		"回傳 JSON，stories[] 依重要性排序；每則有 title、summary、sourceCount、primarySource 和帶 url、publishedAt 的 outlets[]。",
 	copied: "已複製",
 	copy: "複製",
 	examples: [
@@ -494,10 +517,11 @@ const ZH_HANT: Strings = {
 	mcpLocal: "只能跑本機命令的用戶端，可以從倉庫直接啟動同一個 server。",
 	mcpLocalTitle: "本機替代",
 	mcpSuccess:
-		"用戶端顯示呼叫了 get_digest，回答是 10 則你的語言的要點，每則附引用連結。",
-	mcpTools: "連上後應看到這五個工具",
+		"用戶端顯示呼叫了 get_top_stories，回答依重要性列出事件，每則附報導媒體和連結。",
+	mcpTools: "連上後應看到這七個工具",
 	mcpUrl: "Server 位址",
-	mcpVerify: "請呼叫 get_digest，給我今天 AI 的 10 則，附引用連結。",
+	mcpVerify:
+		"請呼叫 get_top_stories，用中文給我過去 24 小時最重要的 10 則 AI 事件，附連結。",
 	rssIntro:
 		"給閱讀器和自動化工具（n8n、Zapier、Slack 機器人）。選一個主題；位址長期不變。",
 	rssItems: "最新條目 feed",
@@ -549,12 +573,20 @@ export const Route = createFileRoute("/{-$locale}/agents")({
 	head: ({ params }) => {
 		const locale = resolveLocale(params.locale);
 		const strings = getStrings(locale);
-		return buildSeo({
+		const seo = buildSeo({
 			title: strings.seoTitle,
 			description: strings.seoDescription,
 			path: "/agents",
 			locale,
 		});
+		// Agents that land on this page find the machine-readable skill here.
+		return {
+			...seo,
+			links: [
+				...seo.links,
+				{ rel: "alternate", type: "text/markdown", href: SKILL_URL },
+			],
+		};
 	},
 });
 
@@ -955,6 +987,9 @@ function AgentsRoute() {
 								</a>
 							))}
 						</div>
+						<p className="break-all font-mono text-[11px] text-[var(--text-muted)]">
+							Agents: read {SKILL_URL} · daily briefing: GET {TOP_STORIES_URL}
+						</p>
 					</header>
 
 					<section className="border border-[var(--border-default)] bg-[var(--surface-card)]">

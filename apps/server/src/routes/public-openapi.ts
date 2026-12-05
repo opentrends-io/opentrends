@@ -69,18 +69,171 @@ const error = (description: string) =>
 	json(description, object({ error: string }, ["error"]));
 const notFound = error("Unknown topic, source or article.");
 const unavailable = error("Data is temporarily unavailable.");
+const invalidParameter = json(
+	manifest.errors.invalidParameter,
+	object(
+		{
+			error: choices(["invalid_parameter"]),
+			parameter: string,
+			value: string,
+			allowed: array(string),
+			message: string,
+		},
+		["error", "parameter", "message"]
+	)
+);
+const outlet = object({ name: string, url: string, publishedAt: string }, [
+	"name",
+	"url",
+	"publishedAt",
+]);
+const nullableString: Schema = { type: "string", nullable: true };
+const story = object(
+	{
+		rank: integer,
+		id: string,
+		mergedIds: array(string),
+		score: { type: "number" },
+		title: string,
+		titleLang: string,
+		summary: nullableString,
+		titleEn: nullableString,
+		summaryEn: nullableString,
+		titleZh: nullableString,
+		summaryZh: nullableString,
+		originalTitle: string,
+		language: string,
+		primarySource: object(
+			{
+				name: string,
+				sourceId: string,
+				url: string,
+				publishedAt: string,
+				firstHand: boolean,
+			},
+			["name", "url", "publishedAt", "firstHand"]
+		),
+		sourceCount: integer,
+		outlets: array(outlet),
+		firstSeenAt: string,
+		lastSeenAt: string,
+		followUp: boolean,
+		topics: array(string),
+		storyUrl: nullableString,
+		detailUrl: string,
+		related: array(
+			object({
+				id: string,
+				title: string,
+				url: string,
+				sourceCount: integer,
+				lastSeenAt: string,
+			})
+		),
+	},
+	[
+		"rank",
+		"id",
+		"score",
+		"title",
+		"primarySource",
+		"sourceCount",
+		"outlets",
+		"firstSeenAt",
+		"lastSeenAt",
+		"topics",
+	]
+);
+const topStoriesQuery = manifest.query.topStories;
+const articleResponses = () => ({
+	200: json(
+		"Article content and extraction status",
+		object(
+			{
+				itemId: string,
+				sourceId: string,
+				title: string,
+				url: string,
+				status: choices(["failed", "ok", "pending", "restricted", "too_short"]),
+				text: string,
+				hasMore: boolean,
+				nextCursor: string,
+				contentTruncated: boolean,
+			},
+			["itemId", "sourceId", "title", "url", "status"]
+		)
+	),
+	400: error("Missing itemId or invalid cursor."),
+	404: notFound,
+	409: error("Article changed. Restart without the cursor."),
+});
 const rss = {
 	description: "RSS 2.0 channel",
 	content: { "application/rss+xml": { schema: string } },
 };
 const pageParams = [lang, translations, items];
 const operations = {
+	topStories: {
+		summary: "Ranked top stories for a briefing (start here)",
+		description: `${manifest.start} ${topStoriesQuery.ranking}. ${topStoriesQuery.coverage}.`,
+		parameters: [
+			query("topics", {
+				type: "string",
+				description: `${topStoriesQuery.topics}: ${manifest.topics.join(", ")}`,
+			}),
+			query("window", {
+				...choices(topStoriesQuery.window),
+				default: topStoriesQuery.defaults.window,
+			}),
+			lang,
+			query("limit", {
+				type: "integer",
+				minimum: 1,
+				maximum: 50,
+				default: topStoriesQuery.defaults.limit,
+			}),
+			query("minSources", {
+				type: "integer",
+				minimum: 1,
+				maximum: 10,
+				default: topStoriesQuery.defaults.minSources,
+			}),
+		],
+		responses: {
+			200: json(
+				"Ranked stories",
+				object(
+					{
+						generatedAt: string,
+						windowStart: string,
+						windowEnd: string,
+						window: string,
+						lang: string,
+						limit: integer,
+						minSources: integer,
+						topics: array(string),
+						ranking: string,
+						total: integer,
+						stories: array(story),
+					},
+					["generatedAt", "ranking", "stories", "total"]
+				)
+			),
+			400: invalidParameter,
+			503: unavailable,
+		},
+	},
 	search: {
 		summary: "Search retained original articles",
-		description: manifest.query.search.dateRange,
+		description: `${manifest.query.search.dateRange}. ${manifest.query.search.query}.`,
 		parameters: [
 			query("query", { type: "string", minLength: 1, maxLength: 200 }, true),
 			query("topic", topic),
+			query("sourceIds", {
+				type: "string",
+				description: manifest.query.search.sourceIds,
+			}),
+			query("match", choices(manifest.query.search.match)),
 			query("since"),
 			query("until"),
 			query("limit", {
@@ -111,41 +264,24 @@ const operations = {
 					["hits", "total", "hasMore"]
 				)
 			),
-			400: error("Invalid query, date range or cursor."),
+			400: error("Invalid query, source ids, match, date range or cursor."),
 		},
+	},
+	articleById: {
+		summary: "Read an article by source and item id, without a topic",
+		description: manifest.query.article.pagination,
+		parameters: [
+			query("sourceId", string, true),
+			query("itemId", string, true),
+			cursor,
+		],
+		responses: articleResponses(),
 	},
 	article: {
 		summary: "Read a page of extracted article text",
 		description: manifest.query.article.pagination,
 		parameters: [query("itemId", string, true), cursor],
-		responses: {
-			200: json(
-				"Article content and extraction status",
-				object(
-					{
-						itemId: string,
-						sourceId: string,
-						title: string,
-						url: string,
-						status: choices([
-							"failed",
-							"ok",
-							"pending",
-							"restricted",
-							"too_short",
-						]),
-						text: string,
-						hasMore: boolean,
-						nextCursor: string,
-						contentTruncated: boolean,
-					},
-					["itemId", "sourceId", "title", "url", "status"]
-				)
-			),
-			400: error("Missing itemId or invalid cursor."),
-			404: notFound,
-			409: error("Article changed. Restart without the cursor."),
-		},
+		responses: articleResponses(),
 	},
 	topic: {
 		summary: "List a topic's sources and their latest items",
@@ -168,6 +304,7 @@ const operations = {
 					["id", "title", "sections"]
 				)
 			),
+			400: invalidParameter,
 			404: notFound,
 			503: unavailable,
 		},
@@ -177,6 +314,7 @@ const operations = {
 		parameters: pageParams,
 		responses: {
 			200: json("Source and latest items", card),
+			400: invalidParameter,
 			404: notFound,
 			503: unavailable,
 		},
@@ -222,15 +360,21 @@ const operations = {
 					},
 				},
 			},
+			400: invalidParameter,
 			404: notFound,
 			503: unavailable,
 		},
 	},
 	events: {
 		summary: "List clustered stories in a topic",
+		description: manifest.query.events.pagination,
 		parameters: [
 			lang,
 			translations,
+			query("sort", {
+				...choices(manifest.query.events.sort),
+				default: manifest.query.events.defaultSort,
+			}),
 			query("limit", { type: "integer", minimum: 1 }),
 			query("offset", { type: "integer", minimum: 0 }),
 		],
@@ -239,8 +383,34 @@ const operations = {
 				"Page of stories",
 				object({ events: array(event), nextOffset: integer }, ["events"])
 			),
+			400: invalidParameter,
 			404: notFound,
 			503: unavailable,
+		},
+	},
+	topics: {
+		summary: "List topics and the source ids each one carries",
+		parameters: [],
+		responses: {
+			200: json(
+				"Topics",
+				object(
+					{
+						topics: array(
+							object(
+								{
+									id: string,
+									title: string,
+									description: string,
+									sourceIds: array(string),
+								},
+								["id", "title", "sourceIds"]
+							)
+						),
+					},
+					["topics"]
+				)
+			),
 		},
 	},
 	sources: {
