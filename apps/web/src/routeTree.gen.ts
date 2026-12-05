@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SitemapEventsDotxmlRouteImport } from './routes/sitemap-events[.]xml'
 import { Route as SitemapArchiveDotxmlRouteImport } from './routes/sitemap-archive[.]xml'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as HuodongRouteImport } from './routes/huodong'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
 import { Route as Char123LocaleChar125SourcesRouteImport } from './routes/{-$locale}/sources'
 import { Route as Char123LocaleChar125LoginRouteImport } from './routes/{-$locale}/login'
@@ -47,6 +48,11 @@ const SitemapArchiveDotxmlRoute = SitemapArchiveDotxmlRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HuodongRoute = HuodongRouteImport.update({
+  id: '/huodong',
+  path: '/huodong',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char123LocaleChar125IndexRoute =
@@ -176,6 +182,7 @@ const Char123LocaleChar125ViewsTrendsTopicRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/huodong': typeof HuodongRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
@@ -202,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/trends/': typeof Char123LocaleChar125ViewsTrendsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/huodong': typeof HuodongRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
@@ -227,6 +235,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/huodong': typeof HuodongRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
@@ -255,6 +264,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/huodong'
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
@@ -281,6 +291,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/trends/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/huodong'
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/trends'
   id:
     | '__root__'
+    | '/huodong'
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
@@ -332,6 +344,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  HuodongRoute: typeof HuodongRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapArchiveDotxmlRoute: typeof SitemapArchiveDotxmlRoute
   SitemapEventsDotxmlRoute: typeof SitemapEventsDotxmlRoute
@@ -373,6 +386,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/huodong': {
+      id: '/huodong'
+      path: '/huodong'
+      fullPath: '/huodong'
+      preLoaderRoute: typeof HuodongRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/{-$locale}/': {
@@ -566,6 +586,7 @@ const Char123LocaleChar125ViewsRouteWithChildren =
   )
 
 const rootRouteChildren: RootRouteChildren = {
+  HuodongRoute: HuodongRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapArchiveDotxmlRoute: SitemapArchiveDotxmlRoute,
   SitemapEventsDotxmlRoute: SitemapEventsDotxmlRoute,
