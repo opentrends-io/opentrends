@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { readTrendsSnapshot } from "./ssr-snapshot";
+import {
+	hasDeferredItems,
+	readTrendsSnapshot,
+	ssrPreviewPage,
+} from "./ssr-snapshot";
+import { INITIAL_CARD_ROWS, SOURCE_RENDER_BATCH_SIZE } from "./trends-limits";
+import type { SourceCardData } from "./types";
 
 const page = { id: "ai", title: "AI", updatedAt: 1, sections: [] };
 
@@ -83,4 +89,61 @@ test("deadline bounds headers and body even when the transport ignores abort", a
 			20
 		)
 	).toBeNull();
+});
+
+function fakeSource(
+	sourceId: string,
+	itemCount: number,
+	status: SourceCardData["status"] = "ok"
+): SourceCardData {
+	return {
+		itemCount,
+		items: Array.from({ length: itemCount }, (_, index) => ({
+			fetchedAt: 1,
+			id: `${sourceId}-${index}`,
+			sourceId,
+			title: `${sourceId} ${index}`,
+			url: `https://example.test/${sourceId}/${index}`,
+		})),
+		sourceId,
+		status,
+		title: sourceId,
+	};
+}
+
+test("the SSR preview keeps only the rows the first paint renders", () => {
+	const sources = [
+		fakeSource("empty-error", 0, "error"),
+		...Array.from({ length: SOURCE_RENDER_BATCH_SIZE }, (_, index) =>
+			fakeSource(`first-${index}`, index === 0 ? 5 : 30)
+		),
+		fakeSource("later", 30),
+		fakeSource("later-error", 4, "error"),
+	];
+	const full = {
+		...page,
+		sections: [{ id: "s", title: "S", sources }],
+	};
+	const preview = ssrPreviewPage(full);
+	const byId = new Map(
+		preview.sections[0]?.sources.map((source) => [source.sourceId, source])
+	);
+	// An unlisted card does not use up a first-paint slot.
+	expect(byId.get("empty-error")).toBe(sources[0]);
+	// A short card is untouched; a long one keeps its first rows.
+	expect(byId.get("first-0")).toBe(sources[1]);
+	const long = byId.get(`first-${SOURCE_RENDER_BATCH_SIZE - 1}`);
+	expect(long?.items).toHaveLength(INITIAL_CARD_ROWS);
+	expect(long?.items[0]?.id).toBe(`first-${SOURCE_RENDER_BATCH_SIZE - 1}-0`);
+	expect(long?.itemCount).toBe(30);
+	expect(long?.itemsDeferred).toBe(true);
+	// Cards the server does not render carry no rows, except that a failed
+	// card keeps one so it is listed exactly as with the full page.
+	expect(byId.get("later")?.items).toHaveLength(0);
+	expect(byId.get("later")?.itemCount).toBe(30);
+	expect(byId.get("later-error")?.items).toHaveLength(1);
+	expect(hasDeferredItems(preview)).toBe(true);
+	expect(hasDeferredItems(full)).toBe(false);
+	// The full page is not modified.
+	expect(sources[9]?.items).toHaveLength(30);
 });

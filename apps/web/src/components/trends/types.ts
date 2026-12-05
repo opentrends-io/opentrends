@@ -28,6 +28,10 @@ export interface SourceCardData {
 	homeUrl?: string;
 	itemCount?: number;
 	items: NewsItem[];
+	// Set only on the server-rendered first paint of a topic page: the card
+	// carries a preview of its queue (itemCount stays the full count) and the
+	// browser loads the rest right after hydration.
+	itemsDeferred?: boolean;
 	itemsTruncated?: boolean;
 	// A ranking keeps the platform's own order (hot lists, trending); a
 	// feed is newest first.
