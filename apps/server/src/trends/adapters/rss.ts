@@ -17,6 +17,7 @@ import {
 	normalizeText,
 	sortByPublishedAtDesc,
 } from "./shared";
+import { backfillUndatedFeedDates } from "./undated-feed-dates";
 
 interface MediaAttrs {
 	$?: { url?: string };
@@ -27,6 +28,9 @@ interface CustomItem {
 	id?: string;
 	"media:content"?: MediaAttrs;
 	"media:thumbnail"?: MediaAttrs;
+	// XML is case-sensitive; some feeds (Frontiers) write <pubdate>, which
+	// rss-parser does not read as <pubDate>.
+	pubdate?: string;
 }
 
 const parser = new Parser<Record<string, unknown>, CustomItem>({
@@ -34,6 +38,7 @@ const parser = new Parser<Record<string, unknown>, CustomItem>({
 		item: [
 			["media:thumbnail", "media:thumbnail"],
 			["media:content", "media:content"],
+			["pubdate", "pubdate"],
 		],
 	},
 });
@@ -110,6 +115,17 @@ function itemTitle(raw: RssItem, googleNews: boolean): string {
 	return googleNews && title ? cleanGoogleNewsTitle(title) : title;
 }
 
+function itemPublishedAt(raw: RssItem): number {
+	for (const value of [raw.isoDate, raw.pubDate, raw.pubdate]) {
+		const parsed =
+			typeof value === "string" ? Date.parse(value.trim()) : Number.NaN;
+		if (Number.isFinite(parsed)) {
+			return parsed;
+		}
+	}
+	return Number.NaN;
+}
+
 export function createRssAdapter(preset: RssSourcePreset): SourceAdapter {
 	const googleNews = isGoogleNewsFeed(preset.feedUrl);
 	return {
@@ -131,8 +147,7 @@ export function createRssAdapter(preset: RssSourcePreset): SourceAdapter {
 					continue;
 				}
 				seenTitles.add(title);
-				const dateStr = raw.isoDate ?? raw.pubDate;
-				const published = dateStr ? Date.parse(dateStr) : Number.NaN;
+				const published = itemPublishedAt(raw);
 				const guid = normalizeText(raw.guid) || normalizeText(raw.id);
 				items.push({
 					id: guid || link,
@@ -147,7 +162,12 @@ export function createRssAdapter(preset: RssSourcePreset): SourceAdapter {
 				});
 			}
 
-			return clampItems(sortByPublishedAtDesc(items));
+			const dated = await backfillUndatedFeedDates(
+				preset.feedUrl,
+				items,
+				ctx.signal
+			);
+			return clampItems(sortByPublishedAtDesc(dated));
 		},
 	};
 }

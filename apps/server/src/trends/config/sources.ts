@@ -913,21 +913,21 @@ export const sourcePresets = {
 		name: "arXiv · cs.AI",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/cs.AI/recent",
-		feedUrl: "https://export.arxiv.org/rss/cs.AI",
+		feedUrl: "https://rss.arxiv.org/rss/cs.AI",
 		refresh: "slow",
 	},
 	"arxiv-cs-lg": {
 		name: "arXiv · cs.LG",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/cs.LG/recent",
-		feedUrl: "https://export.arxiv.org/rss/cs.LG",
+		feedUrl: "https://rss.arxiv.org/rss/cs.LG",
 		refresh: "slow",
 	},
 	"arxiv-cs-cl": {
 		name: "arXiv · cs.CL",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/cs.CL/recent",
-		feedUrl: "https://export.arxiv.org/rss/cs.CL",
+		feedUrl: "https://rss.arxiv.org/rss/cs.CL",
 		refresh: "slow",
 	},
 	"bair-blog": {
@@ -1077,7 +1077,7 @@ export const sourcePresets = {
 		name: "arXiv · cs.RO",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/cs.RO/recent",
-		feedUrl: "https://export.arxiv.org/rss/cs.RO",
+		feedUrl: "https://rss.arxiv.org/rss/cs.RO",
 		refresh: "slow",
 	},
 	"ieee-robotics": {
@@ -1211,14 +1211,14 @@ export const sourcePresets = {
 		name: "arXiv · cs.CV",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/cs.CV/recent",
-		feedUrl: "https://export.arxiv.org/rss/cs.CV",
+		feedUrl: "https://rss.arxiv.org/rss/cs.CV",
 		refresh: "slow",
 	},
 	"arxiv-eess-sy": {
 		name: "arXiv · eess.SY",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/eess.SY/recent",
-		feedUrl: "https://export.arxiv.org/rss/eess.SY",
+		feedUrl: "https://rss.arxiv.org/rss/eess.SY",
 		refresh: "slow",
 	},
 	"ros-discourse": {
@@ -1373,7 +1373,7 @@ export const sourcePresets = {
 		name: "arXiv · q-bio.NC",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/q-bio.NC/recent",
-		feedUrl: "https://export.arxiv.org/rss/q-bio.NC",
+		feedUrl: "https://rss.arxiv.org/rss/q-bio.NC",
 		refresh: "slow",
 	},
 	"frontiers-neuroscience": {
@@ -1433,7 +1433,7 @@ export const sourcePresets = {
 		name: "arXiv · cs.NE",
 		provider: "rss",
 		homeUrl: "https://arxiv.org/list/cs.NE/recent",
-		feedUrl: "https://export.arxiv.org/rss/cs.NE",
+		feedUrl: "https://rss.arxiv.org/rss/cs.NE",
 		refresh: "slow",
 	},
 	"frontiers-human-neuro": {

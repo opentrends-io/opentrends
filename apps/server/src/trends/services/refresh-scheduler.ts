@@ -1,5 +1,5 @@
 import { readSourceRefreshStates } from "../cache/source-cache";
-import { sourcePresets } from "../config/sources";
+import { getSourcePreset, sourcePresets } from "../config/sources";
 import { topicPresets } from "../config/topics";
 import type { SourceId } from "../types";
 import {
@@ -7,14 +7,31 @@ import {
 	DEFAULT_TRENDS_ITEMS_PER_SOURCE,
 	warmTrendsPage,
 } from "./get-trends-page";
-import { refreshSource } from "./refresh-source";
-import { selectDueSourceIds } from "./source-refresh-priority";
+import { type RefreshOutcome, refreshSource } from "./refresh-source";
+import {
+	runRefreshBatch,
+	selectDueSourceIds,
+	sourceRefreshHost,
+} from "./source-refresh-priority";
 import { reconcileMissingSummaryPrewarms } from "./summary-prewarm-jobs";
 import type { TranslationLanguage } from "./translate-news-items";
 import { reconcileTranslationJobs } from "./translation-prewarm-jobs";
 
 const SCHEDULER_TICK_MS = 60_000;
-const MAX_REFRESHES_PER_TICK = 4;
+// Capacity: the per-minute cron refreshes up to 30 sources a tick, i.e.
+// 1,800 an hour. Demand is one refresh per source per soft TTL (5 min for
+// hot lists, 10 for communities, 30 for feeds): about 850 an hour for the
+// 246 sources of December 2026 and about 1,050 for 300. Four a tick (240
+// an hour) left most feeds an hour or more behind.
+export const MAX_REFRESHES_PER_TICK = 30;
+// Six lanes: Workers keep at most six connections open per invocation.
+export const REFRESH_CONCURRENCY = 6;
+// One upstream (Google News, the RSSHub pool, one API) gets at most this
+// many refreshes a tick; the rest are next in line a minute later.
+export const MAX_REFRESHES_PER_HOST_PER_TICK = 3;
+// No refresh starts after this much of the tick has passed, so a tick full
+// of timeouts (8 s each) ends before the next cron fires.
+export const REFRESH_TICK_BUDGET_MS = 40_000;
 
 interface SchedulerState {
 	running: boolean;
@@ -47,18 +64,31 @@ async function refreshDueSources(
 			sourceIds,
 			refreshStates,
 			now,
-			MAX_REFRESHES_PER_TICK
+			MAX_REFRESHES_PER_TICK,
+			{
+				hostOf: (sourceId) =>
+					sourceRefreshHost(sourceId, getSourcePreset(sourceId)),
+				maxPerHost: MAX_REFRESHES_PER_HOST_PER_TICK,
+			}
 		);
-		const outcomes = await Promise.all(
-			dueSourceIds.map(async (sourceId) => ({
-				outcome: await refreshSource(sourceId, { translationJobs: true }),
-				sourceId,
-			}))
+		const { results } = await runRefreshBatch(
+			dueSourceIds,
+			(sourceId) =>
+				refreshSource(sourceId, { translationJobs: true }).catch(
+					(error): RefreshOutcome => ({
+						error: error instanceof Error ? error : new Error(String(error)),
+						kind: "error",
+					})
+				),
+			{
+				concurrency: REFRESH_CONCURRENCY,
+				deadlineAt: Date.now() + REFRESH_TICK_BUDGET_MS,
+			}
 		);
 
 		let clearPageCache = false;
 		const changedSourceIds: SourceId[] = [];
-		for (const { outcome, sourceId } of outcomes) {
+		for (const { result: outcome, sourceId } of results) {
 			if (outcome.kind === "ok" || outcome.kind === "error") {
 				clearPageCache = true;
 			}
