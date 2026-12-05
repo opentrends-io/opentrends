@@ -28,6 +28,10 @@ import {
 } from "./runtime";
 import { runBriefingDeliveryTick } from "./trends/services/briefing-subscriptions";
 import { runEventMergeJob } from "./trends/services/event-merge-jobs";
+import {
+	enqueueEventPageAutopublish,
+	runEventPageAutopublishJob,
+} from "./trends/services/event-page-autopublish";
 import { runTrendsRefreshTick } from "./trends/services/refresh-scheduler";
 import { runSummaryPrewarmJob } from "./trends/services/summary-prewarm-jobs";
 import { isTranslationPagePath } from "./trends/services/translation-http-cache";
@@ -214,6 +218,10 @@ async function processQueueMessage(message: WorkerQueueMessage): Promise<void> {
 		await runEventMergeJob(message.payload);
 		return;
 	}
+	if (message.kind === "event-page-autopublish") {
+		await runEventPageAutopublishJob(message.payload);
+		return;
+	}
 	if (message.kind === "translation-prewarm") {
 		await runTranslationPrewarmJob(message.payload);
 		return;
@@ -261,6 +269,14 @@ export default {
 		executionContext.waitUntil(
 			runWithWorkerBindings(bindings, () =>
 				runTrendsRefreshTick(controller.scheduledTime)
+			)
+		);
+		// Story pages: queued once an hour while EVENT_PAGES_AUTOPUBLISH is on.
+		executionContext.waitUntil(
+			runWithWorkerBindings(bindings, () =>
+				enqueueEventPageAutopublish(controller.scheduledTime).catch((error) => {
+					console.warn("[event-pages] autopublish enqueue failed", error);
+				})
 			)
 		);
 		executionContext.waitUntil(

@@ -3,11 +3,13 @@ import { runWithD1Database } from "@opentrends/db";
 import { runWithServerEnv } from "@opentrends/env/server";
 
 import type { EventMergeMessage } from "./trends/services/event-merge-jobs";
+import type { EventPageAutopublishMessage } from "./trends/services/event-page-autopublish";
 import type { SummaryPrewarmMessage } from "./trends/services/summary-prewarm-jobs";
 import type { TranslationPrewarmMessage } from "./trends/services/translation-prewarm-jobs";
 
 export type WorkerQueueMessage =
 	| { kind: "event-merge"; payload: EventMergeMessage }
+	| { kind: "event-page-autopublish"; payload: EventPageAutopublishMessage }
 	| { kind: "summary-prewarm"; payload: SummaryPrewarmMessage }
 	| { kind: "translation-prewarm"; payload: TranslationPrewarmMessage };
 
