@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.opentrends-io/opentrends",
+  "title": "OpenTrends",
+  "description": "First-hand AI and tech news: stories merged across outlets, daily digests in 8 languages.",
+  "version": "0.3.0",
+  "websiteUrl": "https://opentrends.io/agents",
+  "repository": {
+    "url": "https://github.com/opentrends-io/opentrends",
+    "source": "github",
+    "id": "1234317733",
+    "subfolder": "packages/mcp"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.opentrends.io/mcp"
+    }
+  ]
+}
