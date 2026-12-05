@@ -2,8 +2,8 @@ import { Hono } from "hono";
 
 export const OPENTRENDS_SKILL_MANIFEST = {
 	name: "opentrends",
-	version: "2026.09.30.2",
-	updatedAt: "2026-09-30T07:40:00Z",
+	version: "2026.12.05.1",
+	updatedAt: "2026-12-05T04:50:00Z",
 	baseUrl: "https://api.opentrends.io",
 	installUrl: "https://opentrends.io/agents",
 	skillUrl: "https://opentrends.io/skills/opentrends/SKILL.md",
@@ -18,12 +18,15 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 		"cn",
 	],
 	endpoints: {
+		topStories: "/api/stories/top",
 		search: "/api/trends/search",
+		articleById: "/api/trends/article",
 		article: "/api/trends/:topic/sources/:sourceId/article",
 		topic: "/api/trends/:topic",
 		source: "/api/trends/:topic/sources/:sourceId",
 		summary: "/api/trends/:topic/summary",
 		events: "/api/trends/:topic/events",
+		topics: "/api/topics",
 		sources: "/api/sources",
 		itemsFeed: "/api/trends/:topic/feed.xml",
 		digestFeed: "/api/trends/:topic/summary.xml",
@@ -31,11 +34,56 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 	mcp: {
 		url: "https://api.opentrends.io/mcp",
 		transport: "streamable-http",
-		tools: ["get_digest", "get_topic", "get_source", "get_article", "search"],
+		tools: [
+			"get_top_stories",
+			"get_digest",
+			"search",
+			"get_article",
+			"get_topic",
+			"get_source",
+			"list_sources",
+		],
+	},
+	start:
+		"For a daily briefing call GET /api/stories/top?topics=ai,programming&window=24h&limit=10 and keep its order.",
+	errors: {
+		invalidParameter:
+			'HTTP 400 {"error":"invalid_parameter","parameter","value","allowed","message"}; invalid values never fall back to defaults',
+		notFound: "HTTP 404 topic_not_found | source_not_found | article_not_found",
+		unavailable: "HTTP 503 with Retry-After",
 	},
 	query: {
+		topStories: {
+			parameters: ["topics", "window", "lang", "limit", "minSources"],
+			topics: "comma list of topic ids; default all",
+			window: ["6h", "12h", "24h", "36h", "48h", "72h", "7d"],
+			defaults: { window: "36h", lang: "en", limit: 10, minSources: 1 },
+			limit: "1..50",
+			minSources: "1..10",
+			ranking:
+				"Published in the response's ranking field: publishers reporting inside the window, weighted by freshness (half-life 24 h), plus a first-party bonus; stories first reported before the window are halved",
+			coverage:
+				"Clustered from news outlets; first-party blogs and Hacker News are not clustered yet, use search with sourceIds",
+		},
+		events: {
+			sort: ["score", "time"],
+			defaultSort: "score",
+			pagination: "offset counts listed events; repeat with nextOffset",
+		},
 		search: {
-			parameters: ["query", "topic", "since", "until", "limit", "cursor"],
+			parameters: [
+				"query",
+				"topic",
+				"sourceIds",
+				"match",
+				"since",
+				"until",
+				"limit",
+				"cursor",
+			],
+			query: "Up to five terms joined by ' OR '",
+			match: ["substring", "word"],
+			sourceIds: "comma list, max 30; see /api/topics",
 			dateRange:
 				"ISO timestamps with timezone or UTC dates; since inclusive, until exclusive; max 31 days",
 			coverage:
@@ -43,7 +91,7 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 			pagination: "Repeat with nextCursor and the same query/topic",
 		},
 		article: {
-			parameters: ["itemId", "cursor"],
+			parameters: ["sourceId", "itemId", "cursor"],
 			pagination:
 				"12,000 UTF-16 units per page; repeat with nextCursor while hasMore; HTTP 409 means restart",
 			extractionLimit:

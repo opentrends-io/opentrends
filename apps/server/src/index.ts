@@ -20,6 +20,7 @@ import { shareRoutes } from "./routes/share";
 import { skillsRoutes } from "./routes/skills";
 import { sourcesRoutes } from "./routes/sources";
 import { statsRoutes } from "./routes/stats";
+import { storiesRoutes } from "./routes/stories";
 import { topicsRoutes } from "./routes/topics";
 import { translationHealthRoutes } from "./routes/translation-health";
 import { trendsRoutes } from "./routes/trends";
@@ -151,6 +152,7 @@ app.use("/api/trends/*", async (c, next) => {
 
 app.route("/api/image", imageRoutes);
 app.route("/api/events", eventsRoutes);
+app.route("/api/stories", storiesRoutes);
 app.route("/api/internal/translation-health", translationHealthRoutes);
 app.route("/api/skills", skillsRoutes);
 app.route("/api/stats", statsRoutes);

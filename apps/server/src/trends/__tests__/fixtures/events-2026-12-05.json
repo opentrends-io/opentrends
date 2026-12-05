@@ -1,0 +1,1802 @@
+{
+  "note": "Trimmed GET /api/trends/{ai,programming}/events and /api/events/:id from api.opentrends.io",
+  "capturedAt": "2026-12-05T04:30:13Z",
+  "events": [
+    {
+      "eventId": "event-a382616f",
+      "title": "In new SEC filing, Nvidia faults its own bosses as Huang probe continues",
+      "summary": "Explaining why its quarterly report is late, the company pointed to a problem with the \"tone at the top.\"",
+      "score": 222,
+      "firstSeenAt": "2026-12-04T23:41:42.000Z",
+      "lastSeenAt": "2026-12-05T01:29:08.000Z",
+      "topicIds": ["ai", "featured", "hardware"],
+      "primarySourceId": "techcrunch",
+      "url": "https://techcrunch.com/2026/12/04/in-new-sec-filing-nvidia-faults-its-own-bosses-as-huang-probe-continues/",
+      "reports": [
+        {
+          "sourceId": "techcrunch",
+          "title": "In new SEC filing, Nvidia faults its own bosses as Huang probe continues",
+          "url": "https://techcrunch.com/2026/12/04/in-new-sec-filing-nvidia-faults-its-own-bosses-as-huang-probe-continues/",
+          "publishedAt": "2026-12-05T01:29:08.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "In new SEC filing, Nvidia faults its own bosses as Huang probe continues",
+          "url": "https://techcrunch.com/2026/12/04/in-new-sec-filing-nvidia-faults-its-own-bosses-as-huang-probe-continues/",
+          "publishedAt": "2026-12-05T01:29:08.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Nvidia Torches Another $400 Billion or So in Value as It Misses Quarterly SEC Deadline",
+          "url": "https://gizmodo.com/nvidia-torches-another-400-billion-or-so-in-value-as-it-misses-quarterly-sec-deadline-2000849358",
+          "publishedAt": "2026-12-05T00:19:20.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Nvidia Misses Deadline to File Quarterly Report Over ‘Material Weaknesses’ in Financial Reporting",
+          "url": "https://gizmodo.com/nvidia-misses-deadline-to-file-quarterly-report-over-material-weaknesses-in-financial-reporting-2000849397",
+          "publishedAt": "2026-12-04T23:41:42.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-3535dc19",
+      "title": "YouTube is cutting off AI music from subscription revenue",
+      "summary": "YouTube isn't banning AI music, but it is taking a step down that path.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T23:38:51.000Z",
+      "lastSeenAt": "2026-12-04T23:38:51.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "engadget",
+      "url": "https://www.engadget.com/2336963/youtube-is-cutting-off-ai-music-from-subscription-revenue/",
+      "reports": [
+        {
+          "sourceId": "engadget",
+          "title": "YouTube is cutting off AI music from subscription revenue",
+          "url": "https://www.engadget.com/2336963/youtube-is-cutting-off-ai-music-from-subscription-revenue/",
+          "publishedAt": "2026-12-04T23:38:51.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-bf4cdc47",
+      "title": "California to chatbot-weary customers: Starting in 2027, you can demand a human agent",
+      "summary": "Large companies must offer a real person within 15 minutes or schedule a call.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T22:52:03.000Z",
+      "lastSeenAt": "2026-12-04T22:52:03.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "ars-technica",
+      "url": "https://arstechnica.com/tech-policy/2026/12/california-to-chatbot-weary-customers-starting-in-2027-you-can-demand-a-human-agent/",
+      "reports": [
+        {
+          "sourceId": "ars-technica",
+          "title": "California to chatbot-weary customers: Starting in 2027, you can demand a human agent",
+          "url": "https://arstechnica.com/tech-policy/2026/12/california-to-chatbot-weary-customers-starting-in-2027-you-can-demand-a-human-agent/",
+          "publishedAt": "2026-12-04T22:52:03.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-0b8c11ab",
+      "title": "TSMC adds $100B to Arizona factory because everyone is thirsty for chips",
+      "summary": "You want chips? TSMC is going to pour another $100 billion into its new Arizona chip factory.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T22:07:35.000Z",
+      "lastSeenAt": "2026-12-04T22:07:35.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/04/tsmc-adds-100b-to-arizona-factory-because-everyone-is-thirsty-for-chips/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "TSMC adds $100B to Arizona factory because everyone is thirsty for chips",
+          "url": "https://techcrunch.com/2026/12/04/tsmc-adds-100b-to-arizona-factory-because-everyone-is-thirsty-for-chips/",
+          "publishedAt": "2026-12-04T22:07:35.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "TSMC adds $100B to Arizona factory because everyone is thirsty for chips",
+          "url": "https://techcrunch.com/2026/12/04/tsmc-adds-100b-to-arizona-factory-because-everyone-is-thirsty-for-chips/",
+          "publishedAt": "2026-12-04T22:07:35.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-f425e7d4",
+      "title": "OpenAI is restricting its independent evaluators, Apollo Research exec says",
+      "summary": "OpenAI's pilot for hosting independent evaluators in its lab is already running into complaints.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T21:02:42.000Z",
+      "lastSeenAt": "2026-12-04T21:02:42.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/04/openai-is-restricting-its-independent-evaluators-apollo-research-exec-says/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "OpenAI is restricting its independent evaluators, Apollo Research exec says",
+          "url": "https://techcrunch.com/2026/12/04/openai-is-restricting-its-independent-evaluators-apollo-research-exec-says/",
+          "publishedAt": "2026-12-04T21:02:42.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "OpenAI is restricting its independent evaluators, Apollo Research exec says",
+          "url": "https://techcrunch.com/2026/12/04/openai-is-restricting-its-independent-evaluators-apollo-research-exec-says/",
+          "publishedAt": "2026-12-04T21:02:42.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-a1d8555c",
+      "title": "Japanese artist creates 600 million fake records with AI to poison the well of stolen data sold online",
+      "summary": "Sogen Handa said that they built the website as a form of social activism.",
+      "score": 139,
+      "firstSeenAt": "2026-12-04T21:00:00.000Z",
+      "lastSeenAt": "2026-12-04T21:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "toms-hardware",
+      "url": "https://www.tomshardware.com/tech-industry/cyber-security/japanese-artist-creates-600-million-fake-records-with-ai-to-poison-the-well-of-stolen-data-sold-online-spoof-database-hosted-on-deliberately-flimsy-website-envision-every-country-having-fictional-information-in-the-future",
+      "reports": [
+        {
+          "sourceId": "toms-hardware",
+          "title": "Japanese artist creates 600 million fake records with AI to poison the well of stolen data sold online",
+          "url": "https://www.tomshardware.com/tech-industry/cyber-security/japanese-artist-creates-600-million-fake-records-with-ai-to-poison-the-well-of-stolen-data-sold-online-spoof-database-hosted-on-deliberately-flimsy-website-envision-every-country-having-fictional-information-in-the-future",
+          "publishedAt": "2026-12-04T21:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-719fffa1",
+      "title": "World's wealthiest investors are putting AI at the center of their riskiest future bets",
+      "summary": "According to the UBS Billionaire Ambitions Report, global billionaire wealth rose nearly 25 percent to a record $19.7 trillion. 440 so-called \"moonshot\" billionaires are investing nearly 40 percent of",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T19:11:44.000Z",
+      "lastSeenAt": "2026-12-04T19:11:44.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/worlds-wealthiest-investors-are-putting-ai-at-the-center-of-their-riskiest-future-bets/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "World's wealthiest investors are putting AI at the center of their riskiest future bets",
+          "url": "https://the-decoder.com/worlds-wealthiest-investors-are-putting-ai-at-the-center-of-their-riskiest-future-bets/",
+          "publishedAt": "2026-12-04T19:11:44.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-a38a15ce",
+      "title": "Black Forest Labs launches FLUX 3.1 Image with three-second 1-megapixel edits starting at $0.015",
+      "summary": "Black Forest Labs says FLUX 3.1 Image can generate or edit a 1-megapixel image in three seconds and handle up to 16 megapixels in under 15 seconds. Its two modes start at 1.5 cents per 1-megapixel ima",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T17:56:52.000Z",
+      "lastSeenAt": "2026-12-04T17:56:52.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/black-forest-labs-launches-flux-3-1-image-with-three-second-1-megapixel-edits-starting-at-0-015/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "Black Forest Labs launches FLUX 3.1 Image with three-second 1-megapixel edits starting at $0.015",
+          "url": "https://the-decoder.com/black-forest-labs-launches-flux-3-1-image-with-three-second-1-megapixel-edits-starting-at-0-015/",
+          "publishedAt": "2026-12-04T17:56:52.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-e1abb7ae",
+      "title": "Alibaba’s Qwen3.8-27B becomes Hugging Face’s most-liked model",
+      "summary": "Hugging Face's fall report puts open models two to five months behind proprietary rivals on benchmarks. Three of the platform's five most-liked models now come from China, with Alibaba's Qwen3.8-27B i",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T17:12:56.000Z",
+      "lastSeenAt": "2026-12-04T17:12:56.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/alibabas-qwen3-8-27b-becomes-hugging-faces-most-liked-model/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "Alibaba’s Qwen3.8-27B becomes Hugging Face’s most-liked model",
+          "url": "https://the-decoder.com/alibabas-qwen3-8-27b-becomes-hugging-faces-most-liked-model/",
+          "publishedAt": "2026-12-04T17:12:56.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-c4d1772c",
+      "title": "EU and eight major corporations launch chip and industrial AI push to catch up with the US and China",
+      "summary": "At the Paris Tech Creators Summit, the EU and eight companies, including ASML, SAP, Siemens, and Mistral, announced eight chip and industrial AI projects. One, an industry-funded chipmaker, expects it",
+      "score": 139,
+      "firstSeenAt": "2026-12-04T17:01:32.000Z",
+      "lastSeenAt": "2026-12-04T17:01:32.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/eu-and-eight-major-corporations-launch-chip-and-industrial-ai-push-to-catch-up-with-the-us-and-china/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "EU and eight major corporations launch chip and industrial AI push to catch up with the US and China",
+          "url": "https://the-decoder.com/eu-and-eight-major-corporations-launch-chip-and-industrial-ai-push-to-catch-up-with-the-us-and-china/",
+          "publishedAt": "2026-12-04T17:01:32.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-68e59f53",
+      "title": "Bill Gates warns an unprecedented wave of AI cyberattacks will hit banks and hospitals before AI code secures them",
+      "summary": "AI-generated code will replace insecure human-written code within five to six years and restore stability to cybersecurity, Gates says. But until then, humanity has a problem.…",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T15:18:53.000Z",
+      "lastSeenAt": "2026-12-04T15:18:53.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/bill-gates-warns-an-unprecedented-wave-of-ai-cyberattacks-will-hit-banks-and-hospitals-before-ai-code-secures-them/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "Bill Gates warns an unprecedented wave of AI cyberattacks will hit banks and hospitals before AI code secures them",
+          "url": "https://the-decoder.com/bill-gates-warns-an-unprecedented-wave-of-ai-cyberattacks-will-hit-banks-and-hospitals-before-ai-code-secures-them/",
+          "publishedAt": "2026-12-04T15:18:53.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-4cce5b60",
+      "title": "DoorDash systems were hacked using ‘automated AI tools’",
+      "summary": "DoorDash has revealed a data breach that exposed the address and contact information of its users after being hit by a cyberattack in November. According to the notice released by DoorDash, hackers ac",
+      "score": 140,
+      "firstSeenAt": "2026-12-04T13:57:34.000Z",
+      "lastSeenAt": "2026-12-04T13:57:34.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/tech/1050304/doordash-november-cyberattack-ai-tools-data-breach",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "DoorDash systems were hacked using ‘automated AI tools’",
+          "url": "https://www.theverge.com/tech/1050304/doordash-november-cyberattack-ai-tools-data-breach",
+          "publishedAt": "2026-12-04T13:57:34.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "DoorDash systems were hacked using ‘automated AI tools’",
+          "url": "https://www.theverge.com/tech/1050304/doordash-november-cyberattack-ai-tools-data-breach",
+          "publishedAt": "2026-12-04T13:57:34.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-e99d357d",
+      "title": "The biggest obstacle to runaway AI is paying for compute",
+      "summary": "A surprisingly mundane obstacle may be keeping AI agents from spreading unchecked: finding and paying for the computing power they need to survive.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T13:00:00.000Z",
+      "lastSeenAt": "2026-12-04T13:00:00.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/04/the-biggest-obstacle-to-runaway-ai-is-paying-for-compute/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "The biggest obstacle to runaway AI is paying for compute",
+          "url": "https://techcrunch.com/2026/12/04/the-biggest-obstacle-to-runaway-ai-is-paying-for-compute/",
+          "publishedAt": "2026-12-04T13:00:00.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "The biggest obstacle to runaway AI is paying for compute",
+          "url": "https://techcrunch.com/2026/12/04/the-biggest-obstacle-to-runaway-ai-is-paying-for-compute/",
+          "publishedAt": "2026-12-04T13:00:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-75f40da3",
+      "title": "Chrome will stop trusting popular HTTPS certificates in March",
+      "summary": "Google is suddenly hitting the gas on post-quantum HTTPS.",
+      "score": 212,
+      "firstSeenAt": "2026-12-04T12:21:26.000Z",
+      "lastSeenAt": "2026-12-04T20:09:20.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "ars-technica",
+      "url": "https://arstechnica.com/security/2026/12/chrome-will-stop-trusting-popular-https-certificates-in-march/",
+      "reports": [
+        {
+          "sourceId": "ars-technica",
+          "title": "Chrome will stop trusting popular HTTPS certificates in March",
+          "url": "https://arstechnica.com/security/2026/12/chrome-will-stop-trusting-popular-https-certificates-in-march/",
+          "publishedAt": "2026-12-04T20:09:20.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-decoder",
+          "title": "Google is forcing websites to upgrade their encryption by March 2027 or face full-screen Chrome warnings",
+          "url": "https://the-decoder.com/google-is-forcing-websites-to-upgrade-their-encryption-by-march-2027-or-face-full-screen-chrome-warnings/",
+          "publishedAt": "2026-12-04T12:21:26.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-a46ebc59",
+      "title": "32-year-old 1994 Jeep Cherokee transformed into an AI-controlled car with Claude-designed central computer",
+      "summary": "A YouTuber has added AI agents to his 1994 Jeep Cherokee, originally using it to pass an emissions test; it now can control the entire vehicle.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T12:10:12.000Z",
+      "lastSeenAt": "2026-12-04T12:10:12.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "toms-hardware",
+      "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/1994-jeep-cherokee-hacked-with-claude-now-has-ai-controlled-electronics-chatgpt-or-any-ai-can-be-used-to-operate-wipers-and-lights-monitor-fuel-and-more",
+      "reports": [
+        {
+          "sourceId": "toms-hardware",
+          "title": "32-year-old 1994 Jeep Cherokee transformed into an AI-controlled car with Claude-designed central computer",
+          "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/1994-jeep-cherokee-hacked-with-claude-now-has-ai-controlled-electronics-chatgpt-or-any-ai-can-be-used-to-operate-wipers-and-lights-monitor-fuel-and-more",
+          "publishedAt": "2026-12-04T12:10:12.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-b221b8ae",
+      "title": "AI video can now reframe reality, making it harder than ever to tell what’s real",
+      "summary": "Bo Moore, the author of this story, accurately depicted in his living room — from a camera angle where no real camera exists. | Image by Bo Moore / The Verge AI-generated video isn't real.…",
+      "score": 141,
+      "firstSeenAt": "2026-12-04T12:00:00.000Z",
+      "lastSeenAt": "2026-12-04T12:00:00.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/tech/1050110/what-is-a-video-world-labs-atlas-higgsfield-seedance-the-reids-gaussian-splat",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "AI video can now reframe reality, making it harder than ever to tell what’s real",
+          "url": "https://www.theverge.com/tech/1050110/what-is-a-video-world-labs-atlas-higgsfield-seedance-the-reids-gaussian-splat",
+          "publishedAt": "2026-12-04T12:00:00.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "AI video can now reframe reality, making it harder than ever to tell what’s real",
+          "url": "https://www.theverge.com/tech/1050110/what-is-a-video-world-labs-atlas-higgsfield-seedance-the-reids-gaussian-splat",
+          "publishedAt": "2026-12-04T12:00:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-eacfce08",
+      "title": "Confidential Anthropic and OpenAI research prompted the call to move to post-quantum cryptography",
+      "summary": "Unpublished research from OpenAI and Anthropic triggered the latest encryption warnings from US agencies, according to the Financial Times. AI could threaten existing cryptography standards sooner tha",
+      "score": 139,
+      "firstSeenAt": "2026-12-04T11:27:36.000Z",
+      "lastSeenAt": "2026-12-04T11:27:36.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/confidential-anthropic-and-openai-research-prompted-the-call-to-move-to-post-quantum-cryptography/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "Confidential Anthropic and OpenAI research prompted the call to move to post-quantum cryptography",
+          "url": "https://the-decoder.com/confidential-anthropic-and-openai-research-prompted-the-call-to-move-to-post-quantum-cryptography/",
+          "publishedAt": "2026-12-04T11:27:36.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-95aee5a1",
+      "title": "OpenAI Has a New North Star, and It’s Not More Users",
+      "summary": "OpenAI is reportedly missing internal revenue targets, and its execs are getting worried about the upcoming IPO.",
+      "score": 241,
+      "firstSeenAt": "2026-12-04T11:23:35.000Z",
+      "lastSeenAt": "2026-12-05T00:59:02.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "gizmodo",
+      "url": "https://gizmodo.com/openai-has-a-new-north-star-and-its-not-more-users-2000849290",
+      "reports": [
+        {
+          "sourceId": "gizmodo",
+          "title": "OpenAI Has a New North Star, and It’s Not More Users",
+          "url": "https://gizmodo.com/openai-has-a-new-north-star-and-its-not-more-users-2000849290",
+          "publishedAt": "2026-12-05T00:59:02.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "OpenAI’s annualized revenue reportedly hovers at $50B",
+          "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+          "publishedAt": "2026-12-05T00:14:47.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "OpenAI’s annualized revenue reportedly hovers at $50B",
+          "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+          "publishedAt": "2026-12-05T00:14:47.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-decoder",
+          "title": "OpenAI falls nearly 20 percent short of its own revenue forecast ahead of potential IPO, report says",
+          "url": "https://the-decoder.com/openai-falls-nearly-20-percent-short-of-its-own-revenue-forecast-ahead-of-potential-ipo-report-says/",
+          "publishedAt": "2026-12-04T11:23:35.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-7dc10db8",
+      "title": "AI Kids Toys Are Close to Extinction This Christmas",
+      "summary": "Delisted on Amazon, soon to be banned in New York and California, and pivoting toward the elderly, AI toy makers don’t have much holiday cheer left.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T11:00:00.000Z",
+      "lastSeenAt": "2026-12-04T11:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "wired",
+      "url": "https://www.wired.com/story/ai-kids-toys-are-close-to-extinction-this-christmas/",
+      "reports": [
+        {
+          "sourceId": "wired",
+          "title": "AI Kids Toys Are Close to Extinction This Christmas",
+          "url": "https://www.wired.com/story/ai-kids-toys-are-close-to-extinction-this-christmas/",
+          "publishedAt": "2026-12-04T11:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-4ad1966c",
+      "title": "AI-Generated Math Is Littered With Problems. Humans Are Trying to Fix It With AI",
+      "summary": "Researchers have created a system dubbed HumanLean that can fact-check AI math solutions and ensure they’re easily digestible for humans.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T10:30:00.000Z",
+      "lastSeenAt": "2026-12-04T10:30:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "wired-science",
+      "url": "https://www.wired.com/story/ai-generated-math-problems-humans-fix-it/",
+      "reports": [
+        {
+          "sourceId": "wired-science",
+          "title": "AI-Generated Math Is Littered With Problems. Humans Are Trying to Fix It With AI",
+          "url": "https://www.wired.com/story/ai-generated-math-problems-humans-fix-it/",
+          "publishedAt": "2026-12-04T10:30:00.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "wired",
+          "title": "AI-Generated Math Is Littered With Problems. Humans Are Trying to Fix It With AI",
+          "url": "https://www.wired.com/story/ai-generated-math-problems-humans-fix-it/",
+          "publishedAt": "2026-12-04T10:30:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-4a075109",
+      "title": "Alibaba's new open Qwen model runs tasks for $0.55, roughly 6x cheaper than its predecessor",
+      "summary": "Qwen has released Qwen4-35B-A3B, an open language model with image processing that uses the flagship Qwen4-Max architecture with only 3 billion of its 35 billion parameters active.…",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T10:17:36.000Z",
+      "lastSeenAt": "2026-12-04T10:17:36.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/alibabas-new-open-qwen-model-runs-tasks-for-0-55-roughly-6x-cheaper-than-its-predecessor/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "Alibaba's new open Qwen model runs tasks for $0.55, roughly 6x cheaper than its predecessor",
+          "url": "https://the-decoder.com/alibabas-new-open-qwen-model-runs-tasks-for-0-55-roughly-6x-cheaper-than-its-predecessor/",
+          "publishedAt": "2026-12-04T10:17:36.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-5dc07d3e",
+      "title": "DoorDash confirms user data was lost in AI-enabled data breach",
+      "summary": "It's the latest big organization to lose user data thanks to an AI-enabled hack.",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T09:20:18.000Z",
+      "lastSeenAt": "2026-12-04T09:20:18.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "engadget",
+      "url": "https://www.engadget.com/2335781/doordash-confirms-user-data-was-lost-in-ai-enabled-data-breach/",
+      "reports": [
+        {
+          "sourceId": "engadget",
+          "title": "DoorDash confirms user data was lost in AI-enabled data breach",
+          "url": "https://www.engadget.com/2335781/doordash-confirms-user-data-was-lost-in-ai-enabled-data-breach/",
+          "publishedAt": "2026-12-04T09:20:18.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-183f25df",
+      "title": "Jensen Huang lied to Congress and should be prosecuted, Warren says",
+      "summary": "The Senate Banking Committee's top Democrat said she would talk with colleagues about referring Huang to the Justice Department for possible criminal prosecution.",
+      "score": 212,
+      "firstSeenAt": "2026-12-04T00:14:12.000Z",
+      "lastSeenAt": "2026-12-04T15:39:27.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/03/jensen-huang-lied-to-congress-and-should-be-prosecuted-warren-says/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Jensen Huang lied to Congress and should be prosecuted, Warren says",
+          "url": "https://techcrunch.com/2026/12/03/jensen-huang-lied-to-congress-and-should-be-prosecuted-warren-says/",
+          "publishedAt": "2026-12-04T00:14:12.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Jensen Huang lied to Congress and should be prosecuted, Warren says",
+          "url": "https://techcrunch.com/2026/12/03/jensen-huang-lied-to-congress-and-should-be-prosecuted-warren-says/",
+          "publishedAt": "2026-12-04T00:14:12.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-a8ebac04",
+      "title": "Rumors of the encryption AI apocalypse keep coming",
+      "summary": "The warnings have become dire. \"Do not ignore this. Do not underestimate it,\" Cloudflare CEO Matthew Prince wrote on X. \"hearing … it's probably over for [Bitcoin],\" read a popular X post.…",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T22:59:14.000Z",
+      "lastSeenAt": "2026-12-03T22:59:14.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/ai-artificial-intelligence/1049852/encryption-ai-cracked-rumors",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Rumors of the encryption AI apocalypse keep coming",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049852/encryption-ai-cracked-rumors",
+          "publishedAt": "2026-12-03T22:59:14.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "Rumors of the encryption AI apocalypse keep coming",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049852/encryption-ai-cracked-rumors",
+          "publishedAt": "2026-12-03T22:59:14.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-e9a7ca28",
+      "title": "Vibe-coding startups look to advertising for growth, but spam risks loom",
+      "summary": "Google-backed Emergent and Silicon Valley startup Replit are integrating Google Ads into their AI coding platforms to help users attract customers.",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T22:22:38.000Z",
+      "lastSeenAt": "2026-12-03T22:22:38.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/03/vibe-coding-startups-look-to-advertising-for-growth-but-spam-risks-loom/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Vibe-coding startups look to advertising for growth, but spam risks loom",
+          "url": "https://techcrunch.com/2026/12/03/vibe-coding-startups-look-to-advertising-for-growth-but-spam-risks-loom/",
+          "publishedAt": "2026-12-03T22:22:38.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Vibe-coding startups look to advertising for growth, but spam risks loom",
+          "url": "https://techcrunch.com/2026/12/03/vibe-coding-startups-look-to-advertising-for-growth-but-spam-risks-loom/",
+          "publishedAt": "2026-12-03T22:22:38.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-6e76f1e5",
+      "title": "The most important indicator in AI hasn’t turned red yet",
+      "summary": "Closely watched GPU rental prices are holding steady as the compute market assesses the state of Nvidia.",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T19:59:55.000Z",
+      "lastSeenAt": "2026-12-03T19:59:55.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/03/the-most-important-indicator-in-ai-hasnt-turned-red-yet/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "The most important indicator in AI hasn’t turned red yet",
+          "url": "https://techcrunch.com/2026/12/03/the-most-important-indicator-in-ai-hasnt-turned-red-yet/",
+          "publishedAt": "2026-12-03T19:59:55.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "The most important indicator in AI hasn’t turned red yet",
+          "url": "https://techcrunch.com/2026/12/03/the-most-important-indicator-in-ai-hasnt-turned-red-yet/",
+          "publishedAt": "2026-12-03T19:59:55.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-fa681287",
+      "title": "Nvidia CEO Jensen Huang blamed supply chain ‘leakages’ for chip smuggling",
+      "summary": "Nvidia CEO Jensen Huang testified in a Senate hearing Thursday that it couldn't reliably track its chips if its customers sold them.",
+      "score": 265,
+      "firstSeenAt": "2026-12-03T19:26:48.000Z",
+      "lastSeenAt": "2026-12-04T14:16:19.000Z",
+      "topicIds": ["ai", "featured", "hardware"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/03/nvidia-ceo-jensen-huang-blamed-supply-chain-leakages-for-chip-smuggling/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Nvidia CEO Jensen Huang blamed supply chain ‘leakages’ for chip smuggling",
+          "url": "https://techcrunch.com/2026/12/03/nvidia-ceo-jensen-huang-blamed-supply-chain-leakages-for-chip-smuggling/",
+          "publishedAt": "2026-12-03T19:52:11.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Nvidia CEO Jensen Huang blamed supply chain ‘leakages’ for chip smuggling",
+          "url": "https://techcrunch.com/2026/12/03/nvidia-ceo-jensen-huang-blamed-supply-chain-leakages-for-chip-smuggling/",
+          "publishedAt": "2026-12-03T19:52:11.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Trump Says Jensen Huang ‘Must Be Allowed’ to Continue Development on Chips Superior to Blackwell",
+          "url": "https://gizmodo.com/trump-says-jensen-huang-must-be-allowed-to-continue-development-on-chips-superior-to-blackwell-2000848690",
+          "publishedAt": "2026-12-03T19:26:48.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-42087e64",
+      "title": "Google has a new game-making tool for ‘co-creation’ with AI",
+      "summary": "Google is announcing a new experimental AI game-making tool called Pillowfort that's designed for \"co-creation with AI,\" according to a blog post. Pillowfort powered by the Gemini 4 model family, and ",
+      "score": 141,
+      "firstSeenAt": "2026-12-03T18:00:00.000Z",
+      "lastSeenAt": "2026-12-03T18:00:00.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/tech/1049659/google-pillowfort-labs-ai-experiment-gaming",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Google has a new game-making tool for ‘co-creation’ with AI",
+          "url": "https://www.theverge.com/tech/1049659/google-pillowfort-labs-ai-experiment-gaming",
+          "publishedAt": "2026-12-03T18:00:00.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "Google has a new game-making tool for ‘co-creation’ with AI",
+          "url": "https://www.theverge.com/tech/1049659/google-pillowfort-labs-ai-experiment-gaming",
+          "publishedAt": "2026-12-03T18:00:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-b87bf80e",
+      "title": "LinkedIn still has a ton of AI posts",
+      "summary": "The AI content detection company GPTZero says its results show the percentage of LinkedIn posts it detected as written entirely with AI jumped from about 30 percent in March to 42 percent in July, rep",
+      "score": 139,
+      "firstSeenAt": "2026-12-03T17:30:05.000Z",
+      "lastSeenAt": "2026-12-03T17:30:05.000Z",
+      "topicIds": ["ai", "featured"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/ai-artificial-intelligence/1049640/linkedin-ai-generated-posts-increase",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "LinkedIn still has a ton of AI posts",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049640/linkedin-ai-generated-posts-increase",
+          "publishedAt": "2026-12-03T17:30:05.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "LinkedIn still has a ton of AI posts",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049640/linkedin-ai-generated-posts-increase",
+          "publishedAt": "2026-12-03T17:30:05.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-94ff2f7d",
+      "title": "Amazon bans AI toys that taught kids about bondage and finding knives",
+      "summary": "Amazon is cracking down on the sale of AI-enabled toys after researchers found that several examples didn't have appropriate guardrails for interacting with children.…",
+      "score": 222,
+      "firstSeenAt": "2026-12-03T16:24:27.000Z",
+      "lastSeenAt": "2026-12-03T21:38:30.000Z",
+      "topicIds": ["ai", "featured", "hardware"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/tech/1049434/amazon-ai-chatbot-toys-removed-safety-concerns",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Amazon bans AI toys that taught kids about bondage and finding knives",
+          "url": "https://www.theverge.com/tech/1049434/amazon-ai-chatbot-toys-removed-safety-concerns",
+          "publishedAt": "2026-12-03T16:24:27.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "ars-technica",
+          "title": "Amazon tightens safety rules after AI toys teach kids about knives and sex",
+          "url": "https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex/",
+          "publishedAt": "2026-12-03T21:38:30.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "Amazon bans AI toys that taught kids about bondage and finding knives",
+          "url": "https://www.theverge.com/tech/1049434/amazon-ai-chatbot-toys-removed-safety-concerns",
+          "publishedAt": "2026-12-03T16:24:27.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge-gadgets",
+          "title": "Amazon bans AI toys that taught kids about bondage and finding knives",
+          "url": "https://www.theverge.com/tech/1049434/amazon-ai-chatbot-toys-removed-safety-concerns",
+          "publishedAt": "2026-12-03T16:24:27.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-78839569",
+      "title": "Bitcoin price drops to $50,000",
+      "summary": "In light of growing concerns about vulnerabilities in currently used encryption systems, following calls from organizations such as the NSA and companies including OpenAI, Anthropic, Google, and Micro",
+      "score": 219,
+      "firstSeenAt": "2026-12-03T15:16:24.000Z",
+      "lastSeenAt": "2026-12-04T07:53:51.000Z",
+      "topicIds": ["ai", "cn"],
+      "primarySourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86075",
+      "reports": [
+        {
+          "sourceId": "solidot",
+          "title": "Bitcoin price drops to $50,000",
+          "url": "https://www.solidot.org/story?sid=86075",
+          "publishedAt": "2026-12-04T07:53:51.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Bitcoin prices plunge after warnings of AI cryptography risks",
+          "url": "https://www.theverge.com/tech/1049354/bitcoin-prices-sink-ai-cryptography-security",
+          "publishedAt": "2026-12-03T15:16:24.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-da95ab25",
+      "title": "Building for two complementary modes of AI work",
+      "summary": "To decide how much authority to grant an AI system, first ask whether having a human in the loop would actually improve the outcome. With Gartner predicting that AI will resolve 80% of common customer",
+      "score": 139,
+      "firstSeenAt": "2026-12-03T14:00:00.000Z",
+      "lastSeenAt": "2026-12-03T14:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/12/03/1148908/building-for-two-complementary-modes-of-ai-work/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Building for two complementary modes of AI work",
+          "url": "https://www.technologyreview.com/2026/12/03/1148908/building-for-two-complementary-modes-of-ai-work/",
+          "publishedAt": "2026-12-03T14:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-d6965c11",
+      "title": "Rethinking governance for AI at scale",
+      "summary": "The golden rule of good design is: The most sophisticated solutions are almost invisible. A well-designed transit system gets riders where they need to go without asking them to decipher cryptic signa",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T14:00:00.000Z",
+      "lastSeenAt": "2026-12-03T14:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/12/03/1148873/rethinking-governance-for-ai-at-scale/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Rethinking governance for AI at scale",
+          "url": "https://www.technologyreview.com/2026/12/03/1148873/rethinking-governance-for-ai-at-scale/",
+          "publishedAt": "2026-12-03T14:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-7aaa22e3",
+      "title": "NSA, CISA, and ONCD warn of AI risks to current encryption systems",
+      "summary": "The NSA, CISA, and ONCD warn that AI models pose new risks to current encryption, with US companies reporting their latest systems can solve the complex math underpinning cryptography.…",
+      "score": 210,
+      "firstSeenAt": "2026-12-03T08:32:47.000Z",
+      "lastSeenAt": "2026-12-03T12:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/nsa-cisa-and-oncd-warn-of-ai-risks-to-current-encryption-systems/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "NSA, CISA, and ONCD warn of AI risks to current encryption systems",
+          "url": "https://the-decoder.com/nsa-cisa-and-oncd-warn-of-ai-risks-to-current-encryption-systems/",
+          "publishedAt": "2026-12-03T10:02:11.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "wired",
+          "title": "‘Do Not Ignore This’: Tech Giants Sound Urgent Alarm on New Threats to Encryption",
+          "url": "https://www.wired.com/story/openai-and-anthropic-among-those-to-sound-big-alarm-over-global-cyber-security/",
+          "publishedAt": "2026-12-03T12:00:00.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Anthropic, OpenAI, and others push for urgent upgrade to advanced encryption",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049263/cisa-anthropic-openai-cryptographic-security-statement",
+          "publishedAt": "2026-12-03T10:28:30.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "engadget",
+          "title": "Tech giants advise shift to new encryption methods over impending AI threat",
+          "url": "https://www.engadget.com/2334508/tech-giants-advise-shift-to-new-encryption-methods-over-impending-ai-threat/",
+          "publishedAt": "2026-12-03T08:32:47.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-f83335e4",
+      "title": "New Human Rights Complaint Targets OpenAI’s Emissions",
+      "summary": "A complaint filed to the United Nations includes an estimate that OpenAI could be responsible for a medium-size country’s level of emissions by 2030.",
+      "score": 222,
+      "firstSeenAt": "2026-12-03T00:00:00.000Z",
+      "lastSeenAt": "2026-12-03T20:22:46.000Z",
+      "topicIds": ["ai", "biotech", "featured"],
+      "primarySourceId": "wired-science",
+      "url": "https://www.wired.com/story/new-human-rights-complaint-targets-openais-emissions/",
+      "reports": [
+        {
+          "sourceId": "wired-science",
+          "title": "New Human Rights Complaint Targets OpenAI’s Emissions",
+          "url": "https://www.wired.com/story/new-human-rights-complaint-targets-openais-emissions/",
+          "publishedAt": "2026-12-03T00:00:00.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "OpenAI slapped with a human rights complaint over its climate pollution",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049817/openai-chatgpt-human-rights-complaint-climate",
+          "publishedAt": "2026-12-03T20:22:46.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge-ai",
+          "title": "OpenAI slapped with a human rights complaint over its climate pollution",
+          "url": "https://www.theverge.com/ai-artificial-intelligence/1049817/openai-chatgpt-human-rights-complaint-climate",
+          "publishedAt": "2026-12-03T20:22:46.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "wired",
+          "title": "New Human Rights Complaint Targets OpenAI’s Emissions",
+          "url": "https://www.wired.com/story/new-human-rights-complaint-targets-openais-emissions/",
+          "publishedAt": "2026-12-03T00:00:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-04af9af5",
+      "title": "‘The board did not ask me to leave,’ Jensen Huang says",
+      "summary": "Nvidia CEO Jensen Huang testified that he resigned from Nvidia because he broke the company's code of conduct when he had an affair with a senior employee.",
+      "score": 217,
+      "firstSeenAt": "2026-12-02T16:30:00.000Z",
+      "lastSeenAt": "2026-12-03T17:36:34.000Z",
+      "topicIds": ["ai", "featured", "hardware"],
+      "primarySourceId": "techcrunch-ai",
+      "url": "https://techcrunch.com/2026/12/03/the-board-did-not-ask-me-to-leave-jensen-huang-says/",
+      "reports": [
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "‘The board did not ask me to leave,’ Jensen Huang says",
+          "url": "https://techcrunch.com/2026/12/03/the-board-did-not-ask-me-to-leave-jensen-huang-says/",
+          "publishedAt": "2026-12-03T17:36:34.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "‘The board did not ask me to leave,’ Jensen Huang says",
+          "url": "https://techcrunch.com/2026/12/03/the-board-did-not-ask-me-to-leave-jensen-huang-says/",
+          "publishedAt": "2026-12-03T17:36:34.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "toms-hardware",
+          "title": "Nvidia VP who had affair with Jensen Huang on leave, report claims",
+          "url": "https://www.tomshardware.com/tech-industry/nvidia-vp-who-had-affair-with-jensen-huang-on-leave-report-claims-kimberly-powell-not-seen-since-revelation-of-relationship-with-ceo",
+          "publishedAt": "2026-12-02T16:30:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-faaa74d1",
+      "title": "Meta blocks unlabeled AI content from Instagram recommendations as synthetic influencers flood the platform",
+      "summary": "Meta will block unlabeled, photorealistic AI content on Instagram from recommendations and is expanding its labeling requirement to AI-generated images. Repeat offenders will have their entire profile",
+      "score": 278,
+      "firstSeenAt": "2026-12-02T16:00:00.000Z",
+      "lastSeenAt": "2026-12-04T11:38:39.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "the-decoder",
+      "url": "https://the-decoder.com/meta-blocks-unlabeled-ai-content-from-instagram-recommendations-as-synthetic-influencers-flood-the-platform/",
+      "reports": [
+        {
+          "sourceId": "the-decoder",
+          "title": "Meta blocks unlabeled AI content from Instagram recommendations as synthetic influencers flood the platform",
+          "url": "https://the-decoder.com/meta-blocks-unlabeled-ai-content-from-instagram-recommendations-as-synthetic-influencers-flood-the-platform/",
+          "publishedAt": "2026-12-04T11:38:39.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "engadget",
+          "title": "Meta will start penalizing accounts that don't label 'realistic' AI content",
+          "url": "https://www.engadget.com/2333080/meta-will-start-penalizing-accounts-that-dont-label-realistic-ai-content/",
+          "publishedAt": "2026-12-02T16:00:00.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Instagram cracks down on undisclosed realistic AI-generated content",
+          "url": "https://techcrunch.com/2026/12/02/instagram-cracks-down-on-undisclosed-realistic-ai-generated-content/",
+          "publishedAt": "2026-12-02T16:00:00.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Instagram bans ‘unlabeled realistic AI content’ from recommendations",
+          "url": "https://www.theverge.com/tech/1048699/instagram-unlabeled-ai-content-recommendations-blocked",
+          "publishedAt": "2026-12-02T16:00:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-64a974b8",
+      "title": "“Unbelievable”: Jensen Huang’s biggest stumbles at the Senate hearing",
+      "summary": "Jensen Huang wants to believe Nvidia did nothing wrong.",
+      "score": 350,
+      "firstSeenAt": "2026-12-02T11:30:00.000Z",
+      "lastSeenAt": "2026-12-04T21:12:07.000Z",
+      "topicIds": ["ai", "featured", "hardware"],
+      "primarySourceId": "ars-technica",
+      "url": "https://arstechnica.com/tech-policy/2026/12/10-times-nvidias-jensen-huang-looked-dumb-during-senate-hearing/",
+      "reports": [
+        {
+          "sourceId": "ars-technica",
+          "title": "“Unbelievable”: Jensen Huang’s biggest stumbles at the Senate hearing",
+          "url": "https://arstechnica.com/tech-policy/2026/12/10-times-nvidias-jensen-huang-looked-dumb-during-senate-hearing/",
+          "publishedAt": "2026-12-04T21:12:07.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Jensen Huang’s testimony has made Nvidia’s mess a lot bigger",
+          "url": "https://techcrunch.com/2026/12/04/jensen-huangs-testimony-has-made-nvidias-mess-a-lot-bigger/",
+          "publishedAt": "2026-12-04T18:52:15.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Jensen Huang’s testimony has made Nvidia’s mess a lot bigger",
+          "url": "https://techcrunch.com/2026/12/04/jensen-huangs-testimony-has-made-nvidias-mess-a-lot-bigger/",
+          "publishedAt": "2026-12-04T18:52:15.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "toms-hardware",
+          "title": "US senators grill Jensen Huang on chip smuggling during brutal hearing",
+          "url": "https://www.tomshardware.com/tech-industry/big-tech/us-senators-grill-jensen-huang-on-chip-smuggling-during-brutal-hearing-your-only-priority-is-nvidias-profits-and-u-s-national-security-be-damned",
+          "publishedAt": "2026-12-04T14:16:19.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Nvidia CEO Jensen Huang’s credibility takes a beating in the Senate",
+          "url": "https://techcrunch.com/2026/12/03/nvidia-ceo-jensen-huangs-credibility-takes-a-beating-in-the-senate/",
+          "publishedAt": "2026-12-04T00:35:52.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Nvidia CEO Jensen Huang’s credibility takes a beating in the Senate",
+          "url": "https://techcrunch.com/2026/12/03/nvidia-ceo-jensen-huangs-credibility-takes-a-beating-in-the-senate/",
+          "publishedAt": "2026-12-04T00:35:52.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Jensen Huang’s Response to Whether He Jeopardized National Security: It’s Complicated",
+          "url": "https://gizmodo.com/jensen-huangs-response-to-whether-he-jeopardized-national-security-its-complicated-2000848852",
+          "publishedAt": "2026-12-03T22:15:00.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "wired",
+          "title": "Jensen Huang’s Story Keeps Changing",
+          "url": "https://www.wired.com/story/jensen-huangs-story-keeps-changing/",
+          "publishedAt": "2026-12-03T22:13:08.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "9 big moments from Jensen Huang’s hearing",
+          "url": "https://www.theverge.com/tech/1049951/jensen-huang-congress-testimony-biggest-moments",
+          "publishedAt": "2026-12-03T21:47:18.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "Congress to Jensen: Seriously?",
+          "url": "https://www.theverge.com/policy/1049918/jensen-huang-nvidia-senate-banking-hearing",
+          "publishedAt": "2026-12-03T21:36:56.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "engadget",
+          "title": "6 key takeaways from Jensen Huang's Senate Banking Committee testimony",
+          "url": "https://www.engadget.com/2335404/6-key-takeaways-from-jensen-huangs-senate-banking-committee-testimony/",
+          "publishedAt": "2026-12-03T20:22:20.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Jensen Huang: ‘I Did Not Share Information About My Sex With Alice’",
+          "url": "https://gizmodo.com/jensen-huang-i-did-not-share-information-about-my-sex-with-alice-2000848673",
+          "publishedAt": "2026-12-03T18:05:06.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Huang explains why Nvidia banned Megaspeed in June 2025",
+          "url": "https://techcrunch.com/2026/12/03/huang-explains-why-nvidia-banned-megaspeed-in-june-2025/",
+          "publishedAt": "2026-12-03T16:40:08.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Huang explains why Nvidia banned Megaspeed in June 2025",
+          "url": "https://techcrunch.com/2026/12/03/huang-explains-why-nvidia-banned-megaspeed-in-june-2025/",
+          "publishedAt": "2026-12-03T16:40:08.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Senator Warns Nvidia CEO Jensen Huang He Can Join the ‘Clean-Up Crew or the Cover-Up Crew’",
+          "url": "https://gizmodo.com/senator-warns-nvidia-ceo-jensen-huang-he-can-join-the-clean-up-crew-or-the-cover-up-crew-2000848591",
+          "publishedAt": "2026-12-03T15:21:47.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "toms-hardware",
+          "title": "Nvidia made a secret agreement with the Chinese Communist Party, House Select claims",
+          "url": "https://www.tomshardware.com/tech-industry/policy/nvidia-made-a-secret-agreement-with-the-chinese-communist-party-house-select-claims-jensen-huang-showed-alarming-lack-of-knowledge-regarding-ccp-espionage-in-taiwan-more",
+          "publishedAt": "2026-12-03T14:30:00.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "engadget",
+          "title": "US lawmakers say NVIDIA lawyer 'absolutely' contradicted Jensen Huang's testimony",
+          "url": "https://www.engadget.com/2334570/us-lawmakers-say-nvidia-lawyer-absolutely-contradicted-jensen-huangs-testimony/",
+          "publishedAt": "2026-12-03T11:37:02.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "wired",
+          "title": "The Jensen Huang Scandal Has Only Gotten Worse",
+          "url": "https://www.wired.com/story/the-jensen-huang-scandal-has-only-gotten-worse-since-his-return/",
+          "publishedAt": "2026-12-03T10:00:00.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Bernie Sanders declares AI a ‘national emergency’ and calls upon Congress to ‘prevent a catastrophe for humanity’",
+          "url": "https://techcrunch.com/2026/12/02/bernie-sanders-declares-ai-a-national-emergency-and-calls-upon-congress-to-prevent-a-catastrophe-for-humanity/",
+          "publishedAt": "2026-12-02T20:46:53.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Nvidia CEO Jensen Huang’s hearing in a word: Yikes",
+          "url": "https://techcrunch.com/2026/12/02/nvidia-ceo-jensen-huangs-hearing-in-a-word-yikes/",
+          "publishedAt": "2026-12-02T16:55:23.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "toms-hardware",
+          "title": "Jensen Huang accused of ‘willful blindness’ over testimony given in committee hearings, admitted chips were diverted to China",
+          "url": "https://www.tomshardware.com/tech-industry/policy/jensen-huang-accused-of-willful-blindness-over-testimony-given-in-committee-hearings-admitted-chips-were-diverted-to-china-lawmakers-complain-nvidia-ceo-couldnt-recall-key-details-about-megaspeed-affair-with-alice-huang",
+          "publishedAt": "2026-12-02T12:53:04.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "toms-hardware",
+          "title": "Jensen Huang’s five-page statement sheds light on Nvidia’s next steps in the AI race",
+          "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/jensen-huangs-five-page-statement-sheds-light-on-nvidias-next-steps-in-the-ai-race-securing-a-future-for-open-weight-ai-and-keeping-cuda-relevant",
+          "publishedAt": "2026-12-02T11:30:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-68b5f85a",
+      "title": "Trump is flip-flopping on Jensen Huang — or is he?",
+      "summary": "President Donald Trump greets Nvidia CEO Jensen Huang during an AI briefing outside the White House in September. | Photo: Getty Images President Donald Trump is sticking by embattled Nvidia CEO Jense",
+      "score": 305,
+      "firstSeenAt": "2026-12-01T23:45:58.000Z",
+      "lastSeenAt": "2026-12-04T19:00:12.000Z",
+      "topicIds": ["ai", "featured", "hardware"],
+      "primarySourceId": "the-verge-ai",
+      "url": "https://www.theverge.com/policy/1050553/trump-jensen-huang-testimony-babe-ruth",
+      "reports": [
+        {
+          "sourceId": "the-verge-ai",
+          "title": "Trump is flip-flopping on Jensen Huang — or is he?",
+          "url": "https://www.theverge.com/policy/1050553/trump-jensen-huang-testimony-babe-ruth",
+          "publishedAt": "2026-12-04T18:45:03.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Jensen Huang Is Becoming a Problem for Trump’s Hands-Off AI Agenda",
+          "url": "https://gizmodo.com/jensen-huang-is-becoming-a-problem-for-trumps-hands-off-ai-agenda-2000849228",
+          "publishedAt": "2026-12-04T19:00:12.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "the-verge",
+          "title": "Trump is flip-flopping on Jensen Huang — or is he?",
+          "url": "https://www.theverge.com/policy/1050553/trump-jensen-huang-testimony-babe-ruth",
+          "publishedAt": "2026-12-04T18:45:03.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "wired",
+          "title": "Uncrustables Is the Nvidia of Snacks",
+          "url": "https://www.wired.com/story/uncrustables-is-the-nvidia-of-snacks/",
+          "publishedAt": "2026-12-04T15:39:27.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "engadget",
+          "title": "NVIDIA CEO Jensen Huang reportedly had high-level US security clearance",
+          "url": "https://www.engadget.com/2335797/nvidia-ceo-jensen-huang-reportedly-had-high-level-us-security-clearance/",
+          "publishedAt": "2026-12-04T10:31:34.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "That Security Clearance Jensen Huang Wasn’t Sure He Had Was a Q Clearance, Likely for Simulated Nuclear Tests",
+          "url": "https://gizmodo.com/the-security-clearance-jensen-huang-wasnt-sure-he-had-was-a-q-clearance-likely-for-simulated-nuclear-tests-2000848974",
+          "publishedAt": "2026-12-04T03:48:39.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Trump backs congressional investigation into Nvidia CEO Jensen Huang",
+          "url": "https://techcrunch.com/2026/12/03/trump-backs-congressional-investigation-into-nvidia-ceo-jensen-huang/",
+          "publishedAt": "2026-12-03T22:46:02.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "gizmodo",
+          "title": "Cloudflare CEO Sparks Massive Crypto Sell-Off With Encryption Warning",
+          "url": "https://gizmodo.com/cloudflare-ceo-sparks-massive-crypto-sell-off-with-encryption-warning-2000848670",
+          "publishedAt": "2026-12-03T17:40:06.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch",
+          "title": "Warren tears into Nvidia’s Huang over China chip sales and Trump ties",
+          "url": "https://techcrunch.com/2026/12/03/warren-tears-into-nvidias-huang-over-china-chip-sales-and-trump-ties/",
+          "publishedAt": "2026-12-03T15:48:02.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "Warren tears into Nvidia’s Huang over China chip sales and Trump ties",
+          "url": "https://techcrunch.com/2026/12/03/warren-tears-into-nvidias-huang-over-china-chip-sales-and-trump-ties/",
+          "publishedAt": "2026-12-03T15:48:02.000Z",
+          "isPrimary": false
+        },
+        {
+          "sourceId": "techcrunch-ai",
+          "title": "The unfolding Jensen Huang scandal: a timeline",
+          "url": "https://techcrunch.com/2026/12/01/nvidia-ceo-jensen-huangs-affair-with-alleged-chinese-spy-a-timeline/",
+          "publishedAt": "2026-12-01T23:45:58.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-172607bd",
+      "title": "Building the next cognitive network",
+      "summary": "For decades, classical binary computing has formed the foundation of modern digital technology. This deterministic, rule-based system is highly precise and predictable—perfect for mathematical logic, ",
+      "score": 142,
+      "firstSeenAt": "2026-12-01T15:00:00.000Z",
+      "lastSeenAt": "2026-12-01T15:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/12/01/1148615/building-the-next-cognitive-network/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Building the next cognitive network",
+          "url": "https://www.technologyreview.com/2026/12/01/1148615/building-the-next-cognitive-network/",
+          "publishedAt": "2026-12-01T15:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-b1f56613",
+      "title": "Securing the enterprise with AI detection and response",
+      "summary": "A sales manager asks an AI agent to prepare a customer briefing. It searches internal files, the customer relationship management (CRM) system, and email threads, then invokes productivity tools and s",
+      "score": 142,
+      "firstSeenAt": "2026-12-01T13:00:00.000Z",
+      "lastSeenAt": "2026-12-01T13:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/12/01/1149847/securing-the-enterprise-with-ai-detection-and-response/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Securing the enterprise with AI detection and response",
+          "url": "https://www.technologyreview.com/2026/12/01/1149847/securing-the-enterprise-with-ai-detection-and-response/",
+          "publishedAt": "2026-12-01T13:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-d12e58df",
+      "title": "Raising the stakes for enterprise networks with AI modernization",
+      "summary": "Enterprise networks are under severe strain. As companies rush to deploy artificial intelligence, the technology is quickly becoming the biggest source of demand on the network. Now, agentic AI is add",
+      "score": 142,
+      "firstSeenAt": "2026-12-01T12:00:00.000Z",
+      "lastSeenAt": "2026-12-01T12:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/12/01/1148091/raising-the-stakes-for-enterprise-networks-with-ai-modernization/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Raising the stakes for enterprise networks with AI modernization",
+          "url": "https://www.technologyreview.com/2026/12/01/1148091/raising-the-stakes-for-enterprise-networks-with-ai-modernization/",
+          "publishedAt": "2026-12-01T12:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-e931bb2d",
+      "title": "Anthropic’s bombshell cryptography breakthrough is kind of fine, actually",
+      "summary": "Anthropic has published new breakthroughs in a form of cryptography that has potential implications for algorithms designed to secure data against attacks run on quantum computers.…",
+      "score": 178,
+      "firstSeenAt": "2026-12-01T10:25:16.000Z",
+      "lastSeenAt": "2026-12-01T10:37:11.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/12/01/1150237/anthropics-bombshell-cryptography-breakthrough-is-kind-of-fine-actually/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Anthropic’s bombshell cryptography breakthrough is kind of fine, actually",
+          "url": "https://www.technologyreview.com/2026/12/01/1150237/anthropics-bombshell-cryptography-breakthrough-is-kind-of-fine-actually/",
+          "publishedAt": "2026-12-01T10:25:16.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-6ead8c67",
+      "title": "AI has helped crack the No. 1 problem in math. What now?",
+      "summary": "This story originally appeared in The Algorithm, our weekly newsletter on AI. To get stories like this in your inbox first, sign up here. At a conference in the UK’s Houses of Parliament last week, Ti",
+      "score": 142,
+      "firstSeenAt": "2026-11-30T18:19:07.000Z",
+      "lastSeenAt": "2026-11-30T18:19:07.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/11/30/1150179/ai-has-helped-crack-the-no-1-problem-in-math-what-now/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "AI has helped crack the No. 1 problem in math. What now?",
+          "url": "https://www.technologyreview.com/2026/11/30/1150179/ai-has-helped-crack-the-no-1-problem-in-math-what-now/",
+          "publishedAt": "2026-11-30T18:19:07.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-061e4ce8",
+      "title": "Here’s what you need to know about AI’s potential threat to encryption",
+      "summary": "MIT Technology Review Explains: Let our writers untangle the complex, messy world of science and technology to help you understand what’s coming next. You can read more from the series here.…",
+      "score": 142,
+      "firstSeenAt": "2026-11-30T16:40:30.000Z",
+      "lastSeenAt": "2026-11-30T16:40:30.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/11/30/1150115/explain-ai-potential-threat-encryption/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Here’s what you need to know about AI’s potential threat to encryption",
+          "url": "https://www.technologyreview.com/2026/11/30/1150115/explain-ai-potential-threat-encryption/",
+          "publishedAt": "2026-11-30T16:40:30.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-80341117",
+      "title": "Greater Zurich: A frontier lab for physical AI",
+      "summary": "Zurich-based startup Enact Intelligence recently closed a $30 million pre-seed round backed by AI pioneer Yann LeCun, Mistral CEO Arthur Mensch, and Hugging Face co-founder Thomas Wolf. Their bet is g",
+      "score": 142,
+      "firstSeenAt": "2026-11-30T13:00:00.000Z",
+      "lastSeenAt": "2026-11-30T13:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/11/30/1148915/greater-zurich-a-frontier-lab-for-physical-ai/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "Greater Zurich: A frontier lab for physical AI",
+          "url": "https://www.technologyreview.com/2026/11/30/1148915/greater-zurich-a-frontier-lab-for-physical-ai/",
+          "publishedAt": "2026-11-30T13:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-72abb91e",
+      "title": "AI learns from us. How can we learn from AI?",
+      "summary": "“Is data failing us?” That was the question AI reporter Grace Huckins set out to answer in their award-winning book proposal, which explored how AI was fundamentally changing science. The resulting bo",
+      "score": 142,
+      "firstSeenAt": "2026-11-30T10:00:00.000Z",
+      "lastSeenAt": "2026-11-30T10:00:00.000Z",
+      "topicIds": ["ai"],
+      "primarySourceId": "mit-tech-review-ai",
+      "url": "https://www.technologyreview.com/2026/11/30/1149877/ai-learns-from-us-how-can-we-learn-from-ai/",
+      "reports": [
+        {
+          "sourceId": "mit-tech-review-ai",
+          "title": "AI learns from us. How can we learn from AI?",
+          "url": "https://www.technologyreview.com/2026/11/30/1149877/ai-learns-from-us-how-can-we-learn-from-ai/",
+          "publishedAt": "2026-11-30T10:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-4fffcf4d",
+      "title": "Firefox 159 Enables CSS Scroll-Driven Animations, Completing Baseline Support Across Major Browsers",
+      "summary": "Firefox 159, released 27 October 2026, enables CSS scroll-driven animations by default. The feature is now supported in all major browsers and has reached Baseline. It ties animations to scroll positi",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T15:41:00.000Z",
+      "lastSeenAt": "2026-12-04T15:41:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/firefox-159-scroll-animations/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Firefox 159 Enables CSS Scroll-Driven Animations, Completing Baseline Support Across Major Browsers",
+          "url": "https://www.infoq.com/news/2026/12/firefox-159-scroll-animations/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-04T15:41:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-6b13eaf0",
+      "title": "Uber Autoclean Removes 1 Million Lines of Stale Code and 16,000 Feature Flags",
+      "summary": "Uber's AutoClean system has removed more than 16,000 stale feature flags and over 1 million lines of code across its monorepositories. The workflow combines AI agents, PolyglotPiranha structural trans",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T14:33:00.000Z",
+      "lastSeenAt": "2026-12-04T14:33:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/uber-autoclean-flag-cleanup/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Uber Autoclean Removes 1 Million Lines of Stale Code and 16,000 Feature Flags",
+          "url": "https://www.infoq.com/news/2026/12/uber-autoclean-flag-cleanup/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-04T14:33:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-dde8e8ca",
+      "title": "CircleCI Expands Smarter Testing to Reduce CI/CD Costs and Accelerate AI-Driven Development",
+      "summary": "CircleCI is expanding its Smarter Testing capabilities to help engineering teams reduce CI/CD pipeline times and compute costs as AI coding agents increase the volume of code being produced. By Craig ",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T12:00:00.000Z",
+      "lastSeenAt": "2026-12-04T12:00:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/circleci-ai-testing/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "CircleCI Expands Smarter Testing to Reduce CI/CD Costs and Accelerate AI-Driven Development",
+          "url": "https://www.infoq.com/news/2026/12/circleci-ai-testing/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-04T12:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-f37c6776",
+      "title": "AWS Introduces Greenlight to Draft and Formally Verify Policies for AI Agents",
+      "summary": "AWS has put Greenlight into preview, a service that drafts agent rules from documents and traces, checks them with automated reasoning, and enforces approved policies outside the agent. By Daniel Domi",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T10:33:00.000Z",
+      "lastSeenAt": "2026-12-04T10:33:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/aws-greenlight-agents/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "AWS Introduces Greenlight to Draft and Formally Verify Policies for AI Agents",
+          "url": "https://www.infoq.com/news/2026/12/aws-greenlight-agents/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-04T10:33:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-9fd7fe04",
+      "title": "Escaping the \"large language molasses\" of the agentic web",
+      "summary": "Ryan chats with Dr. Robert “Bobby” Blumofe, CTO at Akamai, about preventing the agentic web from slowing down into large language molasses; why distributing inference across the core, edge, and device",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T08:40:00.000Z",
+      "lastSeenAt": "2026-12-04T08:40:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "stackoverflow-blog",
+      "url": "https://stackoverflow.blog/2026/12/04/large-language-molasses-of-the-agentic-web/",
+      "reports": [
+        {
+          "sourceId": "stackoverflow-blog",
+          "title": "Escaping the \"large language molasses\" of the agentic web",
+          "url": "https://stackoverflow.blog/2026/12/04/large-language-molasses-of-the-agentic-web/",
+          "publishedAt": "2026-12-04T08:40:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-df66b5e3",
+      "title": "Presentation: The Hidden Power of Boring Problems",
+      "summary": "Yinka Omole discusses why predictions of programming's demise miss the mark. Drawing lessons from Postgres, WhatsApp, and Netscape, he explains how senior engineers and architects can leverage innovat",
+      "score": 142,
+      "firstSeenAt": "2026-12-04T08:20:00.000Z",
+      "lastSeenAt": "2026-12-04T08:20:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/presentations/engineering-career-compounding-fundamentals/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Presentation: The Hidden Power of Boring Problems",
+          "url": "https://www.infoq.com/presentations/engineering-career-compounding-fundamentals/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-04T08:20:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-185ee338",
+      "title": "Azure HorizonDB Reaches General Availability with Vector Search and AI Functions Inside PostgreSQ",
+      "summary": "Microsoft has made Azure HorizonDB, its PostgreSQL-compatible database with disaggregated compute and storage, generally available in 13 regions, a year after its Ignite 2025 preview.…",
+      "score": 139,
+      "firstSeenAt": "2026-12-04T08:13:00.000Z",
+      "lastSeenAt": "2026-12-04T08:13:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/azure-horizondb-postgresql-ga/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Azure HorizonDB Reaches General Availability with Vector Search and AI Functions Inside PostgreSQ",
+          "url": "https://www.infoq.com/news/2026/12/azure-horizondb-postgresql-ga/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-04T08:13:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-018a9b01",
+      "title": "Making an AI agent cite a source for every claim",
+      "summary": null,
+      "score": 136,
+      "firstSeenAt": "2026-12-03T23:07:14.000Z",
+      "lastSeenAt": "2026-12-03T23:07:14.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "stackoverflow-blog",
+      "url": "https://stackoverflow.blog/2026/12/03/making-an-ai-agent-cite-a-source-for-every-claim/",
+      "reports": [
+        {
+          "sourceId": "stackoverflow-blog",
+          "title": "Making an AI agent cite a source for every claim",
+          "url": "https://stackoverflow.blog/2026/12/03/making-an-ai-agent-cite-a-source-for-every-claim/",
+          "publishedAt": "2026-12-03T23:07:14.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-2af4049d",
+      "title": "Devframe: a Framework-Neutral Foundation for Pluggable DevTools",
+      "summary": "Anthony Fu has introduced Devframe, a framework-neutral foundation for defining a devtool once and delivering it through adapters such as a CLI, Vite DevTools plugin, MCP server, or static report. Vit",
+      "score": 138,
+      "firstSeenAt": "2026-12-03T18:44:00.000Z",
+      "lastSeenAt": "2026-12-03T18:44:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/devframe-dev-tools/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Devframe: a Framework-Neutral Foundation for Pluggable DevTools",
+          "url": "https://www.infoq.com/news/2026/12/devframe-dev-tools/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-03T18:44:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-261c28ef",
+      "title": "DigitalOcean MicroVMs Simplify Agentic Workflows with Isolated, Resumable Virtual Machines",
+      "summary": "DigitalOcean MicroVMs, now generally available, provide fast, isolated, on-demand virtual machines designed for AI agents, coding platforms, and other workloads requiring secure compute environments t",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T13:00:00.000Z",
+      "lastSeenAt": "2026-12-03T13:00:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/digitalocean-microvms/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "DigitalOcean MicroVMs Simplify Agentic Workflows with Isolated, Resumable Virtual Machines",
+          "url": "https://www.infoq.com/news/2026/12/digitalocean-microvms/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-03T13:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-36a1d1ba",
+      "title": "Looks Good to Me: Why Judging AI Output Takes Knowledge of Your Own",
+      "summary": "Critical thinking about AI output depends on strong long-term memory links; offloading something to generative AI builds no links. Grokking, where an AI neural network trained well past memorization c",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T11:38:00.000Z",
+      "lastSeenAt": "2026-12-03T11:38:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/news/2026/12/judging-ai-output/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Looks Good to Me: Why Judging AI Output Takes Knowledge of Your Own",
+          "url": "https://www.infoq.com/news/2026/12/judging-ai-output/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-03T11:38:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-ca0c3372",
+      "title": "Article: Beyond Pass Rate: Scoring AI Test Automation on Reliability, Perception, and Intent",
+      "summary": "PRISM scores AI test automation across three dimensions - reliability (timing), perception (engaging the right control) and intent (verdict matching outcome) - not a single pass rate.…",
+      "score": 142,
+      "firstSeenAt": "2026-12-03T09:00:00.000Z",
+      "lastSeenAt": "2026-12-03T09:00:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "infoq",
+      "url": "https://www.infoq.com/articles/scoring-ai-test-automation/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+      "reports": [
+        {
+          "sourceId": "infoq",
+          "title": "Article: Beyond Pass Rate: Scoring AI Test Automation on Reliability, Perception, and Intent",
+          "url": "https://www.infoq.com/articles/scoring-ai-test-automation/?utm_campaign=infoq_content&utm_source=infoq&utm_medium=feed&utm_term=global",
+          "publishedAt": "2026-12-03T09:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-2006000d",
+      "title": "Fortnite Now Supports Linux",
+      "summary": "Thanks to Easy Anti-Cheat (EAC) for Linux v2, Epic Games, the developer of Fortnite, announced that the Windows version of the game can now run on Linux via the Proton compatibility layer. Players can",
+      "score": 184,
+      "firstSeenAt": "2026-12-03T08:47:51.000Z",
+      "lastSeenAt": "2026-12-03T11:30:00.000Z",
+      "topicIds": ["cn", "programming"],
+      "primarySourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86064",
+      "reports": [
+        {
+          "sourceId": "solidot",
+          "title": "Fortnite Now Supports Linux",
+          "url": "https://www.solidot.org/story?sid=86064",
+          "publishedAt": "2026-12-03T08:47:51.000Z",
+          "isPrimary": true
+        },
+        {
+          "sourceId": "toms-hardware",
+          "title": "Epic Games brings Fortnite to Linux with EAC v2, but Steam Deck and Steam Machine miss out",
+          "url": "https://www.tomshardware.com/video-games/pc-gaming/epic-games-brings-fortnite-to-linux-with-eac-v2-but-steam-deck-and-steam-machine-miss-out-the-ball-is-in-valves-court",
+          "publishedAt": "2026-12-03T11:30:00.000Z",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "eventId": "event-95240cf4",
+      "title": "How do you build securely when AI is writing more of the code?",
+      "summary": "AI writes more code, faster, but security still needs your judgment. See how GitHub combines static and AI-powered security analysis, right where you work. The post How do you build securely when AI i",
+      "score": 141,
+      "firstSeenAt": "2026-12-02T18:30:34.000Z",
+      "lastSeenAt": "2026-12-02T18:30:34.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "github-blog",
+      "url": "https://blog.github.com/security/application-security/how-do-you-build-securely-when-ai-is-writing-more-of-the-code/",
+      "reports": [
+        {
+          "sourceId": "github-blog",
+          "title": "How do you build securely when AI is writing more of the code?",
+          "url": "https://blog.github.com/security/application-security/how-do-you-build-securely-when-ai-is-writing-more-of-the-code/",
+          "publishedAt": "2026-12-02T18:30:34.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-8e05f435",
+      "title": "Closing the knowledge loop",
+      "summary": "Check out the new features and capabilities now available in Stack Internal and Stack Internal Community. Try Stack Internal for free by visiting stackinternal.com.",
+      "score": 142,
+      "firstSeenAt": "2026-12-02T18:19:00.000Z",
+      "lastSeenAt": "2026-12-02T18:19:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "stackoverflow-blog",
+      "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop/",
+      "reports": [
+        {
+          "sourceId": "stackoverflow-blog",
+          "title": "Closing the knowledge loop",
+          "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop/",
+          "publishedAt": "2026-12-02T18:19:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-e57ed753",
+      "title": "Moving up the value chain: How Docusign’s CTO measures AI impact and builds for deprecation",
+      "summary": "Stack Overflow Director of Platform Engineering Peter O’Connor sits down with Sagnik Nandy, CTO at Docusign. They dive into how engineering leaders can cut through AI hype with a relentless \"so what?\"",
+      "score": 142,
+      "firstSeenAt": "2026-12-02T05:40:00.000Z",
+      "lastSeenAt": "2026-12-02T05:40:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "stackoverflow-blog",
+      "url": "https://stackoverflow.blog/2026/12/02/how-docusign-s-cto-measures-ai-impact/",
+      "reports": [
+        {
+          "sourceId": "stackoverflow-blog",
+          "title": "Moving up the value chain: How Docusign’s CTO measures AI impact and builds for deprecation",
+          "url": "https://stackoverflow.blog/2026/12/02/how-docusign-s-cto-measures-ai-impact/",
+          "publishedAt": "2026-12-02T05:40:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-53ecfe49",
+      "title": "How can you trust your code when you didn’t write it?",
+      "summary": "Recorded at WeAreDevelopers, Ryan chats with Momentic’s Jeff An, Qodo’s Itamar Friedman, and Zerops’ Francesco Ciulla about building custom software factories to verify code you didn’t write, why figh",
+      "score": 142,
+      "firstSeenAt": "2026-12-01T08:40:00.000Z",
+      "lastSeenAt": "2026-12-01T08:40:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "stackoverflow-blog",
+      "url": "https://stackoverflow.blog/2026/12/01/trust-your-code-when-you-didn-t-write-it/",
+      "reports": [
+        {
+          "sourceId": "stackoverflow-blog",
+          "title": "How can you trust your code when you didn’t write it?",
+          "url": "https://stackoverflow.blog/2026/12/01/trust-your-code-when-you-didn-t-write-it/",
+          "publishedAt": "2026-12-01T08:40:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-9b8856ce",
+      "title": "More agents, fewer blind spots: Inside GitHub Copilot code review",
+      "summary": "How Copilot code review combines independent AI reviewers to find more bugs with less noise. The post More agents, fewer blind spots: Inside GitHub Copilot code review appeared first on The GitHub Blo",
+      "score": 130,
+      "firstSeenAt": "2026-11-30T17:30:00.000Z",
+      "lastSeenAt": "2026-11-30T17:30:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "github-blog",
+      "url": "https://blog.github.com/ai-and-ml/github-copilot/more-agents-fewer-blind-spots-inside-github-copilot-code-review/",
+      "reports": [
+        {
+          "sourceId": "github-blog",
+          "title": "More agents, fewer blind spots: Inside GitHub Copilot code review",
+          "url": "https://blog.github.com/ai-and-ml/github-copilot/more-agents-fewer-blind-spots-inside-github-copilot-code-review/",
+          "publishedAt": "2026-11-30T17:30:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "eventId": "event-5d669067",
+      "title": "Private vulnerability reporting is reshaping open source security on GitHub",
+      "summary": "More repositories are opening a private channel for vulnerability reports—and researchers are using it at record scale. Here’s what the data tells us about adoption, response times, advisory metadata,",
+      "score": 126,
+      "firstSeenAt": "2026-11-30T16:00:00.000Z",
+      "lastSeenAt": "2026-11-30T16:00:00.000Z",
+      "topicIds": ["programming"],
+      "primarySourceId": "github-blog",
+      "url": "https://blog.github.com/security/vulnerability-research/private-vulnerability-reporting-is-reshaping-open-source-security-on-github/",
+      "reports": [
+        {
+          "sourceId": "github-blog",
+          "title": "Private vulnerability reporting is reshaping open source security on GitHub",
+          "url": "https://blog.github.com/security/vulnerability-research/private-vulnerability-reporting-is-reshaping-open-source-security-on-github/",
+          "publishedAt": "2026-11-30T16:00:00.000Z",
+          "isPrimary": true
+        }
+      ]
+    }
+  ]
+}
