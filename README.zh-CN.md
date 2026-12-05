@@ -85,6 +85,7 @@ Alchemy 会在本地创建 D1、KV 和 Queues，并自动把全新的 D1 schema 
 - `LLM_TRANSLATION_MODEL`
 - `LLM_ENABLE_THINKING`
 - `TRENDS_REFRESH_SCHEDULER`
+- `GA4_PROPERTY_ID`、`GA4_SERVICE_ACCOUNT_JSON`（密钥）、`STATS_API_KEY`（密钥）、`STATS_SITE_HOSTS`：给机器人读取的只读网站统计接口 `/api/stats/daily`、`/range`、`/realtime`（请求头 `Authorization: Bearer <STATS_API_KEY>`）。前三项必须同时配置，否则接口返回 503 `stats_not_configured`，其他功能不受影响。字段说明见英文 README 的 “Site statistics for bots”。
 
 Alchemy 会为 Web 注入 `VITE_SERVER_URL`。按需配置：
 
