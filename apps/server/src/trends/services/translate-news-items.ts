@@ -63,6 +63,13 @@ function needsText(
 	}
 	return true;
 }
+// Headlines are only ever translated into English and Chinese. The other
+// interface languages show the original text, so there is nothing to read
+// from the translation tables for them.
+export function isTranslatedLanguage(lang: TranslationLanguage): boolean {
+	return lang === "zh" || lang === "en";
+}
+
 export function needsTranslation(
 	item: NewsItem,
 	lang: TranslationLanguage
@@ -82,7 +89,7 @@ function blockedReasonForService(
 	lang: TranslationLanguage,
 	now: number
 ): TranslationStatus["reason"] {
-	if (lang !== "zh" && lang !== "en") {
+	if (!isTranslatedLanguage(lang)) {
 		return "unsupported";
 	}
 	if (!(policy && getWorkerBindings()?.SUMMARY_PREWARM_QUEUE)) {
@@ -228,7 +235,12 @@ export async function translateNewsItems(
 	_mode: TranslationMode = "background",
 	options: TranslationOptions = {}
 ): Promise<NewsItem[]> {
-	const pending = items.filter((item) => needsTranslation(item, lang));
+	// For a language that is never translated the two reads below would scan
+	// for every item on the page and always come back empty (about 4 seconds
+	// on a full topic page), so they are skipped.
+	const pending = isTranslatedLanguage(lang)
+		? items.filter((item) => needsTranslation(item, lang))
+		: [];
 	const [rows, statuses] = pending.length
 		? await Promise.all([
 				boundedRead(

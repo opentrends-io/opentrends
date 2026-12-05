@@ -262,3 +262,30 @@ test("events reuse an identical source translation but keep independent identity
 		database.close();
 	}
 });
+
+test("a language that is never translated reads nothing from the database", async () => {
+	const { bindings } = setup();
+	const touched: string[] = [];
+	const untouchable = {
+		...bindings,
+		DB: new Proxy(
+			{},
+			{
+				get(_target, property) {
+					touched.push(String(property));
+					throw new Error("the translation tables must not be read");
+				},
+			}
+		),
+	} as unknown as WorkerBindings;
+	await runWithWorkerBindings(untouchable, async () => {
+		for (const lang of ["de-DE", "zh-Hant", "ru"] as const) {
+			const [read] = await translateNewsItems([item], lang, "background", {
+				requireCacheRead: true,
+			});
+			expect(read?.title).toBe(item.title);
+			expect(read?.original).toBeUndefined();
+		}
+	});
+	expect(touched).toEqual([]);
+});
