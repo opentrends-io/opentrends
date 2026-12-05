@@ -7,8 +7,15 @@ import {
 	eventStoriesQueryOptions,
 } from "@/components/trends/trends-query";
 import type { EventPageSummary } from "@/components/trends/types";
+import { noindexFollow } from "@/lib/event-page-seo";
 import { resolveLocale, translate } from "@/lib/i18n";
 import { buildSeo } from "@/lib/seo";
+
+// The Stories hub is indexed once it links to enough published story pages
+// to be worth a search result of its own. Its live story stream is rendered
+// in the browser, so before that the server HTML is a shell ("Loading
+// stories…"); it stays out of the index but its links are followed.
+const MIN_STORY_PAGES_FOR_INDEX = 3;
 
 interface EventsSearch {
 	topic?: string;
@@ -53,16 +60,15 @@ export const Route = createFileRoute("/{-$locale}/_views/events")({
 	},
 	head: ({ loaderData, params }) => {
 		const locale = resolveLocale(params.locale);
-		return buildSeo({
-			title: translate(locale, "events.seoTitle"),
-			description: translate(locale, "events.seoDescription"),
-			path: "/events",
-			locale,
-			// The hub is indexed once it links to published event pages; the live
-			// event stream itself is rendered in the browser, so without any
-			// pages a crawler would find an empty shell.
-			noindex: !loaderData?.eventPages,
-		});
+		return noindexFollow(
+			buildSeo({
+				title: translate(locale, "events.seoTitle"),
+				description: translate(locale, "events.seoDescription"),
+				path: "/events",
+				locale,
+				noindex: (loaderData?.eventPages ?? 0) < MIN_STORY_PAGES_FOR_INDEX,
+			})
+		);
 	},
 });
 

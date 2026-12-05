@@ -23,6 +23,12 @@ const serverEnvSchema = z
 		// Bearer token for the event page admin API; absent means the admin
 		// routes answer 503.
 		EVENT_PAGES_ADMIN_TOKEN: z.string().min(24).optional(),
+		// The single off switch for automatic story pages: anything but
+		// "true" means no page is generated or published on a schedule.
+		EVENT_PAGES_AUTOPUBLISH: z.enum(["true", "false"]).default("false"),
+		// Lowers the daily page cap (e.g. 3 on the first day); the code's
+		// EVENT_PAGE_DAILY_CAP is the ceiling.
+		EVENT_PAGES_DAILY_LIMIT: z.coerce.number().int().min(0).max(50).optional(),
 		EMAIL_FROM: z.string().min(3).optional(),
 		EMAIL_PROVIDER: z
 			.enum(["forward-email", "resend"])

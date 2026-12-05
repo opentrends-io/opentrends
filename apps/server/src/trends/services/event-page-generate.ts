@@ -1,7 +1,7 @@
 import { db, schema } from "@opentrends/db";
 import { env } from "@opentrends/env/server";
 import { generateText } from "ai";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { getSourcePreset } from "../config/sources";
@@ -25,11 +25,15 @@ import { llmModel, llmProviderOptions } from "./llm";
 
 const MAX_REPORTS = 24;
 const EXCERPT_CHARS = 1200;
-const GENERATION_TIMEOUT_MS = 150_000;
+// Per model call. Both editions run to about 6,000 output tokens, and the
+// production model writes roughly 20-40 tokens a second.
+const GENERATION_TIMEOUT_MS = 360_000;
+export const PAGE_MAX_OUTPUT_TOKENS = 12_000;
 
 export interface Report {
 	description?: string;
 	excerpt?: string;
+	itemId?: string;
 	publishedAt?: string;
 	sourceId: string;
 	title: string;
@@ -52,7 +56,12 @@ const EDITION_SCHEMA = z.object({
 	title: z.string(),
 });
 
-const PAGE_SCHEMA = z.object({ en: EDITION_SCHEMA, zh: EDITION_SCHEMA });
+const PAGE_SCHEMA = z.object({
+	en: EDITION_SCHEMA,
+	/** Present when the model was asked to choose the target phrase. */
+	keyword: z.string().optional(),
+	zh: EDITION_SCHEMA,
+});
 
 export type GeneratedPage = z.infer<typeof PAGE_SCHEMA>;
 
@@ -60,6 +69,7 @@ export type GeneratedPage = z.infer<typeof PAGE_SCHEMA>;
 // not support schema-constrained output, so the answer is parsed and
 // checked here instead.
 const JSON_SHAPE = JSON.stringify({
+	keyword: "string",
 	en: {
 		description: "string",
 		divergence: "string",
@@ -165,6 +175,9 @@ export function buildPrompt(
 		`Answer with one JSON object and nothing else, in this shape: ${JSON_SHAPE}`,
 		"Lengths: title under 65 characters and starting with the target phrase (natural capitalisation) followed by a colon and the current state; headline one sentence; description one sentence under 160 characters; summary 200-320 words (zh: 350-550 characters); timeline 3-8 entries of 30-55 words each (zh: 50-90 characters), dated YYYY-MM-DD from the reports; divergence 180-260 words (zh: 300-450 characters) comparing how the publishers told the story and what each stressed or added; faq 4-5 questions phrased the way people search, answers 70-110 words each (zh: 120-180 characters).",
 	].join("\n");
+	const target = keyword.trim()
+		? `Target phrase: ${keyword}`
+		: 'Target phrase: choose it yourself: the 2-5 word English phrase a reader would type into a search engine to find this story (for example "suno lawsuit"), lowercase, naming the main company, product or person. Return it as the top-level "keyword" field and start the en title with it.';
 	const lines = reports.map((report, index) =>
 		[
 			`[${index + 1}] ${publisherName(report.sourceId)}${report.publishedAt ? `, ${report.publishedAt}` : ""}`,
@@ -176,9 +189,7 @@ export function buildPrompt(
 			.join("\n")
 	);
 	return {
-		prompt: [`Target phrase: ${keyword}`, "", "Reports:", ...lines].join(
-			"\n\n"
-		),
+		prompt: [target, "", "Reports:", ...lines].join("\n\n"),
 		system,
 	};
 }
@@ -199,7 +210,7 @@ function publisherName(publisher: string, sourceId?: string): string {
 	);
 }
 
-async function reportsFromEvents(eventIds: readonly string[]): Promise<{
+export async function reportsFromEvents(eventIds: readonly string[]): Promise<{
 	firstSeenAt?: string;
 	lastSeenAt?: string;
 	reports: Report[];
@@ -226,6 +237,7 @@ async function reportsFromEvents(eventIds: readonly string[]): Promise<{
 		for (const item of detail.sourceItems) {
 			reports.push({
 				description: item.original?.description ?? item.description,
+				itemId: item.itemId,
 				publishedAt: item.publishedAt,
 				sourceId: item.sourceId,
 				title: item.original?.title ?? item.title,
@@ -238,7 +250,7 @@ async function reportsFromEvents(eventIds: readonly string[]): Promise<{
 
 // Article text for the reports that have it; extraction may have failed for
 // many, in which case the model works from titles and summaries.
-async function withExcerpts(reports: Report[]): Promise<Report[]> {
+export async function withExcerpts(reports: Report[]): Promise<Report[]> {
 	if (reports.length === 0) {
 		return reports;
 	}
@@ -273,19 +285,71 @@ async function withExcerpts(reports: Report[]): Promise<Report[]> {
 	});
 }
 
-// The events that currently hold any of these report URLs; used to refresh
-// a page whose original events have been re-clustered or have expired.
-export async function eventIdsForUrls(
-	urls: readonly string[]
+// The events that currently hold any of these reports; used to refresh a
+// page whose original events have been re-clustered or have expired, and to
+// keep a story that is already on a page from getting a second one.
+export async function eventIdsForSources(
+	sources: readonly SourceKey[]
 ): Promise<string[]> {
-	if (urls.length === 0) {
-		return [];
+	return [
+		...new Set((await eventLinksForSources(sources)).map((row) => row.eventId)),
+	];
+}
+
+interface SourceKey {
+	itemId?: string;
+	sourceId: string;
+	url: string;
+}
+
+// D1 binds at most 100 parameters per statement: two per report.
+const SOURCE_KEY_CHUNK = 45;
+
+/** Which current event holds each of these reports, by URL. */
+export async function eventLinksForSources(
+	sources: readonly SourceKey[]
+): Promise<Array<{ eventId: string; url: string }>> {
+	// Matched on (source, item id), which is indexed. Item ids are often feed
+	// GUIDs ("https://site/?p=123") rather than the article URL, so reports
+	// saved before item ids were kept cannot be matched and are skipped.
+	const keyed = [
+		...new Map(
+			sources
+				.filter((source) => source.itemId)
+				.map((source) => [`${source.sourceId}\n${source.itemId}`, source])
+		).values(),
+	];
+	const urlByKey = new Map(
+		keyed.map((source) => [`${source.sourceId}\n${source.itemId}`, source.url])
+	);
+	const links: Array<{ eventId: string; url: string }> = [];
+	for (let start = 0; start < keyed.length; start += SOURCE_KEY_CHUNK) {
+		const chunk = keyed.slice(start, start + SOURCE_KEY_CHUNK);
+		const rows = await db
+			.selectDistinct({
+				eventId: schema.trendEventSourceItem.eventId,
+				itemId: schema.trendEventSourceItem.itemId,
+				sourceId: schema.trendEventSourceItem.sourceId,
+			})
+			.from(schema.trendEventSourceItem)
+			.where(
+				or(
+					...chunk.map((source) =>
+						and(
+							eq(schema.trendEventSourceItem.sourceId, source.sourceId),
+							eq(schema.trendEventSourceItem.itemId, source.itemId ?? "")
+						)
+					)
+				)
+			);
+		for (const row of rows) {
+			const url = urlByKey.get(`${row.sourceId}\n${row.itemId}`);
+			if (url) {
+				links.push({ eventId: row.eventId, url });
+			}
+		}
 	}
-	const rows = await db
-		.selectDistinct({ eventId: schema.trendEventSourceItem.eventId })
-		.from(schema.trendEventSourceItem)
-		.where(inArray(schema.trendEventSourceItem.itemId, [...urls]));
-	return rows.map((row) => row.eventId);
+	return links;
 }
 
 function mergeSources(
@@ -303,23 +367,60 @@ function mergeSources(
 
 const GENERATION_ATTEMPTS = 2;
 
+export interface CallUsage {
+	input?: number;
+	output?: number;
+}
+
+/** Charges model calls to a budget: reserve before, settle after. */
+export interface GenerationMeter {
+	/** An id for the reservation, or null when the budget is spent. */
+	reserve(): Promise<string | null>;
+	settle(id: string, usage: CallUsage | undefined, ok: boolean): Promise<void>;
+}
+
 // Asks for the page, and once more with the problem named if the first
-// answer was not the JSON asked for.
+// answer was not the JSON asked for. Each call is reserved on the meter
+// first, when there is one.
 async function askForPage(
 	prompt: string,
-	system: string
+	system: string,
+	meter?: GenerationMeter
 ): Promise<GeneratedPage> {
-	const signal = AbortSignal.timeout(GENERATION_TIMEOUT_MS);
 	let request = prompt;
 	let problem = "";
 	for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt += 1) {
-		const { text } = await generateText({
-			abortSignal: signal,
-			model: llmModel("summary"),
-			prompt: request,
-			providerOptions: llmProviderOptions(),
-			system,
-		});
+		const reservation = meter ? await meter.reserve() : null;
+		if (meter && !reservation) {
+			throw new EventPageBudgetError();
+		}
+		let text: string;
+		try {
+			const result = await generateText({
+				abortSignal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
+				maxOutputTokens: PAGE_MAX_OUTPUT_TOKENS,
+				model: llmModel("summary"),
+				prompt: request,
+				providerOptions: llmProviderOptions(),
+				system,
+			});
+			text = result.text;
+			if (meter && reservation) {
+				await meter.settle(
+					reservation,
+					{
+						input: result.usage.inputTokens,
+						output: result.usage.outputTokens,
+					},
+					true
+				);
+			}
+		} catch (error) {
+			if (meter && reservation) {
+				await meter.settle(reservation, undefined, false);
+			}
+			throw error;
+		}
 		const parsed = parseGeneratedPage(text);
 		if ("page" in parsed) {
 			return parsed.page;
@@ -330,6 +431,13 @@ async function askForPage(
 	throw new EventPageGenerationError(
 		`The model did not return a usable page: ${problem}`
 	);
+}
+
+export class EventPageBudgetError extends Error {
+	constructor() {
+		super("The daily model budget has no room for an event page.");
+		this.name = "EventPageBudgetError";
+	}
 }
 
 export class EventPageGenerationError extends Error {
@@ -345,6 +453,20 @@ export async function generateRevision(params: {
 	/** Reports kept from an earlier revision; a refresh never drops them. */
 	previousSources?: readonly EventPageSource[];
 }): Promise<EventPageRevision> {
+	return (await generatePage(params)).revision;
+}
+
+// The page for these events. With an empty keyword the model chooses the
+// target phrase and it is returned with the revision. With requireMaterial,
+// a story whose reports carry too little text is refused before any model
+// call.
+export async function generatePage(params: {
+	eventIds: readonly string[];
+	keyword: string;
+	meter?: GenerationMeter;
+	previousSources?: readonly EventPageSource[];
+	requireMaterial?: (reports: readonly Report[]) => boolean;
+}): Promise<{ keyword: string; revision: EventPageRevision }> {
 	if (!env.LLM_API_KEY) {
 		throw new EventPageGenerationError("The language model is not configured.");
 	}
@@ -366,6 +488,11 @@ export async function generateRevision(params: {
 				}
 		)
 	);
+	if (params.requireMaterial && !params.requireMaterial(reports)) {
+		throw new EventPageGenerationError(
+			"The reports carry too little text to write a page from."
+		);
+	}
 	const nameBySourceId = new Map(
 		sources.map((source) => [source.sourceId, source.publisherName])
 	);
@@ -374,7 +501,11 @@ export async function generateRevision(params: {
 		reports,
 		(sourceId) => nameBySourceId.get(sourceId) ?? sourceName(sourceId)
 	);
-	const output = await askForPage(prompt, system);
+	const output = await askForPage(prompt, system, params.meter);
+	const keyword = params.keyword.trim() || (output.keyword ?? "").trim();
+	if (!keyword) {
+		throw new EventPageGenerationError("The model chose no target phrase.");
+	}
 	const content = Object.fromEntries(
 		EVENT_PAGE_LANGS.map((lang) => [lang, toContent(output[lang], reports)])
 	) as Record<EventPageLang, EventPageContent>;
@@ -384,12 +515,15 @@ export async function generateRevision(params: {
 		.sort();
 	const now = new Date().toISOString();
 	return {
-		content,
-		eventIds: [...new Set(params.eventIds)],
-		firstReportedAt: dates[0] ?? gathered.firstSeenAt ?? now,
-		generatedAt: now,
-		lastReportedAt: dates.at(-1) ?? gathered.lastSeenAt ?? now,
-		sources,
-		topicIds: gathered.topicIds,
+		keyword,
+		revision: {
+			content,
+			eventIds: [...new Set(params.eventIds)],
+			firstReportedAt: dates[0] ?? gathered.firstSeenAt ?? now,
+			generatedAt: now,
+			lastReportedAt: dates.at(-1) ?? gathered.lastSeenAt ?? now,
+			sources,
+			topicIds: gathered.topicIds,
+		},
 	};
 }

@@ -240,6 +240,9 @@ export interface EventPageView {
 	content: Record<EventPageLang, EventPageContent>;
 	firstReportedAt: string;
 	keyword: string;
+	/** Editions that passed the quality gate and may be indexed; absent
+	 * from older API builds, where both editions passed. */
+	langs?: EventPageLang[];
 	lastReportedAt: string;
 	publishedAt: string;
 	slug: string;
@@ -252,6 +255,8 @@ export interface EventPageView {
 export interface EventPageSummary {
 	description: Record<EventPageLang, string>;
 	keyword: string;
+	/** Editions that may be indexed; absent from older API builds. */
+	langs?: EventPageLang[];
 	publishedAt: string;
 	slug: string;
 	title: Record<EventPageLang, string>;

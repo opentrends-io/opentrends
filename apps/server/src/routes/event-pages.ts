@@ -3,18 +3,20 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 
 import { getEventFeed } from "../trends/services/event-feed";
+import { runEventPageAutopublish } from "../trends/services/event-page-autopublish";
 import {
 	EventPageGenerationError,
-	eventIdsForUrls,
+	eventIdsForSources,
 	generateRevision,
 } from "../trends/services/event-page-generate";
 import {
 	type EventPageDoc,
 	isValidSlug,
+	publishedLangs,
 	safeTokenEqual,
 	selectCandidates,
-	validateRevision,
 } from "../trends/services/event-page-model";
+import { qualityGate } from "../trends/services/event-page-policy";
 import {
 	deleteEventPage,
 	listPublishedEventPages,
@@ -24,9 +26,9 @@ import {
 } from "../trends/services/event-page-store";
 
 // Event pages: public reads of published pages, and an admin API guarded by
-// EVENT_PAGES_ADMIN_TOKEN to generate a draft, review it, and publish it.
-// Nothing is public until the publish step, and the publish step refuses a
-// draft that fails the checks in validateRevision().
+// EVENT_PAGES_ADMIN_TOKEN to generate a draft, review it, and publish it, or
+// to run the publishing policy by hand (/admin/auto). Nothing is public until
+// it passes the quality gate in event-page-policy.ts.
 
 const PUBLIC_CACHE = "public, max-age=300, s-maxage=600";
 const CANDIDATE_PAGES = 4;
@@ -54,6 +56,7 @@ function publicView(doc: EventPageDoc) {
 		content: revision.content,
 		firstReportedAt: revision.firstReportedAt,
 		keyword: doc.keyword,
+		langs: publishedLangs(revision),
 		lastReportedAt: revision.lastReportedAt,
 		publishedAt: doc.publishedAt,
 		slug: doc.slug,
@@ -65,7 +68,7 @@ function publicView(doc: EventPageDoc) {
 
 function draftView(doc: EventPageDoc) {
 	return {
-		check: doc.draft ? validateRevision(doc.draft, doc.keyword) : null,
+		check: doc.draft ? qualityGate(doc.draft, doc.keyword) : null,
 		doc,
 	};
 }
@@ -180,9 +183,7 @@ const admin = new Hono()
 			return c.json({ error: "not_found" }, 404);
 		}
 		const known = doc.published ?? doc.draft;
-		const current = await eventIdsForUrls(
-			(known?.sources ?? []).map((source) => source.url)
-		);
+		const current = await eventIdsForSources(known?.sources ?? []);
 		const eventIds = [...new Set([...current, ...(known?.eventIds ?? [])])];
 		return generateDraft(c, doc, eventIds);
 	})
@@ -191,15 +192,15 @@ const admin = new Hono()
 		if (!doc?.draft) {
 			return c.json({ error: "no_draft" }, 404);
 		}
-		const check = validateRevision(doc.draft, doc.keyword);
-		if (check.errors.length > 0) {
+		const check = qualityGate(doc.draft, doc.keyword);
+		if (!check.publishable) {
 			return c.json({ check, error: "draft_not_publishable" }, 422);
 		}
 		const now = new Date().toISOString();
 		const next: EventPageDoc = {
 			...doc,
 			draft: undefined,
-			published: doc.draft,
+			published: { ...doc.draft, langs: check.langs },
 			publishedAt: doc.publishedAt ?? now,
 			updatedAt: now,
 		};
@@ -221,6 +222,17 @@ const admin = new Hono()
 		await writeEventPage(next);
 		return c.json({ ok: true });
 	})
+	// What the publishing policy would do now: every story considered and
+	// why it was skipped. No model call, no write.
+	.get("/auto/plan", async (c) =>
+		c.json(await runEventPageAutopublish({ dryRun: true }))
+	)
+	// One run of the policy now, even while EVENT_PAGES_AUTOPUBLISH is off:
+	// makes at most one page (or one refresh), within the daily cap and the
+	// model budget.
+	.post("/auto/run", async (c) =>
+		c.json(await runEventPageAutopublish({ force: true }))
+	)
 	.delete("/pages/:slug", async (c) => {
 		await deleteEventPage(c.req.param("slug"));
 		return c.json({ ok: true });

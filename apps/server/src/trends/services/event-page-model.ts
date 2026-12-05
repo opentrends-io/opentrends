@@ -10,6 +10,8 @@ export const EVENT_PAGE_LANGS = ["en", "zh"] as const;
 export type EventPageLang = (typeof EVENT_PAGE_LANGS)[number];
 
 export interface EventPageSource {
+	/** The feed's id for the report, for finding the event that holds it. */
+	itemId?: string;
 	publishedAt?: string;
 	/** Publisher family id: section feeds of one outlet share it. */
 	publisher: string;
@@ -52,12 +54,23 @@ export interface EventPageRevision {
 	eventIds: string[];
 	firstReportedAt: string;
 	generatedAt: string;
+	/** Editions that passed the quality gate and may be indexed; absent on
+	 * revisions published before the gate, which passed both. */
+	langs?: EventPageLang[];
 	lastReportedAt: string;
 	sources: EventPageSource[];
 	topicIds: string[];
 }
 
 export interface EventPageDoc {
+	/** Set on pages the publishing policy made: the story they came from. */
+	auto?: {
+		/** Regenerations after new outlets reported. */
+		refreshCount: number;
+		/** The quality gate refused the last generation. */
+		rejected?: { at: string; errors: string[] };
+		storyTitle: string;
+	};
 	createdAt: string;
 	/** The revision being reviewed; published by the publish step. */
 	draft?: EventPageRevision;
@@ -75,6 +88,8 @@ export interface EventPageDoc {
 export interface EventPageSummary {
 	description: Record<EventPageLang, string>;
 	keyword: string;
+	/** Editions that may be indexed. */
+	langs: EventPageLang[];
 	publishedAt: string;
 	slug: string;
 	title: Record<EventPageLang, string>;
@@ -202,6 +217,7 @@ export function validateRevision(
 }
 
 interface ReportItem {
+	itemId?: string;
 	publishedAt?: string;
 	sourceId: string;
 	title: string;
@@ -223,6 +239,7 @@ export function sourcesFromItems(
 		seen.add(item.url);
 		const publisher = sourceFamilyId(item.sourceId);
 		sources.push({
+			...(item.itemId ? { itemId: item.itemId } : {}),
 			...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
 			publisher,
 			publisherName: publisherName(publisher, item.sourceId),
@@ -273,6 +290,10 @@ export function safeTokenEqual(given: string, expected: string): boolean {
 	return same;
 }
 
+export function publishedLangs(revision: EventPageRevision): EventPageLang[] {
+	return revision.langs ?? [...EVENT_PAGE_LANGS];
+}
+
 export function summarizePage(doc: EventPageDoc): EventPageSummary | null {
 	const revision = doc.published;
 	if (!(revision && doc.publishedAt)) {
@@ -284,6 +305,7 @@ export function summarizePage(doc: EventPageDoc): EventPageSummary | null {
 			zh: revision.content.zh.description,
 		},
 		keyword: doc.keyword,
+		langs: publishedLangs(revision),
 		publishedAt: doc.publishedAt,
 		slug: doc.slug,
 		title: {

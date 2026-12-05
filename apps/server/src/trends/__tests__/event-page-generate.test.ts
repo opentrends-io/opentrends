@@ -96,6 +96,16 @@ describe("event page generation", () => {
 		);
 		expect(system).toContain("Never invent");
 	});
+
+	it("asks the model to choose the target phrase for an automatic page", () => {
+		const { prompt } = buildPrompt("", reports, () => "The Verge");
+		expect(prompt).toContain("choose it yourself");
+		expect(prompt).toContain('top-level "keyword" field');
+		const parsed = parseGeneratedPage(
+			JSON.stringify({ en: EDITION, keyword: "suno lawsuit", zh: EDITION })
+		);
+		expect("page" in parsed && parsed.page.keyword).toBe("suno lawsuit");
+	});
 });
 
 const BASE_ENV = {
