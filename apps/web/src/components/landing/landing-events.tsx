@@ -157,7 +157,7 @@ export function LandingEvents({
 					kicker={strings.eventsKicker}
 					title={strings.eventsTitle}
 				/>
-				<div className="mt-10 grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-6">
+				<div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-6">
 					<ul className="space-y-2">
 						{outlets.map((outlet) => (
 							<li

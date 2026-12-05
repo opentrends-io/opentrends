@@ -73,13 +73,19 @@ function exampleLines(locale: Locale): BriefLine[] {
 // pages, UTC elsewhere.
 function briefTime(generatedAt: number, locale: Locale): string {
 	const chinese = locale === "zh" || locale === "zh-Hant";
+	const zone = chinese ? "Asia/Shanghai" : "UTC";
 	const time = new Intl.DateTimeFormat("en-GB", {
 		hour: "2-digit",
 		hour12: false,
 		minute: "2-digit",
-		timeZone: chinese ? "Asia/Shanghai" : "UTC",
+		timeZone: zone,
 	}).format(new Date(generatedAt));
-	return chinese ? time : `${time} UTC`;
+	// The date comes first so the brief is plainly dated; en-CA formats as
+	// YYYY-MM-DD.
+	const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
+		new Date(generatedAt)
+	);
+	return chinese ? `${date} ${time}` : `${date} ${time} UTC`;
 }
 
 function Citation({ citation }: { citation: BriefLine["citations"][number] }) {
@@ -263,7 +269,7 @@ export function LandingBrief({
 	strings: LandingStrings;
 }) {
 	return (
-		<section className="border-[var(--border-default)] border-t bg-[var(--surface-sidebar)] py-16 sm:py-24">
+		<section className="border-[var(--border-default)] border-t bg-[var(--surface-sidebar)] pt-10 pb-16 sm:pt-12 sm:pb-24">
 			<div className={CONTAINER_CLASS}>
 				<div className="flex flex-wrap items-end justify-between gap-6">
 					<SectionHeader
@@ -280,7 +286,7 @@ export function LandingBrief({
 						<ArrowRight aria-hidden />
 					</Link>
 				</div>
-				<div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
+				<div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
 					<Brief digest={digest} locale={locale} strings={strings} />
 					<div>
 						<h3 className="font-semibold text-[18px] text-[var(--text-heading)] leading-tight">
