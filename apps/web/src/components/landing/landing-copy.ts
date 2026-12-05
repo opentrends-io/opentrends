@@ -95,18 +95,18 @@ const HOME_SEO: Record<Locale, HomeSeo> = {
 			`An information radar for people and AI: ${n ?? "hundreds of"} first-hand sources, reports of the same story from several outlets merged into one, a cited ten-line brief every day, and headlines translated into your language. Free, no account.`,
 	},
 	zh: {
-		seoTitle: "AI 资讯与科技新闻：一手信源，每日简报",
+		seoTitle: "AI 新闻聚合与每日 AI 日报",
 		seoDescription:
-			"汇集 240+ 个 AI 与科技一手信源，多家报道合并成一条事件，每天一份带出处的十行简报，标题自动翻译。免费开源，AI 可通过 MCP 读取。",
-		heroTitle: "今日 AI 与科技新闻，只读一手信源，人和 AI 都能用。",
+			"OpenTrends 实时汇总 240 多个一手信源的 AI 与科技新闻，多家报道合并为一条，每天出带出处的 AI 日报。免费、开源、无需注册，可通过 MCP 接入 AI 智能体。",
+		heroTitle: "AI 与科技新闻聚合：只收一手信源，同一事件合并成一条。",
 		heroBody: (n) =>
 			`人与 AI 共用的信息雷达：${n ?? "数百"} 个一手信源，多家媒体报道同一件事合并成一条，每天一份带出处的十行简报，标题翻译成你的语言。免费，无需注册。`,
 	},
 	"zh-Hant": {
-		seoTitle: "AI 資訊與科技新聞：一手信源，每日簡報",
+		seoTitle: "AI 新聞聚合與每日 AI 日報",
 		seoDescription:
-			"匯集 240+ 個 AI 與科技一手信源，多家報導合併成一則事件，每天一份附出處的十行簡報，標題自動翻譯。免費開源，AI 可透過 MCP 讀取。",
-		heroTitle: "今日 AI 與科技新聞，只讀一手信源，人和 AI 都能用。",
+			"OpenTrends 即時彙整 240 多個一手信源的 AI 與科技新聞，多家報導合併為一則，每天出附出處的 AI 日報。免費、開源、無需註冊，可透過 MCP 接入 AI 智慧體。",
+		heroTitle: "AI 與科技新聞聚合：只收一手信源，同一事件合併成一則。",
 		heroBody: (n) =>
 			`人與 AI 共用的資訊雷達：${n ?? "數百"} 個一手信源，多家媒體報導同一件事合併成一則，每天一份附出處的十行簡報，標題翻譯成你的語言。免費，無需註冊。`,
 	},
