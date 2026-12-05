@@ -3,11 +3,11 @@ import type { Citation } from "./get-trends-summary";
 // The digest as data, for agents and scripts: one entry per line of the
 // Markdown list, with the citations resolved to links. Mirrors the parsing
 // the share image does on the client.
-export interface DigestJsonCitation {
-	n: number;
-	topic?: string;
-	url: string;
-}
+// `n` and `url` are always there; digests written since prompt v5 also carry
+// the outlet (`source`, `sourceId`), the original `title`, `publishedAt`
+// (or `fetchedAt` when the item has no publish time), `official` and
+// `outlets` for each cited item. Older digests and archived days may not.
+export type DigestJsonCitation = Citation;
 
 export interface DigestJsonEntry {
 	citations: DigestJsonCitation[];

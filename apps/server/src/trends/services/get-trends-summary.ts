@@ -13,9 +13,23 @@ import {
 	topicForSource,
 	topicPresets,
 } from "../config/topics";
-import type { NewsItem, SourceId, TopicPreset, TrendsPageData } from "../types";
+import type {
+	NewsItem,
+	SourceId,
+	TopicId,
+	TopicPreset,
+	TrendsPageData,
+} from "../types";
 import { archiveDigest, readArchivedDigest, utcDay } from "./digest-archive";
+import {
+	arrangeCitedItems,
+	assessSourceSpread,
+	isOfficialSource,
+	type SourceSpread,
+	sourceSpreadRetryNote,
+} from "./digest-candidates";
 import { enforceDigestCitations } from "./digest-json";
+import { readStoryHints } from "./digest-story-hints";
 import {
 	getFollowedSourcesPage,
 	getTrendsPage,
@@ -104,7 +118,9 @@ function summaryCacheTopicId(topicId: string, window: SummaryWindow): string {
 
 const SUMMARY_CACHE_RETENTION_MS = 7 * 24 * 60 * 60_000;
 const SUMMARY_HOT_CACHE_SCHEMA_VERSION = 2;
-const SUMMARY_PROMPT_VERSION = "top10-v4";
+// v5: candidates interleaved across sources instead of grouped in preset
+// order, with outlet counts and official markers, plus a source-spread rule.
+const SUMMARY_PROMPT_VERSION = "top10-v5";
 const CROSS_TOPIC_SELECTION_MODE = "cross-topic-editorial-v3";
 const SUMMARY_HOT_CACHE_TTL_SECONDS = Math.ceil(
 	SUMMARY_CACHE_RETENTION_MS / 1000
@@ -138,7 +154,22 @@ class SummaryCacheReadTimeoutError extends Error {
 }
 
 export interface Citation {
+	/** When the source fetched the item, ISO 8601 UTC; given only when the
+	 * item carries no publish time. */
+	fetchedAt?: string;
 	n: number;
+	/** True for a company's or lab's own channel (a first-hand source). */
+	official?: boolean;
+	/** How many independent outlets reported the same story, when more than
+	 * one did. */
+	outlets?: number;
+	/** When the item was published, ISO 8601 UTC. */
+	publishedAt?: string;
+	/** The outlet's display name. */
+	source?: string;
+	sourceId?: string;
+	/** The item's title as the outlet wrote it (not translated). */
+	title?: string;
 	/** The topic the cited source belongs to, so a digest drawn from every
 	 * topic can say which field each line comes from. */
 	topic?: string;
@@ -150,6 +181,48 @@ export type SummaryScope = "topic" | "cross-topic";
 function toCitation({ n, item }: CitedItem): Citation {
 	const topic = topicForSource(item.sourceId);
 	return topic ? { n, topic, url: item.url } : { n, url: item.url };
+}
+
+function isoTime(timestamp: number | undefined): string | undefined {
+	if (timestamp === undefined) {
+		return;
+	}
+	const date = new Date(timestamp);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+// The details an agent needs to use a citation without opening it. Added
+// only to the items a digest actually cites: the full candidate list also
+// travels in a response header, which must stay small.
+function describedCitation(entry: CitedItem): Citation {
+	const { item } = entry;
+	const publishedAt = isoTime(item.publishedAt);
+	const outlets = entry.story?.outlets ?? 1;
+	return {
+		...toCitation(entry),
+		...(publishedAt ? { publishedAt } : { fetchedAt: isoTime(item.fetchedAt) }),
+		...(isOfficialSource(item.sourceId) ? { official: true } : {}),
+		...(outlets > 1 ? { outlets } : {}),
+		source: entry.source,
+		sourceId: item.sourceId,
+		title: item.original?.title ?? item.title,
+	};
+}
+
+const CITED_NUMBER_RE = /\[(\d+)\]/g;
+
+export function describeCitedNumbers(
+	text: string,
+	cited: readonly CitedItem[]
+): Citation[] {
+	const used = new Set(
+		[...text.matchAll(CITED_NUMBER_RE)].map((match) =>
+			Number.parseInt(match[1] ?? "", 10)
+		)
+	);
+	return cited.map((entry) =>
+		used.has(entry.n) ? describedCitation(entry) : toCitation(entry)
+	);
 }
 
 export interface PreparedSummary {
@@ -201,6 +274,9 @@ export interface CitedItem {
 	item: NewsItem;
 	n: number;
 	source: string;
+	// Set once the candidates are arranged for the prompt: the number of the
+	// line the item's story is listed under, and how many outlets reported it.
+	story?: { lead: number; outlets: number };
 }
 
 interface CachedSummaryEntry {
@@ -422,12 +498,31 @@ function digestTopics(
 	return Object.entries(topicPresets);
 }
 
+// The candidates as the model sees them: interleaved across sources, with
+// reports of one story listed together (see arrangeCitedItems).
 async function collectWindowCitedItems(
 	topicId: string,
 	topic: TopicPreset,
 	lang: TranslationLanguage,
 	window: SummaryWindow,
 	keywords: readonly string[] = []
+): Promise<CitedItem[]> {
+	const selected = await selectWindowCitedItems(
+		topicId,
+		topic,
+		lang,
+		window,
+		keywords
+	);
+	return arrangeCitedItems(selected, await readStoryHints(selected));
+}
+
+async function selectWindowCitedItems(
+	topicId: string,
+	topic: TopicPreset,
+	lang: TranslationLanguage,
+	window: SummaryWindow,
+	keywords: readonly string[]
 ): Promise<CitedItem[]> {
 	const profile = SUMMARY_WINDOW_PROFILES[window];
 	const topics = digestTopics(topicId, topic);
@@ -574,7 +669,9 @@ export function buildPrompt(
 	cited: CitedItem[],
 	lang: TranslationLanguage = "en",
 	window: SummaryWindow = "today",
-	scope: SummaryScope = "topic"
+	scope: SummaryScope = "topic",
+	// Sent only with the one retry of a digest that drew on too few outlets.
+	retryNote?: string
 ): string {
 	const lines: string[] = [];
 	lines.push(`Prompt version: ${SUMMARY_PROMPT_VERSION}`);
@@ -588,27 +685,64 @@ export function buildPrompt(
 	}
 	lines.push("");
 	lines.push(
-		"Numbered items you may cite. Each line is `[N] [Source] (item date) Title — short description` (description shown when available):"
+		"Numbered items you may cite, in no particular order: an item's position says nothing about its importance. Each line is `[N] [Source] (item date) Title — short description` (description shown when available). `official` after a source name marks the company's or lab's own announcement. `{3 outlets; also [M] Source}` means three independent outlets reported this story; [M] is another outlet's report of it, which you may cite too."
 	);
 	lines.push("");
 
-	for (const { n, source, item } of cited) {
-		const description = item.description?.trim();
-		const includeDesc =
-			description && !isDescriptionRedundant(item.title, description);
-		const suffix = includeDesc ? ` — ${description}` : "";
-		const itemTopic =
-			scope === "cross-topic" ? topicForSource(item.sourceId) : undefined;
-		const topicLabel = itemTopic ? ` [Topic: ${itemTopic}]` : "";
-		lines.push(
-			`[${n}] [${source}]${topicLabel} (${formatSourceItemDate(item)}) ${item.title}${suffix}`
-		);
+	const followers = new Map<number, CitedItem[]>();
+	for (const entry of cited) {
+		const lead = entry.story?.lead;
+		if (lead !== undefined && lead !== entry.n) {
+			followers.set(lead, [...(followers.get(lead) ?? []), entry]);
+		}
+	}
+	for (const entry of cited) {
+		if (entry.story && entry.story.lead !== entry.n) {
+			continue;
+		}
+		lines.push(formatCandidateLine(entry, followers.get(entry.n) ?? [], scope));
 	}
 
+	if (retryNote) {
+		lines.push("");
+		lines.push(retryNote);
+	}
 	lines.push("");
 	lines.push(SUMMARY_LANGUAGE_PROFILES[lang].closingReminder);
 
 	return lines.join("\n");
+}
+
+function formatCandidateLine(
+	{ n, source, item, story }: CitedItem,
+	followers: readonly CitedItem[],
+	scope: SummaryScope
+): string {
+	const description = item.description?.trim();
+	const includeDesc =
+		description && !isDescriptionRedundant(item.title, description);
+	const suffix = includeDesc ? ` — ${description}` : "";
+	const itemTopic =
+		scope === "cross-topic" ? topicForSource(item.sourceId) : undefined;
+	const topicLabel = itemTopic ? ` [Topic: ${itemTopic}]` : "";
+	const sourceLabel = isOfficialSource(item.sourceId)
+		? `${source}, official`
+		: source;
+	const coverage: string[] = [];
+	if (story && story.outlets > 1) {
+		coverage.push(`${story.outlets} outlets`);
+	}
+	if (followers.length > 0) {
+		const also = followers.map((follower) => {
+			const official = isOfficialSource(follower.item.sourceId)
+				? ", official"
+				: "";
+			return `[${follower.n}] ${follower.source}${official}`;
+		});
+		coverage.push(`also ${also.join(", ")}`);
+	}
+	const coverageLabel = coverage.length > 0 ? ` {${coverage.join("; ")}}` : "";
+	return `[${n}] [${sourceLabel}]${topicLabel} (${formatSourceItemDate(item)}) ${item.title}${suffix}${coverageLabel}`;
 }
 
 export function buildSystemPrompt(
@@ -635,8 +769,11 @@ export function buildSystemPrompt(
 		"You are the editor of OpenTrends, a dashboard of first-hand tech sources.",
 		`From the numbered items the user gives you, pick the 10 things most worth knowing ${period}.`,
 		"Rules:",
-		"- Merge items that report the same story into one entry and cite all of them. A story covered by several sources matters more.",
+		"- The items are not ranked. Read the whole list before choosing: an item near the end is as likely to matter as one at the top.",
+		"- Merge items that report the same story into one entry and cite all of them. A story covered by several sources matters more: `{N outlets}` on a line says how many outlets reported it.",
 		"- Never include the same real-world event twice, even when different headlines emphasize different angles. Before writing, compare all selected entries and remove semantic duplicates.",
+		"- When a company's or lab's own announcement (marked `official`) and press coverage of it are both listed, cite the official item first.",
+		"- Spread the list across outlets: no more than 3 entries whose first citation comes from the same outlet, unless the material truly offers nothing comparable elsewhere.",
 		...scopeRules,
 		recencyRule,
 		"- Output only a Markdown ordered list numbered `1.`, `2.`, `3.` … with at most 10 entries (fewer when the material is thin). No heading, no preamble, no closing remarks, no blank lines between entries.",
@@ -836,9 +973,14 @@ function hydrateMemorySummary(
 	summaryTextCache.set(makeSummaryCacheKey(topicId, lang), entry);
 }
 
+// A digest written under an older prompt version is still served while its
+// replacement is generated (allowOutdated), so a version bump never leaves
+// readers with "pending". It never counts as fresh, so the scheduler
+// replaces it at its usual pace.
 async function readHotSummaryCache(
 	topicId: string,
-	lang: TranslationLanguage
+	lang: TranslationLanguage,
+	{ allowOutdated = false }: { allowOutdated?: boolean } = {}
 ): Promise<CachedSummaryEntry | null> {
 	const envelope = await hotCache.get<CachedSummaryEntry>(
 		makeSummaryHotCacheKey(topicId, lang)
@@ -850,7 +992,12 @@ async function readHotSummaryCache(
 		return null;
 	}
 	const text = envelope.value.text.trim();
-	if (!hasCurrentSummaryPromptVersion(envelope.value.prompt, topicId)) {
+	if (
+		!(
+			allowOutdated ||
+			hasCurrentSummaryPromptVersion(envelope.value.prompt, topicId)
+		)
+	) {
 		return null;
 	}
 	if (!text) {
@@ -974,7 +1121,9 @@ async function readAnyCachedSummary(
 		return memory;
 	}
 
-	const hotCached = await readHotSummaryCache(topicId, lang);
+	const hotCached = await readHotSummaryCache(topicId, lang, {
+		allowOutdated: true,
+	});
 	if (hotCached) {
 		hydrateMemorySummary(topicId, lang, hotCached);
 		return hotCached;
@@ -996,6 +1145,45 @@ async function readAnyCachedSummary(
 		}
 	}
 	return null;
+}
+
+// Generates and caches a digest. One retry in all, shared by the language
+// check and the source-spread check, so a digest costs at most two model
+// calls. Returns whether a digest was cached.
+async function generateWithRetry(
+	params: Omit<
+		GeneratedSummaryParams,
+		"abortSignal" | "acceptNarrowSpread" | "modelPrompt" | "onNarrowSpread"
+	>
+): Promise<boolean> {
+	const { cacheTopicId, cited, lang, prompt, scope, topic, window } = params;
+	const controller = new AbortController();
+	let retryNote: string | undefined;
+	for (let attempt = 0; attempt <= SUMMARY_LANGUAGE_RETRY_LIMIT; attempt += 1) {
+		let narrow: SourceSpread | undefined;
+		for await (const _chunk of streamGeneratedSummary({
+			...params,
+			abortSignal: controller.signal,
+			acceptNarrowSpread: attempt === SUMMARY_LANGUAGE_RETRY_LIMIT,
+			modelPrompt: retryNote
+				? buildPrompt(topic, cited, lang, window, scope, retryNote)
+				: prompt,
+			onNarrowSpread: (spread) => {
+				narrow = spread;
+			},
+		})) {
+			// Consume the generator so it can write the completed summary to cache.
+		}
+		// A summary in the wrong language, or one drawn from too few outlets
+		// on the first try, is never cached, so a missing entry here means
+		// the attempt has to be repeated.
+		const written = readMemorySummary(cacheTopicId, lang);
+		if (written?.prompt === prompt && !written.degraded) {
+			return true;
+		}
+		retryNote = narrow ? sourceSpreadRetryNote(narrow) : undefined;
+	}
+	return false;
 }
 
 async function refreshSummaryCache(
@@ -1031,15 +1219,10 @@ async function refreshSummaryCache(
 		return;
 	}
 
-	const controller = new AbortController();
 	let failure: unknown;
 	try {
-		for (
-			let attempt = 0;
-			attempt <= SUMMARY_LANGUAGE_RETRY_LIMIT;
-			attempt += 1
-		) {
-			for await (const _chunk of streamGeneratedSummary({
+		if (
+			await generateWithRetry({
 				cacheTopicId,
 				citations,
 				cited,
@@ -1048,16 +1231,9 @@ async function refreshSummaryCache(
 				scope,
 				topic,
 				window,
-				abortSignal: controller.signal,
-			})) {
-				// Consume the generator so it can write the completed summary to cache.
-			}
-			// A summary in the wrong language is never cached, so a missing entry
-			// here means the attempt has to be repeated.
-			const written = readMemorySummary(cacheTopicId, lang);
-			if (written?.prompt === prompt && !written.degraded) {
-				return;
-			}
+			})
+		) {
+			return;
 		}
 	} catch (error) {
 		if (error instanceof SummaryCacheWriteError) {
@@ -1268,10 +1444,17 @@ async function readNextSummaryChunk(
 
 interface GeneratedSummaryParams {
 	abortSignal: AbortSignal;
+	// Whether a digest led by too few outlets is cached anyway: true on the
+	// last attempt and for a reader's live digest, which is already shown.
+	acceptNarrowSpread: boolean;
 	cacheTopicId: string;
 	citations: Citation[];
 	cited: CitedItem[];
 	lang: TranslationLanguage;
+	// What the model is sent, when it differs from the cached prompt (a
+	// retry note); the cache keeps `prompt` so reuse checks stay stable.
+	modelPrompt?: string;
+	onNarrowSpread?: (spread: SourceSpread) => void;
 	prompt: string;
 	scope: SummaryScope;
 	topic: TopicPreset;
@@ -1301,8 +1484,18 @@ async function cacheGeneratedSummary(
 			`[trends-summary] dropped ${checked.dropped} uncited line(s) from ${params.cacheTopicId}:${params.lang}`
 		);
 	}
+	const spread = assessSourceSpread(checked.text, params.cited);
+	if (!spread.ok) {
+		console.warn(
+			`[trends-summary] ${params.cacheTopicId}:${params.lang} digest led by ${spread.leadOutlets} of ${spread.availableOutlets} outlets (busiest: ${spread.busiestOutlet?.name} ×${spread.busiestOutlet?.entries}); ${params.acceptNarrowSpread ? "keeping it" : "retrying"}`
+		);
+		if (!params.acceptNarrowSpread) {
+			params.onNarrowSpread?.(spread);
+			return;
+		}
+	}
 	await writeCachedSummary({
-		citations: params.citations,
+		citations: describeCitedNumbers(checked.text, params.cited),
 		lang: params.lang,
 		prompt: params.prompt,
 		text: checked.text,
@@ -1339,7 +1532,7 @@ async function* streamGeneratedSummary(
 			},
 			providerOptions: llmProviderOptions(),
 			system: buildSystemPrompt(params.lang, params.window, params.scope),
-			prompt: params.prompt,
+			prompt: params.modelPrompt ?? params.prompt,
 		});
 		iterator = result.textStream[Symbol.asyncIterator]();
 		let timeoutMs = SUMMARY_FIRST_CHUNK_TIMEOUT_MS;
@@ -1452,7 +1645,8 @@ async function withCitationTopics(
 	}
 	let cited: CitedItem[];
 	try {
-		cited = await collectWindowCitedItems(topicId, topic, lang, window);
+		// Only the URLs matter here, so the order and story hints are skipped.
+		cited = await selectWindowCitedItems(topicId, topic, lang, window, []);
 	} catch {
 		return entry.citations;
 	}
@@ -1477,6 +1671,40 @@ async function withCitationTopics(
 	return citations;
 }
 
+const requestedOutdatedRefreshes = new Set<string>();
+
+// After a prompt-version bump the scheduler replaces the prewarmed
+// languages' digests a few per tick. Other languages are only generated on
+// request, so the first read of an outdated one queues its replacement (the
+// queue's own cooldown marker stops repeats across isolates).
+async function requestOutdatedSummaryRefresh(
+	topicId: string,
+	lang: TranslationLanguage,
+	window: SummaryWindow
+): Promise<void> {
+	const key = `${topicId}:${lang}:${window}`;
+	if (requestedOutdatedRefreshes.has(key)) {
+		return;
+	}
+	requestedOutdatedRefreshes.add(key);
+	try {
+		// Imported on use: the prewarm module imports this one.
+		const { requestSummaryPrewarmJob, SUMMARY_PREWARM_LANGUAGES } =
+			await import("./summary-prewarm-jobs");
+		if (SUMMARY_PREWARM_LANGUAGES.includes(lang)) {
+			return;
+		}
+		await requestSummaryPrewarmJob({
+			lang,
+			topicId: topicId as TopicId,
+			window,
+		});
+	} catch (error) {
+		requestedOutdatedRefreshes.delete(key);
+		console.warn("[trends-summary] could not queue outdated digest", error);
+	}
+}
+
 export async function prepareTrendsSummary(
 	topicId: string,
 	lang: TranslationLanguage = "en",
@@ -1492,8 +1720,18 @@ export async function prepareTrendsSummary(
 	const window = options.window ?? "today";
 	const cacheTopicId = summaryCacheTopicId(resolved.cacheTopicId, window);
 
-	const cachedSummary = await readAnyCachedSummary(cacheTopicId, lang, window);
+	const cached = await readAnyCachedSummary(cacheTopicId, lang, window);
+	const outdated =
+		cached !== null &&
+		!hasCurrentSummaryPromptVersion(cached.prompt, cacheTopicId);
+	// A reader's own followed-sources digest is regenerated in the response
+	// instead of replaying one written under an older prompt.
+	const cachedSummary =
+		outdated && topicId === FOLLOWED_TOPIC_ID ? null : cached;
 	if (cachedSummary) {
+		if (outdated) {
+			await requestOutdatedSummaryRefresh(topicId, lang, window);
+		}
 		return {
 			citations: await withCitationTopics(
 				cachedSummary,
@@ -1537,6 +1775,7 @@ export async function prepareTrendsSummary(
 			stream: (abortSignal) =>
 				streamGeneratedSummary({
 					abortSignal,
+					acceptNarrowSpread: true,
 					cacheTopicId,
 					citations,
 					cited,
