@@ -1,17 +1,21 @@
 import { Hono } from "hono";
 import { EventEmbeddingNotConfiguredError } from "../trends/services/event-embedding";
 import {
-	type EventFeedView,
+	EVENT_FEED_VIEWS,
 	getEventDetail,
 	getEventFeed,
 } from "../trends/services/event-feed";
 import { getEventStories } from "../trends/services/event-stories";
 import { TopicNotFoundError } from "../trends/services/get-trends-page";
-import {
-	normalizeTranslationLanguage,
-	type TranslationMode,
-} from "../trends/services/translate-news-items";
+import type { TranslationMode } from "../trends/services/translate-news-items";
 import { TrendsSnapshotsUnavailableError } from "../trends/services/trends-snapshots-unavailable";
+import {
+	InvalidParameterError,
+	invalidParameterResponse,
+	parseEventSort,
+	parseLangParam,
+	parseOptionalEnumParam,
+} from "./query-params";
 
 interface WaitUntilContext {
 	executionCtx?: {
@@ -20,10 +24,6 @@ interface WaitUntilContext {
 }
 
 const PUBLIC_EVENTS_CACHE_CONTROL = "no-store";
-
-function parseView(value: string | undefined): EventFeedView | undefined {
-	return value === "stories" || value === "briefs" ? value : undefined;
-}
 
 function parsePositiveInteger(value: string | undefined): number | undefined {
 	const parsed = Number.parseInt(value ?? "", 10);
@@ -59,10 +59,16 @@ export const eventsRoutes = new Hono()
 		const topic = c.req.query("topic");
 		const limit = parsePositiveInteger(c.req.query("limit"));
 		const offset = parseOffset(c.req.query("offset"));
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
-		const view = parseView(c.req.query("view"));
 		try {
+			const lang = parseLangParam(c.req.query("lang"));
+			const view = parseOptionalEnumParam(
+				"view",
+				c.req.query("view"),
+				EVENT_FEED_VIEWS
+			);
+			// The website's order, newest first, stays the default here.
+			const sort = parseEventSort(c.req.query("sort"), view, "time");
 			const options = {
 				lang,
 				limit,
@@ -73,9 +79,12 @@ export const eventsRoutes = new Hono()
 			const feed =
 				view === "stories"
 					? await getEventStories(topic, options)
-					: await getEventFeed(topic, { ...options, view });
+					: await getEventFeed(topic, { ...options, sort, view });
 			return withEventsCacheHeaders(c.json(feed));
 		} catch (error) {
+			if (error instanceof InvalidParameterError) {
+				return invalidParameterResponse(c, error);
+			}
 			if (error instanceof TopicNotFoundError) {
 				return c.json({ error: "topic_not_found", topic }, 404);
 			}
@@ -93,9 +102,9 @@ export const eventsRoutes = new Hono()
 	.get("/:eventId", async (c) => {
 		const eventId = c.req.param("eventId");
 		const topic = c.req.query("topic");
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
 		try {
+			const lang = parseLangParam(c.req.query("lang"));
 			const event = await getEventDetail(eventId, topic, {
 				lang,
 				translationMode,
@@ -106,6 +115,9 @@ export const eventsRoutes = new Hono()
 			}
 			return withEventsCacheHeaders(c.json(event));
 		} catch (error) {
+			if (error instanceof InvalidParameterError) {
+				return invalidParameterResponse(c, error);
+			}
 			if (error instanceof TopicNotFoundError) {
 				return c.json({ error: "topic_not_found", topic }, 404);
 			}

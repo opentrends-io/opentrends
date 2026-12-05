@@ -44,6 +44,8 @@ const {
 } = schema;
 const EVENT_FEED_DEFAULT_LIMIT = 30;
 const EVENT_FEED_MAX_LIMIT = 80;
+// Paging reads at most this many events from the top of the feed.
+const EVENT_FEED_SCAN_LIMIT = 600;
 const EVENT_DETAIL_SOURCE_LIMIT = 160;
 const LOW_VALUE_SINGLE_SOURCE_RE =
 	/\b(?:buying guide|gift guide|deals?|discount|sale|streaming|trailer|review roundup)\b|(?:导购|好价|优惠|折扣|开箱|种草|平替|穿搭|餐吧|钓鱼服)/i;
@@ -104,6 +106,11 @@ export interface EventFeedResponse {
 
 /** stories: two or more publishers, by heat. briefs: one publisher, newest first. */
 export type EventFeedView = "stories" | "briefs";
+export const EVENT_FEED_VIEWS = ["stories", "briefs"] as const;
+
+/** time: newest first (the website's order). score: highest stored score first. */
+export type EventFeedSort = "score" | "time";
+export const EVENT_FEED_SORTS = ["score", "time"] as const;
 
 export interface EventDetailResponse {
 	eventId: string;
@@ -283,10 +290,10 @@ export const eventFeedRowSelection = {
 };
 
 function readEventFeedRows(
-	topicId?: string,
-	limit = EVENT_FEED_DEFAULT_LIMIT,
-	offset = 0,
-	view?: EventFeedView
+	topicId: string | undefined,
+	limit: number,
+	view: EventFeedView | undefined,
+	sort: EventFeedSort
 ): Promise<EventFeedRow[]> {
 	const eventSourceIds = getEventEligibleSourceIds();
 	const query = db
@@ -326,12 +333,19 @@ function readEventFeedRows(
 			);
 	return filteredQuery
 		.orderBy(
-			desc(trendEvent.firstSeenAt),
-			desc(trendEvent.lastSeenAt),
-			desc(trendEvent.eventId)
+			...(sort === "score"
+				? [
+						desc(trendEvent.score),
+						desc(trendEvent.firstSeenAt),
+						desc(trendEvent.eventId),
+					]
+				: [
+						desc(trendEvent.firstSeenAt),
+						desc(trendEvent.lastSeenAt),
+						desc(trendEvent.eventId),
+					])
 		)
-		.limit(limit)
-		.offset(offset);
+		.limit(limit);
 }
 
 export async function readEventTopicIds(
@@ -459,34 +473,13 @@ export async function readEventFeedSources(
 	return sourcesByEvent;
 }
 
-function getEventFeedNextOffset({
-	limit,
-	offset,
-	readLimit,
-	rowsLength,
-	visibleRows,
-}: {
-	limit: number;
-	offset: number;
-	readLimit: number;
-	rowsLength: number;
-	visibleRows: Array<{ index: number; row: EventFeedRow }>;
-}): number | undefined {
-	if (visibleRows.length > limit) {
-		return offset + (visibleRows[limit]?.index ?? limit);
-	}
-	if (rowsLength === readLimit) {
-		return offset + rowsLength;
-	}
-	return;
-}
-
 export async function getEventFeed(
 	topicId?: string,
 	options: {
 		lang?: TranslationLanguage;
 		limit?: number;
 		offset?: number;
+		sort?: EventFeedSort;
 		translationMode?: TranslationMode;
 		view?: EventFeedView;
 		waitUntil?: (promise: Promise<unknown>) => void;
@@ -498,26 +491,23 @@ export async function getEventFeed(
 		Math.max(options.limit ?? EVENT_FEED_DEFAULT_LIMIT, 1),
 		EVENT_FEED_MAX_LIMIT
 	);
-	const offset = Math.max(options.offset ?? 0, 0);
-	const readLimit = limit + 25;
+	const offset = Math.min(
+		Math.max(options.offset ?? 0, 0),
+		EVENT_FEED_SCAN_LIMIT
+	);
+	// The feed is about a week of events, so it is read from the top and
+	// filtered before paging: offset counts listed events, and a page never
+	// repeats the previous page's tail because hidden rows shifted it.
 	const rows = await readEventFeedRows(
 		topicId,
-		readLimit,
-		offset,
-		options.view
+		EVENT_FEED_SCAN_LIMIT,
+		options.view,
+		options.sort ?? "time"
 	);
-	const visibleRows = rows
-		.map((row, index) => ({ index, row }))
-		.filter(({ row }) => !isLowValueEventFeedRow(row));
-	const pageEntries = visibleRows.slice(0, limit);
-	const pageRows = pageEntries.map(({ row }) => row);
-	const nextOffset = getEventFeedNextOffset({
-		limit,
-		offset,
-		readLimit,
-		rowsLength: rows.length,
-		visibleRows,
-	});
+	const visibleRows = rows.filter((row) => !isLowValueEventFeedRow(row));
+	const pageRows = visibleRows.slice(offset, offset + limit);
+	const nextOffset =
+		visibleRows.length > offset + limit ? offset + limit : undefined;
 	const eventIds = pageRows.map((row) => row.eventId);
 	const [topicIdsByEvent, coverImages, sourcesByEvent] = await Promise.all([
 		readEventTopicIds(eventIds),

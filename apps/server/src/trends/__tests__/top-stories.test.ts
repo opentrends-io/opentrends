@@ -1,0 +1,497 @@
+import { describe, expect, it } from "bun:test";
+import { runWithServerEnv } from "@opentrends/env/server";
+
+import { parseTopStoriesQuery, storiesRoutes } from "../../routes/stories";
+import { getEventFeed } from "../services/event-feed";
+import { getTopStories } from "../services/top-stories";
+import {
+	collapseThreads,
+	isRedirectUrl,
+	mergeDuplicateStories,
+	normalizeStoryUrl,
+	oneLine,
+	rankStoryGroups,
+	type StoryCandidate,
+	titleNames,
+	titleSimilarity,
+} from "../services/top-stories-rank";
+import fixture from "./fixtures/events-2026-12-05.json";
+import { SqliteD1 } from "./support/d1-sqlite";
+
+// Production events for ai and programming at 04:30 UTC on 2026-12-05,
+// trimmed (GET /api/trends/{topic}/events plus /api/events/:id).
+interface FixtureEvent {
+	eventId: string;
+	firstSeenAt: string;
+	lastSeenAt: string;
+	primarySourceId: string;
+	reports: Array<{
+		isPrimary: boolean;
+		publishedAt: string | null;
+		sourceId: string;
+		title: string;
+		url: string;
+	}>;
+	score: number;
+	summary: string | null;
+	title: string;
+	topicIds: string[];
+	url: string;
+}
+
+const NOW = Date.parse(fixture.capturedAt);
+const HOUR = 3_600_000;
+const events = fixture.events as FixtureEvent[];
+
+function toCandidate(event: FixtureEvent): StoryCandidate {
+	return {
+		eventId: event.eventId,
+		firstSeenAt: new Date(event.firstSeenAt),
+		lastSeenAt: new Date(event.lastSeenAt),
+		primarySourceId: event.primarySourceId,
+		primaryUrl: event.url,
+		reports: event.reports.map((report) => ({
+			isPrimary: report.isPrimary,
+			publishedAt: Date.parse(report.publishedAt ?? event.firstSeenAt),
+			sourceId: report.sourceId,
+			title: report.title,
+			url: report.url,
+		})),
+		score: event.score,
+		summary: event.summary,
+		title: event.title,
+		topicIds: event.topicIds,
+	};
+}
+
+function candidate(
+	id: string,
+	title: string,
+	reports: [sourceId: string, hoursAgo: number, url?: string][],
+	score = 142
+): StoryCandidate {
+	const times = reports.map(([, hoursAgo]) => NOW - hoursAgo * HOUR);
+	return {
+		eventId: id,
+		firstSeenAt: new Date(Math.min(...times)),
+		lastSeenAt: new Date(Math.max(...times)),
+		primarySourceId: reports[0]?.[0] ?? null,
+		primaryUrl: reports[0]?.[2] ?? `https://example.com/${id}`,
+		reports: reports.map(([sourceId, hoursAgo, url], index) => ({
+			isPrimary: index === 0,
+			publishedAt: NOW - hoursAgo * HOUR,
+			sourceId,
+			title,
+			url: url ?? `https://example.com/${id}/${sourceId}`,
+		})),
+		score,
+		summary: null,
+		title,
+		topicIds: ["ai"],
+	};
+}
+
+function rank(candidates: StoryCandidate[], windowHours = 36) {
+	return rankStoryGroups(mergeDuplicateStories(candidates), {
+		now: NOW,
+		windowStart: NOW - windowHours * HOUR,
+	});
+}
+
+describe("ranking", () => {
+	it("puts stories several publishers report above single reports", () => {
+		const ranked = rank([
+			candidate("single-fresh", "Fresh single report", [["the-decoder", 1]]),
+			candidate("double", "Two publishers", [
+				["techcrunch", 6],
+				["the-verge", 5],
+			]),
+			// Section feeds of one publisher are one publisher.
+			candidate("sections", "One publisher, two feeds", [
+				["techcrunch", 2],
+				["techcrunch-ai", 2],
+			]),
+		]);
+		// Two feeds of TechCrunch count once, so the fresher single report wins.
+		expect(ranked.map((story) => story.lead.eventId)).toEqual([
+			"double",
+			"single-fresh",
+			"sections",
+		]);
+		expect(ranked[0]?.publisherCount).toBe(2);
+		expect(ranked[2]?.publisherCount).toBe(1);
+	});
+
+	it("decays with age and halves stories first reported before the window", () => {
+		const ranked = rank([
+			candidate("today", "Reported this morning", [["the-verge", 3]]),
+			candidate("yesterday", "Reported yesterday", [["the-verge", 27]]),
+			candidate("continuing", "Started three days ago", [
+				["wired", 70],
+				["the-verge", 3],
+			]),
+		]);
+		const byId = new Map(ranked.map((story) => [story.lead.eventId, story]));
+		expect(byId.get("today")?.score).toBeGreaterThan(
+			byId.get("yesterday")?.score ?? 0
+		);
+		expect(byId.get("continuing")?.followUp).toBe(true);
+		expect(byId.get("today")?.followUp).toBe(false);
+		// Only the in-window report counts, then the follow-up halves it.
+		expect(byId.get("continuing")?.score).toBeLessThan(
+			byId.get("today")?.score ?? 0
+		);
+	});
+
+	it("drops stories with no report inside the window", () => {
+		expect(rank([candidate("old", "Old", [["wired", 40]])])).toEqual([]);
+	});
+
+	it("is stable: same input, same order, ties broken by time then id", () => {
+		const input = [
+			candidate("b", "Second", [["wired", 2]]),
+			candidate("a", "First", [["wired", 2]]),
+			candidate("c", "Third", [["wired", 1]]),
+		];
+		const first = rank(input).map((story) => story.lead.eventId);
+		expect(first).toEqual(["c", "a", "b"]);
+		expect(
+			rank([...input].reverse()).map((story) => story.lead.eventId)
+		).toEqual(first);
+	});
+
+	it("prefers a first-party source as the primary link", () => {
+		const [story] = rank([
+			candidate("launch", "Lab launches a model", [
+				["techcrunch", 2, "https://techcrunch.com/launch"],
+				["openai-news", 3, "https://openai.com/index/launch"],
+			]),
+		]);
+		expect(story?.primary).toMatchObject({
+			firstHand: true,
+			sourceId: "openai-news",
+			url: "https://openai.com/index/launch",
+		});
+	});
+
+	it("never picks a Google News redirect when the original is known", () => {
+		const [story] = rank([
+			candidate("wrapped", "Story behind a redirect", [
+				["the-verge", 2, "https://news.google.com/rss/articles/CBMi123"],
+				["wired", 3, "https://www.wired.com/story/original"],
+			]),
+		]);
+		expect(story?.primary.url).toBe("https://www.wired.com/story/original");
+		expect(isRedirectUrl(story?.primary.url ?? "")).toBe(false);
+	});
+});
+
+describe("merging", () => {
+	it("merges events that share an article URL, ignoring tracking parameters", () => {
+		const groups = mergeDuplicateStories([
+			candidate("one", "DoorDash breach", [
+				["the-verge", 3, "https://www.theverge.com/tech/1?utm_source=rss"],
+			]),
+			candidate("two", "DoorDash confirms data loss", [
+				["engadget", 2, "https://engadget.com/a"],
+				["the-verge-ai", 3, "https://theverge.com/tech/1/"],
+			]),
+		]);
+		expect(groups).toHaveLength(1);
+		const [story] = rank(groups.flat());
+		expect(story?.members.map((member) => member.eventId)).toEqual([
+			"one",
+			"two",
+		]);
+		expect(story?.publisherCount).toBe(2);
+	});
+
+	it("keeps query strings that identify the article", () => {
+		expect(
+			normalizeStoryUrl("https://www.solidot.org/story?sid=86075")
+		).not.toBe(normalizeStoryUrl("https://www.solidot.org/story?sid=86074"));
+		expect(
+			mergeDuplicateStories([
+				candidate("a", "Bitcoin drops", [
+					["solidot", 1, "https://www.solidot.org/story?sid=1"],
+				]),
+				candidate("b", "Fortnite on Linux", [
+					["solidot", 1, "https://www.solidot.org/story?sid=2"],
+				]),
+			])
+		).toHaveLength(2);
+	});
+
+	it("merges near-identical headlines and leaves related stories apart", () => {
+		expect(
+			mergeDuplicateStories([
+				candidate("x", "TSMC adds $100B to Arizona chip factory expansion", [
+					["techcrunch", 3],
+				]),
+				candidate("y", "TSMC adds $100B to its Arizona chip factory", [
+					["the-verge", 2],
+				]),
+			])
+		).toHaveLength(1);
+		// Same people, different news: the pipeline's call, not ours.
+		expect(
+			mergeDuplicateStories([
+				candidate("h1", "Jensen Huang lied to Congress, Warren says", [
+					["techcrunch", 3],
+				]),
+				candidate("h2", "Jensen Huang blamed supply chain leakages", [
+					["gizmodo", 2],
+				]),
+			])
+		).toHaveLength(2);
+		expect(
+			titleSimilarity("智能体平台正式发布", "智能体平台正式发布了").jaccard
+		).toBeGreaterThan(0.6);
+	});
+});
+
+describe("one-line summaries", () => {
+	it("keeps the first sentence, flattened and bounded", () => {
+		expect(
+			oneLine(
+				"Explaining why its quarterly report is late, the company pointed to a problem.\nMore text here."
+			)
+		).toBe(
+			"Explaining why its quarterly report is late, the company pointed to a problem."
+		);
+		expect(oneLine("  ")).toBeNull();
+		expect(oneLine("x".repeat(400))?.length).toBe(220);
+	});
+});
+
+describe("production snapshot (2026-12-05)", () => {
+	const candidates = events
+		.filter((event) => event.topicIds.includes("ai"))
+		.map(toCandidate);
+	const ranked = rank(candidates);
+
+	it("fixes what the blind tests found: order, staleness and duplicates", () => {
+		const top = ranked.slice(0, 10);
+		// Sorted by score, most important first.
+		const scores = top.map((story) => story.score);
+		expect(scores).toEqual([...scores].sort((a, b) => b - a));
+		// Every story has a report inside the 36 h window.
+		for (const story of top) {
+			expect(story.lastSeenAt.getTime()).toBeGreaterThanOrEqual(
+				NOW - 36 * HOUR
+			);
+		}
+		// No story twice, and no primary link twice.
+		const urls = top.map((story) => normalizeStoryUrl(story.primary.url));
+		expect(new Set(urls).size).toBe(urls.length);
+		// The multi-publisher stories lead: the old feed put the top-scored
+		// story at position 27.
+		expect(top[0]?.publisherCount).toBeGreaterThanOrEqual(2);
+	});
+
+	it("gives one thread one slot: the Huang hearing follow-ups become related", () => {
+		const threads = collapseThreads(ranked).slice(0, 10);
+		const huang = threads.filter(({ story }) =>
+			story.lead.title.includes("Jensen Huang")
+		);
+		expect(huang).toHaveLength(1);
+		expect(huang[0]?.related.length).toBeGreaterThanOrEqual(3);
+		expect(titleNames("Jensen Huang lied to Congress, Warren says")).toEqual(
+			new Set(["jensen huang"])
+		);
+		// Title-case filler words are not names.
+		expect(titleNames("OpenAI Has a New North Star")).toEqual(
+			new Set(["north star"])
+		);
+	});
+
+	it("is the same on every run", () => {
+		expect(rank([...candidates].reverse()).map((s) => s.lead.eventId)).toEqual(
+			ranked.map((story) => story.lead.eventId)
+		);
+	});
+});
+
+describe("query validation", () => {
+	it("fills defaults for omitted parameters", () => {
+		expect(parseTopStoriesQuery({})).toEqual({
+			lang: "en",
+			limit: 10,
+			minSources: 1,
+			topics: [],
+			window: "36h",
+		});
+		expect(
+			parseTopStoriesQuery({ topics: "ai, programming,ai", window: "7d" })
+		).toMatchObject({ topics: ["ai", "programming"], window: "7d" });
+	});
+
+	it("rejects wrong values with the valid ones listed", async () => {
+		for (const [query, parameter] of [
+			["window=yesterday", "window"],
+			["lang=xx", "lang"],
+			["limit=0", "limit"],
+			["limit=51", "limit"],
+			["limit=ten", "limit"],
+			["minSources=0", "minSources"],
+			["topics=ai,robots", "topics"],
+			["topic=ai", "topic"],
+		] as const) {
+			const response = await storiesRoutes.request(`/top?${query}`);
+			expect(response.status).toBe(400);
+			const body = await response.json();
+			expect(body).toMatchObject({ error: "invalid_parameter", parameter });
+			expect(body.message.length).toBeGreaterThan(10);
+		}
+		const body = await (
+			await storiesRoutes.request("/top?window=yesterday")
+		).json();
+		expect(body.allowed).toEqual([
+			"6h",
+			"12h",
+			"24h",
+			"36h",
+			"48h",
+			"72h",
+			"7d",
+		]);
+	});
+});
+
+function loadFixture(d1: SqliteD1) {
+	const item = d1.database.query(
+		"INSERT OR IGNORE INTO source_item (source_id,item_id,generation,url,title,rank,published_at,fetched_at,last_seen_at,content_hash) VALUES (?,?,1,?,?,1,?,?,?,'h')"
+	);
+	const event = d1.database.query(
+		"INSERT INTO trend_event (event_id,topic_id,title,summary,score,source_count,first_seen_at,last_seen_at,primary_source_id,primary_item_id,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+	);
+	const link = d1.database.query(
+		"INSERT OR IGNORE INTO trend_event_source_item (event_id,source_id,item_id,is_primary,merge_confidence,created_at) VALUES (?,?,?,?,100,0)"
+	);
+	const topic = d1.database.query(
+		"INSERT INTO trend_event_topic (event_id,topic_id,created_at) VALUES (?,?,0)"
+	);
+	const seconds = (value: string) => Math.floor(Date.parse(value) / 1000);
+	for (const entry of events) {
+		let primaryItemId = "";
+		for (const report of entry.reports) {
+			const itemId = `${entry.eventId}:${report.url}`;
+			const time = seconds(report.publishedAt ?? entry.firstSeenAt);
+			item.run(
+				report.sourceId,
+				itemId,
+				report.url,
+				report.title,
+				time,
+				time,
+				time
+			);
+			link.run(
+				entry.eventId,
+				report.sourceId,
+				itemId,
+				report.isPrimary ? 1 : 0
+			);
+			if (report.isPrimary && !primaryItemId) {
+				primaryItemId = itemId;
+			}
+		}
+		event.run(
+			entry.eventId,
+			entry.topicIds[0] ?? "ai",
+			entry.title,
+			entry.summary,
+			entry.score,
+			entry.reports.length,
+			seconds(entry.firstSeenAt),
+			seconds(entry.lastSeenAt),
+			entry.primarySourceId,
+			primaryItemId,
+			0
+		);
+		for (const topicId of entry.topicIds) {
+			topic.run(entry.eventId, topicId);
+		}
+	}
+}
+
+function withDatabase<T>(run: () => Promise<T>): Promise<T> {
+	const d1 = new SqliteD1();
+	loadFixture(d1);
+	return runWithServerEnv(
+		{
+			BETTER_AUTH_SECRET: "test".repeat(8),
+			BETTER_AUTH_URL: "http://localhost:3000",
+			CORS_ORIGIN: "http://localhost:3001",
+			NODE_ENV: "test",
+			SILICONFLOW_API_KEY: "test-key",
+		} as never,
+		() => d1.run(run)
+	).finally(() => d1.close());
+}
+
+describe("getTopStories against the stored events", () => {
+	it("returns a small, ranked, de-duplicated page across topics", async () => {
+		const result = await withDatabase(() =>
+			getTopStories({ lang: "en", now: NOW, topics: ["ai", "programming"] })
+		);
+		expect(result.stories).toHaveLength(10);
+		expect(result.window).toBe("36h");
+		expect(result.stories.map((story) => story.rank)).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+		]);
+		const ids = result.stories.map((story) => story.id);
+		expect(new Set(ids).size).toBe(ids.length);
+		const first = result.stories[0];
+		expect(first?.sourceCount).toBeGreaterThanOrEqual(2);
+		expect(first?.outlets.length).toBe(first?.sourceCount);
+		expect(first?.firstSeenAt.endsWith("Z")).toBe(true);
+		expect(first?.titleEn).toBe(first?.originalTitle ?? "");
+		// No translation is cached in this database: Chinese stays null.
+		expect(first?.titleZh).toBeNull();
+		expect(first?.storyUrl).toBeNull();
+		expect(JSON.stringify(result).length).toBeLessThan(20_000);
+	});
+
+	it("filters by publisher count and topic", async () => {
+		const several = await withDatabase(() =>
+			getTopStories({ lang: "en", minSources: 2, now: NOW, window: "7d" })
+		);
+		expect(several.stories.length).toBeGreaterThan(0);
+		for (const story of several.stories) {
+			expect(story.sourceCount).toBeGreaterThanOrEqual(2);
+		}
+		const programming = await withDatabase(() =>
+			getTopStories({ lang: "en", now: NOW, topics: ["programming"] })
+		);
+		for (const story of programming.stories) {
+			expect(story.topics).toContain("programming");
+		}
+	});
+});
+
+describe("event feed paging", () => {
+	it("never repeats an event across pages, in either order", async () => {
+		for (const sort of ["time", "score"] as const) {
+			const seen: string[] = [];
+			let offset: number | undefined = 0;
+			while (offset !== undefined) {
+				const page = await withDatabase(() =>
+					getEventFeed(undefined, { limit: 7, offset, sort })
+				);
+				seen.push(...page.events.map((event) => event.eventId));
+				expect(page.events.length).toBeLessThanOrEqual(7);
+				offset = page.nextOffset;
+			}
+			expect(new Set(seen).size).toBe(seen.length);
+			const all = await withDatabase(() =>
+				getEventFeed(undefined, { limit: 80, sort })
+			);
+			expect(seen).toEqual(all.events.map((event) => event.eventId));
+			if (sort === "score") {
+				const scores = all.events.map((event) => event.score);
+				expect(scores).toEqual([...scores].sort((a, b) => b - a));
+			}
+		}
+	});
+});

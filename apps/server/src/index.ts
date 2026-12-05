@@ -18,6 +18,7 @@ import { createMcpRoutes } from "./routes/mcp";
 import { publicApiSpecification } from "./routes/public-openapi";
 import { skillsRoutes } from "./routes/skills";
 import { sourcesRoutes } from "./routes/sources";
+import { storiesRoutes } from "./routes/stories";
 import { topicsRoutes } from "./routes/topics";
 import { translationHealthRoutes } from "./routes/translation-health";
 import { trendsRoutes } from "./routes/trends";
@@ -145,6 +146,7 @@ app.use("/api/trends/*", async (c, next) => {
 
 app.route("/api/image", imageRoutes);
 app.route("/api/events", eventsRoutes);
+app.route("/api/stories", storiesRoutes);
 app.route("/api/internal/translation-health", translationHealthRoutes);
 app.route("/api/skills", skillsRoutes);
 app.route("/api/trends", trendsRoutes);
