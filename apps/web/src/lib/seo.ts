@@ -1,4 +1,9 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale, OG_LOCALE } from "./i18n";
+import {
+	type IndexablePageType,
+	localeIndexing,
+	pageTypeOfPath,
+} from "./locale-indexing";
 
 type MetaDescriptor =
 	| { charSet: string }
@@ -27,7 +32,7 @@ export const DEFAULT_DESCRIPTION =
 
 export const DEFAULT_IMAGE = "/og-image.png";
 export const DEFAULT_IMAGE_ALT =
-	"OpenTrends: hundreds of first-hand AI, tech, hardware, biotech and Chinese-web sources, cross-checked and translated into eight languages";
+	"OpenTrends: hundreds of first-hand AI, tech, hardware, biotech and Chinese-web sources, merged into one story per event";
 export const DEFAULT_IMAGE_HEIGHT = "630";
 export const DEFAULT_IMAGE_TYPE = "image/png";
 export const DEFAULT_IMAGE_WIDTH = "1200";
@@ -70,6 +75,9 @@ export interface SeoInput {
 	locale?: Locale;
 	/** Block crawlers for private routes (dashboard, login). */
 	noindex?: boolean;
+	/** Which locale-indexing rule applies (see locale-indexing.ts). Derived
+	 * from `path` when omitted; `false` opts the page out of the rule. */
+	pageType?: IndexablePageType | false;
 	/** Route path beginning with `/`, **without** the locale prefix. Used for canonical, og:url and hreflang alternates. */
 	path?: string;
 	title?: string;
@@ -149,13 +157,29 @@ function addUrlMeta(meta: MetaDescriptor[], url?: string): void {
 	meta.push({ name: "twitter:url", content: url });
 }
 
-function buildSeoLinks(input: SeoInput, url?: string): LinkDescriptor[] {
+function pageTypeOf(input: SeoInput): IndexablePageType | undefined {
+	if (input.pageType === false) {
+		return;
+	}
+	return (
+		input.pageType ??
+		(input.path === undefined ? undefined : pageTypeOfPath(input.path))
+	);
+}
+
+function buildSeoLinks(
+	input: SeoInput,
+	locale: Locale,
+	url?: string
+): LinkDescriptor[] {
 	const links: LinkDescriptor[] = [];
 	if (url) {
 		links.push({ rel: "canonical", href: url });
 	}
-	const editions =
+	const requested =
 		input.alternateLocales ?? (input.alternates === false ? [] : LOCALES);
+	const indexing = localeIndexing(pageTypeOf(input), locale, requested);
+	const editions = indexing.indexable ? indexing.alternates : [];
 	if (
 		input.path === undefined ||
 		input.noindex ||
@@ -179,6 +203,16 @@ function buildSeoLinks(input: SeoInput, url?: string): LinkDescriptor[] {
 	return links;
 }
 
+// Private routes and previews keep crawlers out entirely. A language
+// edition that only copies the English page stays out of the index, but its
+// links are still followed to the editions that are indexed.
+function robotsContent(noindex: boolean, indexableLocale: boolean): string {
+	if (noindex || !PRODUCTION_HOST) {
+		return "noindex, nofollow";
+	}
+	return indexableLocale ? "index, follow" : "noindex, follow";
+}
+
 export function buildSeo(input: SeoInput = {}): SeoHead {
 	const title = input.title ? `${input.title} · ${SITE_NAME}` : DEFAULT_TITLE;
 	const description = input.description ?? DEFAULT_DESCRIPTION;
@@ -188,15 +222,13 @@ export function buildSeo(input: SeoInput = {}): SeoHead {
 	const image = absoluteUrl(imagePath);
 	const imageAlt = input.imageAlt ?? DEFAULT_IMAGE_ALT;
 	const type = input.type ?? "website";
+	const indexable = localeIndexing(pageTypeOf(input), locale).indexable;
 	const meta: MetaDescriptor[] = [
 		{ title },
 		{ name: "description", content: description },
 		{
 			name: "robots",
-			content:
-				input.noindex || !PRODUCTION_HOST
-					? "noindex, nofollow"
-					: "index, follow",
+			content: robotsContent(Boolean(input.noindex), indexable),
 		},
 		{ property: "og:site_name", content: SITE_NAME },
 		{ property: "og:title", content: title },
@@ -219,5 +251,5 @@ export function buildSeo(input: SeoInput = {}): SeoHead {
 		meta,
 	});
 
-	return { meta, links: buildSeoLinks(input, url) };
+	return { meta, links: buildSeoLinks(input, locale, url) };
 }

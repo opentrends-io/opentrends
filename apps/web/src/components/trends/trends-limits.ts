@@ -11,3 +11,8 @@ export const TRANSLATION_CACHE_REVISION = "2";
 // Render two desktop rows initially. Later rows are appended as the reader
 // approaches them, so SSR and hydration never build every topic card at once.
 export const SOURCE_RENDER_BATCH_SIZE = 8;
+
+// A card's viewport shows about a dozen rows; the rest of its queue is
+// added once the page is interactive, so the server sends and the browser
+// hydrates a third of the rows and the card still scrolls to the full list.
+export const INITIAL_CARD_ROWS = 12;

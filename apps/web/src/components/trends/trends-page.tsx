@@ -79,8 +79,9 @@ import {
 } from "./translation-snapshot-cache";
 import { TranslationIndicator } from "./translation-state";
 import { pageNeedsTranslationWarmup } from "./translation-status";
-import { SOURCE_RENDER_BATCH_SIZE } from "./trends-limits";
+import { INITIAL_CARD_ROWS, SOURCE_RENDER_BATCH_SIZE } from "./trends-limits";
 import { trendSourceQueryOptions } from "./trends-query";
+import { SourceRowsSkeleton } from "./trends-skeleton";
 import type {
 	NewsItem,
 	SourceCardData,
@@ -754,7 +755,7 @@ function SourceCard({
 	pinned: boolean;
 }) {
 	const [expanded, setExpanded] = useState(false);
-	const hasItems = source.items.length > 0;
+	const hasItems = source.items.length > 0 || deferredRowCount(source) > 0;
 
 	return (
 		<article
@@ -876,7 +877,13 @@ function SourceSection({
 			/>
 			{source.items.length === 0 ? (
 				<div className="flex">
-					<SourceEmptyContent source={source} t={t} />
+					{deferredRowCount(source) > 0 ? (
+						<div className="flex-1">
+							<SourceRowsSkeleton rows={3} />
+						</div>
+					) : (
+						<SourceEmptyContent source={source} t={t} />
+					)}
 				</div>
 			) : (
 				<ul className={SOURCE_SECTION_GRID}>
@@ -938,7 +945,7 @@ function SourceCardHeader({
 					t={t}
 				/>
 				<SourceFavicon homeUrl={source.homeUrl} />
-				<SourceTitle as="h3" className="text-[13px]" source={source} t={t} />
+				<SourceTitle as="h2" className="text-[13px]" source={source} t={t} />
 				<StatusDot status={source.status} t={t} />
 				{pinned ? <PinnedBadge t={t} /> : null}
 			</div>
@@ -982,7 +989,11 @@ function SourceSectionHeader({
 				{pinned ? <PinnedBadge t={t} /> : null}
 			</div>
 			<SourceHeaderMeta
-				itemCount={source.items.length}
+				itemCount={
+					source.itemsDeferred
+						? (source.itemCount ?? source.items.length)
+						: source.items.length
+				}
 				onHide={onHide}
 				onPin={onPin}
 				pinned={pinned}
@@ -1171,11 +1182,6 @@ function SourceDragHandle({
 	);
 }
 
-// A card's viewport shows about a dozen rows; the rest of its queue is
-// added once the page is interactive, so the server sends and the browser
-// hydrates a third of the rows and the card still scrolls to the full list.
-const INITIAL_CARD_ROWS = 12;
-
 function useDeferredRows<T>(items: readonly T[]): readonly T[] {
 	const [all, setAll] = useState(items.length <= INITIAL_CARD_ROWS);
 	useEffect(() => {
@@ -1212,27 +1218,48 @@ function SourceCardBody({
 	translationPending: boolean;
 }) {
 	const items = useDeferredRows(source.items);
+	const pendingRows = deferredRowCount(source);
 
 	if (source.items.length === 0) {
-		return <SourceEmptyContent source={source} t={t} />;
+		return pendingRows > 0 ? (
+			<SourceRowsSkeleton rows={pendingRows} />
+		) : (
+			<SourceEmptyContent source={source} t={t} />
+		);
 	}
 
 	const ranking = isRankingSource(source);
 	return (
-		<ul className="flex flex-col divide-y divide-[var(--border-subtle)]">
-			{items.map((item) => (
-				<li key={item.id}>
-					<NewsRow
-						item={item}
-						locale={locale}
-						ranking={ranking}
-						settings={settings}
-						translationPending={translationPending}
-					/>
-				</li>
-			))}
-		</ul>
+		<>
+			<ul className="flex flex-col divide-y divide-[var(--border-subtle)]">
+				{items.map((item) => (
+					<li key={item.id}>
+						<NewsRow
+							item={item}
+							locale={locale}
+							ranking={ranking}
+							settings={settings}
+							translationPending={translationPending}
+						/>
+					</li>
+				))}
+			</ul>
+			{pendingRows > 0 ? <SourceRowsSkeleton rows={pendingRows} /> : null}
+		</>
 	);
+}
+
+// Placeholder rows for a card the server sent as a preview, up to what a
+// card shows before it is interactive; none once the full page has loaded.
+function deferredRowCount(source: SourceCardData): number {
+	if (!source.itemsDeferred) {
+		return 0;
+	}
+	const expected = Math.min(
+		source.itemCount ?? source.items.length,
+		INITIAL_CARD_ROWS
+	);
+	return Math.max(0, expected - source.items.length);
 }
 
 function SourceEmptyContent({

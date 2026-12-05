@@ -83,3 +83,22 @@ export function SourceGridSkeleton() {
 		</div>
 	);
 }
+
+// Rows a source card has not loaded yet: the server sends a short preview
+// of each card and the browser fetches the rest right after hydration.
+export function SourceRowsSkeleton({ rows }: { rows: number }) {
+	return (
+		<div aria-busy aria-hidden>
+			{Array.from({ length: rows }, (_, row) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
+				<div className="flex gap-3 px-3 py-3" key={row}>
+					<Block className="h-3 w-4" />
+					<div className="flex-1 space-y-1.5">
+						<Block className="h-3 w-full" />
+						<Block className={row % 2 ? "h-3 w-2/3" : "h-3 w-1/2"} />
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}

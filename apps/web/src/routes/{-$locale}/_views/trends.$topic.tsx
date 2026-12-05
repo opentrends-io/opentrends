@@ -10,6 +10,11 @@ import {
 	readApiJsonForSsr,
 } from "@/components/trends/load-trends-ssr";
 import { readLocalPreference } from "@/components/trends/source-preferences";
+import {
+	hasDeferredItems,
+	SSR_PREVIEW_UPDATED_AT,
+	ssrPreviewPage,
+} from "@/components/trends/ssr-snapshot";
 import { TopicSourceList } from "@/components/trends/topic-source-list";
 import {
 	digestDaysQueryOptions,
@@ -173,9 +178,16 @@ export const Route = createFileRoute("/{-$locale}/_views/trends/$topic")({
 				);
 			}
 			if (page) {
+				// Only the rows the first paint renders go into the HTML. The
+				// preview is dated at the epoch so the browser counts it stale and
+				// fetches the full page as soon as it hydrates.
+				const preview = ssrPreviewPage(page);
 				context.queryClient.setQueryData(
 					trendsPageQueryOptions(params.topic, locale).queryKey,
-					page
+					preview,
+					hasDeferredItems(preview)
+						? { updatedAt: SSR_PREVIEW_UPDATED_AT }
+						: undefined
 				);
 			}
 			if (days.data?.days) {

@@ -425,7 +425,10 @@ function computeSummaryStats(page: TrendsPageData): SummaryStats {
 					label: source.title,
 				});
 			}
-			items += source.items.length;
+			// A server-rendered preview card counts its full queue.
+			items += source.itemsDeferred
+				? (source.itemCount ?? source.items.length)
+				: source.items.length;
 		}
 	}
 	return { sources: sourceIds.size, items, logoSources };
