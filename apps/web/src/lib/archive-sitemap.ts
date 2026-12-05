@@ -1,5 +1,8 @@
 // The digest archive sitemap: one URL per topic, language and archived day,
-// built from the index the API keeps (/api/archive/index).
+// built from the index the API keeps (/api/archive/index). Only languages
+// the locale-indexing policy indexes day pages in are listed.
+
+import { isIndexableLocale } from "./locale-indexing";
 
 export interface ArchiveIndexData {
 	generatedAt: number;
@@ -50,10 +53,14 @@ function dayPath(lang: string, topic: string, day: string): string {
 	return `${prefix}/trends/${topic}/${day}`;
 }
 
-// The languages that have one topic's digest for one day.
+function isListedLang(lang: string): boolean {
+	return SLUG_RE.test(lang) && isIndexableLocale("topicDay", lang);
+}
+
+// The indexed languages that have one topic's digest for one day.
 function editionsOf(langs: Record<string, string[]>, day: string): string[] {
 	return Object.entries(langs)
-		.filter(([lang, days]) => SLUG_RE.test(lang) && days.includes(day))
+		.filter(([lang, days]) => isListedLang(lang) && days.includes(day))
 		.map(([lang]) => lang);
 }
 
@@ -88,7 +95,7 @@ function topicUrls(
 ): string[] {
 	const urls: string[] = [];
 	for (const [lang, days] of Object.entries(langs)) {
-		if (!SLUG_RE.test(lang)) {
+		if (!isListedLang(lang)) {
 			continue;
 		}
 		for (const day of days.filter((value) => DAY_RE.test(value))) {

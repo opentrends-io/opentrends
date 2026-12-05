@@ -5,7 +5,7 @@
   "scripts": {
     "build": "vite build",
     "paraglide": "bun run scripts/compile-paraglide.ts",
-    "prebuild": "bun run scripts/compile-paraglide.ts && bun run scripts/generate-sitemap.ts",
+    "prebuild": "bun run scripts/compile-paraglide.ts",
     "serve": "vite preview",
     "dev": "vite dev",
     "dev:bare": "vite dev",

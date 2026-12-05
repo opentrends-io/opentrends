@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SitemapEventsDotxmlRouteImport } from './routes/sitemap-events[.]xml'
 import { Route as SitemapArchiveDotxmlRouteImport } from './routes/sitemap-archive[.]xml'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -34,6 +35,11 @@ import { Route as Char123LocaleChar125TrendsTopicArchiveRouteImport } from './ro
 import { Route as Char123LocaleChar125TrendsTopicDayRouteImport } from './routes/{-$locale}/trends.$topic.$day'
 import { Route as Char123LocaleChar125ViewsTrendsTopicRouteImport } from './routes/{-$locale}/_views/trends.$topic'
 
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapEventsDotxmlRoute = SitemapEventsDotxmlRouteImport.update({
   id: '/sitemap-events.xml',
   path: '/sitemap-events.xml',
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/{-$locale}': typeof Char123LocaleChar125ViewsRouteWithChildren
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
@@ -205,6 +212,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
@@ -230,6 +238,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/{-$locale}/_views': typeof Char123LocaleChar125ViewsRouteWithChildren
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
+    | '/sitemap.xml'
     | '/.well-known/api-catalog'
     | '/{-$locale}'
     | '/{-$locale}/agents'
@@ -284,6 +294,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
+    | '/sitemap.xml'
     | '/.well-known/api-catalog'
     | '/{-$locale}'
     | '/{-$locale}/agents'
@@ -308,6 +319,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
+    | '/sitemap.xml'
     | '/.well-known/api-catalog'
     | '/{-$locale}/_views'
     | '/{-$locale}/agents'
@@ -335,6 +347,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SitemapArchiveDotxmlRoute: typeof SitemapArchiveDotxmlRoute
   SitemapEventsDotxmlRoute: typeof SitemapEventsDotxmlRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   DotwellKnownApiCatalogRoute: typeof DotwellKnownApiCatalogRoute
   Char123LocaleChar125ViewsRoute: typeof Char123LocaleChar125ViewsRouteWithChildren
   Char123LocaleChar125AgentsRoute: typeof Char123LocaleChar125AgentsRoute
@@ -354,6 +367,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap-events.xml': {
       id: '/sitemap-events.xml'
       path: '/sitemap-events.xml'
@@ -569,6 +589,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SitemapArchiveDotxmlRoute: SitemapArchiveDotxmlRoute,
   SitemapEventsDotxmlRoute: SitemapEventsDotxmlRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   DotwellKnownApiCatalogRoute: DotwellKnownApiCatalogRoute,
   Char123LocaleChar125ViewsRoute: Char123LocaleChar125ViewsRouteWithChildren,
   Char123LocaleChar125AgentsRoute: Char123LocaleChar125AgentsRoute,
