@@ -496,11 +496,17 @@ function buildScroll(report: Ga4Report | undefined) {
 		.sort((a, b) => a.percent - b.percent);
 }
 
+const REAL_PATHS_SINCE = "2026-12-03";
+const LOW_ENGAGEMENT_MIN_SESSIONS = 20;
+const LOW_ENGAGEMENT_RATE = 0.2;
+
 function buildNotes(input: {
 	availability: DimensionAvailability;
+	date: string;
 	freshness: Freshness;
 	hasLegacyPaths: boolean;
 	propertyTimeZone: string;
+	totals: DayTotals;
 }): string[] {
 	const { availability, freshness } = input;
 	const notes = [
@@ -526,9 +532,20 @@ function buildNotes(input: {
 			);
 		}
 	}
+	const { engagedSessions, engagementRate, sessions } = input.totals;
+	if (
+		sessions >= LOW_ENGAGEMENT_MIN_SESSIONS &&
+		engagementRate < LOW_ENGAGEMENT_RATE
+	) {
+		notes.push(
+			`Only ${engagedSessions} of ${sessions} sessions were engaged (10 seconds or more, a second page, or a key event). Most of the rest is probably automated traffic, so read engaged sessions as the estimate of real visitors.`
+		);
+	}
 	if (input.hasLegacyPaths) {
 		notes.push(
-			"Page path /other collects pages recorded before real paths were enabled on 2026-12-03."
+			input.date > REAL_PATHS_SINCE
+				? `Page path /other after ${REAL_PATHS_SINCE} comes from clients that run a stale copy of the page. On 2026-12-04 and 2026-12-05 it was one crawler (Singapore, one fixed window size, no engagement), not people.`
+				: `Page path /other collects pages recorded before real paths were enabled on ${REAL_PATHS_SINCE}.`
 		);
 	}
 	if (input.propertyTimeZone !== REPORT_TIME_ZONE) {
@@ -654,8 +671,10 @@ export function buildDaily(options: {
 	const notes = buildNotes({
 		availability,
 		freshness,
+		date,
 		hasLegacyPaths: pages.some((row) => row.path === "/other"),
 		propertyTimeZone,
+		totals,
 	});
 
 	const summary = buildSummary({

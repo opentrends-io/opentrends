@@ -263,6 +263,8 @@ describe("daily report", () => {
 		expect(body.summary.length).toBeGreaterThanOrEqual(5);
 		expect(body.summary.length).toBeLessThanOrEqual(8);
 		expect(body.notes.length).toBeGreaterThan(0);
+		expect(body.notes.join(" ")).toContain("before real paths were enabled");
+		expect(body.notes.join(" ")).not.toContain("automated traffic");
 		expect(JSON.stringify(body)).not.toContain("other-product.com");
 		// 13 reports in 3 batches of at most 5.
 		const batches = batchCalls(fake.calls);
@@ -487,13 +489,14 @@ describe("range and realtime", () => {
 		const body = await response.json();
 		expect(body.activeUsers).toBe(11);
 		expect(body.byPage[0]).toEqual({ page: "opentrends /", activeUsers: 9 });
-		expect(body.byEvent[0].event).toBe("page_view");
+		expect(body.byEvent).toBeUndefined();
 		expect(body.notes[0]).toContain("host name");
 		const realtime = fake.calls.filter((c) =>
 			c.url.includes(":runRealtimeReport")
 		);
-		expect(realtime).toHaveLength(3);
+		expect(realtime).toHaveLength(2);
 		for (const call of realtime) {
+			expect(JSON.stringify(call.body)).not.toContain("eventName");
 			const filter = JSON.stringify(
 				(call.body as { dimensionFilter: unknown }).dimensionFilter
 			);
@@ -504,7 +507,7 @@ describe("range and realtime", () => {
 		await get("/realtime", bindings);
 		expect(
 			fake.calls.filter((c) => c.url.includes(":runRealtimeReport"))
-		).toHaveLength(3);
+		).toHaveLength(2);
 	});
 });
 

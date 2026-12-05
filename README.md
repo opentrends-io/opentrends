@@ -124,8 +124,8 @@ daily numbers. Send `Authorization: Bearer <STATS_API_KEY>`; responses are
   document for a day. `date` defaults to yesterday in Asia/Shanghai.
 - `GET /api/stats/range?start=&end=&site=`: daily series of the totals, at
   most 92 days.
-- `GET /api/stats/realtime`: active users in the last 30 minutes, by page and
-  by event.
+- `GET /api/stats/realtime`: active users in the last 30 minutes, in total
+  and by page (no per-event breakdown; use `/daily` for events).
 
 Daily response, trimmed:
 

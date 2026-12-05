@@ -34,7 +34,6 @@ const MAX_RANGE_DAYS = 92;
 const DAY_MS = 86_400_000;
 const DATE_SHAPE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const REALTIME_PAGES = 15;
-const REALTIME_EVENTS = 30;
 
 export interface StatsContext {
 	credentials: Ga4Credentials;
@@ -272,6 +271,8 @@ export async function getRange(
 // Realtime reports have no hostName dimension. Page names are set by the site
 // loader as "<site id> <path>", so the allow-list is applied to the screen
 // name prefix; anything that does not start with an allowed site id is dropped.
+// GA4 rejects eventName together with this filter ("Selected dimensions and
+// metrics cannot be queried together"), so realtime reports no events.
 export function realtimeScopeFilter(sites: SiteHosts) {
 	return {
 		orGroup: {
@@ -302,19 +303,13 @@ export async function getRealtime(context: StatsContext) {
 					path: ":runRealtimeReport",
 					body: { ...body, dimensionFilter },
 				});
-			const [total, pages, events] = await Promise.all([
+			const [total, pages] = await Promise.all([
 				run({ metrics: [{ name: "activeUsers" }] }),
 				run({
 					dimensions: [{ name: "unifiedScreenName" }],
 					metrics: [{ name: "activeUsers" }],
 					orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
 					limit: REALTIME_PAGES,
-				}),
-				run({
-					dimensions: [{ name: "eventName" }],
-					metrics: [{ name: "eventCount" }, { name: "activeUsers" }],
-					orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
-					limit: REALTIME_EVENTS,
 				}),
 			]);
 			return {
@@ -330,15 +325,9 @@ export async function getRealtime(context: StatsContext) {
 						(a, b) =>
 							b.activeUsers - a.activeUsers || a.page.localeCompare(b.page)
 					),
-				byEvent: parseRows(events)
-					.map(({ dims, metrics }) => ({
-						event: dims[0] ?? "",
-						count: metrics[0] ?? 0,
-						users: metrics[1] ?? 0,
-					}))
-					.sort((a, b) => b.count - a.count || a.event.localeCompare(b.event)),
 				notes: [
 					"Realtime reports cannot filter by host name, so only pages whose recorded name starts with an allowed site id are included. Page names read '<site> <path>'.",
+					"Realtime has no per-event breakdown: GA4 cannot combine event names with the page-name filter, and without it the counts would mix every site on the shared property. Use /daily for events.",
 					"Counts only include visitors who allow analytics.",
 				],
 			};
