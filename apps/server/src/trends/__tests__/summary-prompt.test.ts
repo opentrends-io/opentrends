@@ -49,9 +49,9 @@ describe("trends summary prompt", () => {
 			},
 		]);
 
-		expect(prompt).toContain("Prompt version: top10-v4");
+		expect(prompt).toContain("Prompt version: top10-v5");
 		expect(prompt).toContain(
-			"[1] [OpenAI News] (published 2026-05-07) OpenAI ships a model update"
+			"[1] [OpenAI News, official] (published 2026-05-07) OpenAI ships a model update"
 		);
 		expect(prompt).toContain(
 			"[2] [Example Feed] (fetched 2026-05-08) Feed item without a publish date"
