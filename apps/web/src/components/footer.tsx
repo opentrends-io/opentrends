@@ -178,6 +178,15 @@ export default function Footer() {
 							Discord
 							<ArrowUpRight className="size-3" />
 						</a>
+						<a
+							className={PILL_LINK_CLASS}
+							href="https://t.me/+1r4oWh-HPT4yNTRl"
+							rel="noopener"
+							target="_blank"
+						>
+							Telegram
+							<ArrowUpRight className="size-3" />
+						</a>
 						<a className={PILL_LINK_CLASS} href={`mailto:${SUPPORT_EMAIL}`}>
 							<Mail className="size-3" />
 							{SUPPORT_EMAIL}
