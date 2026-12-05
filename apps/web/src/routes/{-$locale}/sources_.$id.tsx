@@ -1,95 +1,109 @@
 /* biome-ignore lint/style/useFilenamingConvention: TanStack file-route naming requires the $id segment. */
+import { env } from "@opentrends/env/web";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ExternalLink } from "lucide-react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
+import type { SourceRole } from "@/components/sources/source-copy";
+import { SourcePage } from "@/components/sources/source-page";
+import {
+	buildSourceText,
+	buildSourceView,
+	type DirectoryEntry,
+	effectiveRole,
+	normalizeRole,
+	type RelatedSource,
+	relatedSources,
+	sourceStructuredData,
+} from "@/components/sources/source-page-model";
 import { SourceNotFoundError } from "@/components/trends/load-trends";
 import { readApiJsonForSsr } from "@/components/trends/load-trends-ssr";
-import { formatRelativeTime } from "@/components/trends/relative-time";
-import { SourceFavicon } from "@/components/trends/source-favicon";
 import { sourceDetailQueryOptions } from "@/components/trends/trends-query";
 import type { SourceDetailData } from "@/components/trends/types";
 import {
 	isLocale,
 	type Locale,
-	localePathParam,
 	resolveLocale,
 	type TranslationKey,
 	translate,
-	useT,
 } from "@/lib/i18n";
 import { buildSeo } from "@/lib/seo";
 
-// A source's own page: what it is, which topics carry it, and its latest
-// items, at a permanent address.
+// A source's own page, built to answer "what did <source> publish lately":
+// a search-shaped title, a short intro, the last 30 days of posts with their
+// dates, and links to its topics and related sources. All of it is in the
+// server-rendered HTML.
 
-interface Strings {
-	description: (name: string, note: string | undefined) => string;
-	empty: string;
-	follow: (topic: string) => string;
-	latest: (name: string) => string;
-	provider: Record<SourceDetailData["provider"], string>;
-	title: (name: string) => string;
-	topics: string;
-	visit: (name: string) => string;
+const DIRECTORY_TIMEOUT_MS = 3000;
+
+interface DirectoryResponse {
+	sources?: Array<{
+		name: string;
+		role?: string;
+		sourceId: string;
+		topics?: string[];
+	}>;
 }
 
-const EN: Strings = {
-	description: (name, note) =>
-		`${note ? `${note} ` : ""}The latest headlines from ${name}, refreshed every few minutes and translated by OpenTrends.`,
-	empty: "No items fetched yet.",
-	follow: (topic) => `Follow it on the ${topic} page`,
-	latest: (name) => `Latest from ${name}`,
-	provider: {
-		native: "Read directly from the site",
-		rss: "Read from its RSS feed",
-		rsshub: "Read through RSSHub",
-	},
-	topics: "Appears in",
-	title: (name) => `${name}: latest headlines`,
-	visit: (name) => `Open ${name}`,
-};
+// The source list carries what the detail does not: the kind of source
+// (official, press, community...) and every source's topics, which is what
+// "related sources" is built from. Failing to read it only drops that part.
+async function readDirectory(): Promise<DirectoryEntry[]> {
+	const path = "/api/sources?mode=config";
+	let body: DirectoryResponse | null = null;
+	if (import.meta.env.SSR) {
+		const result = await readApiJsonForSsr<DirectoryResponse>(
+			path,
+			DIRECTORY_TIMEOUT_MS
+		);
+		body = result.data;
+	} else {
+		try {
+			const response = await fetch(`${env.VITE_SERVER_URL}${path}`, {
+				credentials: "omit",
+			});
+			body = response.ok
+				? ((await response.json()) as DirectoryResponse)
+				: null;
+		} catch {
+			body = null;
+		}
+	}
+	return (body?.sources ?? []).map((source) => ({
+		name: source.name,
+		role: source.role,
+		sourceId: source.sourceId,
+		topics: source.topics ?? [],
+	}));
+}
 
-const ZH: Strings = {
-	description: (name, note) =>
-		`${note ? `${note} ` : ""}${name} 的最新头条，每几分钟刷新，由 OpenTrends 翻译。`,
-	empty: "还没有抓到条目。",
-	follow: (topic) => `在${topic}页面关注它`,
-	latest: (name) => `${name} 最新`,
-	provider: {
-		native: "直接从站点读取",
-		rss: "读取它的 RSS",
-		rsshub: "经 RSSHub 读取",
-	},
-	topics: "所属板块",
-	title: (name) => `${name} 最新头条`,
-	visit: (name) => `打开 ${name}`,
-};
+interface SourceLoaderData {
+	detail: SourceDetailData | null;
+	now: number;
+	related: RelatedSource[];
+	role: SourceRole | null;
+}
 
-const ZH_HANT: Strings = {
-	description: (name, note) =>
-		`${note ? `${note} ` : ""}${name} 的最新頭條，每幾分鐘更新，由 OpenTrends 翻譯。`,
-	empty: "還沒有抓到條目。",
-	follow: (topic) => `在${topic}頁面關注它`,
-	latest: (name) => `${name} 最新`,
-	provider: {
-		native: "直接從站點讀取",
-		rss: "讀取它的 RSS",
-		rsshub: "經 RSSHub 讀取",
-	},
-	topics: "所屬板塊",
-	title: (name) => `${name} 最新頭條`,
-	visit: (name) => `打開 ${name}`,
-};
-
-const STRINGS: Partial<Record<Locale, Strings>> = {
-	en: EN,
-	zh: ZH,
-	"zh-Hant": ZH_HANT,
-};
-
-function getStrings(locale: Locale): Strings {
-	return STRINGS[locale] ?? EN;
+async function describeSource(
+	detail: SourceDetailData | null
+): Promise<Pick<SourceLoaderData, "related" | "role">> {
+	if (!detail) {
+		return { related: [], role: null };
+	}
+	const directory = await readDirectory();
+	const role = normalizeRole(
+		directory.find((entry) => entry.sourceId === detail.sourceId)?.role
+	);
+	return {
+		related: relatedSources(
+			{
+				role,
+				sourceId: detail.sourceId,
+				topics: detail.topics.map((topic) => topic.id),
+			},
+			directory
+		),
+		role,
+	};
 }
 
 function topicLabel(topic: string, locale: Locale, fallback: string): string {
@@ -98,14 +112,36 @@ function topicLabel(topic: string, locale: Locale, fallback: string): string {
 	return label === key ? fallback : label;
 }
 
+function describePage(
+	data: { now: number; role: SourceRole | null },
+	detail: SourceDetailData,
+	locale: Locale
+) {
+	const view = buildSourceView(detail.card, data.now);
+	const role = effectiveRole(data.role, detail.card?.kind);
+	const topicLabels = detail.topics.map((topic) => ({
+		id: topic.id,
+		label: topicLabel(topic.id, locale, topic.title),
+	}));
+	const text = buildSourceText({
+		detail,
+		locale,
+		role,
+		topicLabels: topicLabels.map((topic) => topic.label),
+		view,
+	});
+	return { role, text, topicLabels, view };
+}
+
 export const Route = createFileRoute("/{-$locale}/sources_/$id")({
 	component: SourceRoute,
-	loader: async ({ context, params }) => {
+	loader: async ({ context, params }): Promise<SourceLoaderData> => {
 		if (params.locale && !isLocale(params.locale)) {
 			throw notFound();
 		}
 		const locale = resolveLocale(params.locale);
 		const options = sourceDetailQueryOptions(params.id, locale);
+		const now = Date.now();
 		if (import.meta.env.SSR) {
 			const detail = await readApiJsonForSsr<SourceDetailData>(
 				`/api/sources/${encodeURIComponent(params.id)}?lang=${locale}`
@@ -116,11 +152,15 @@ export const Route = createFileRoute("/{-$locale}/sources_/$id")({
 			if (detail.data) {
 				context.queryClient.setQueryData(options.queryKey, detail.data);
 			}
-			return { detail: detail.data };
+			return {
+				detail: detail.data,
+				now,
+				...(await describeSource(detail.data)),
+			};
 		}
 		try {
 			const detail = await context.queryClient.ensureQueryData(options);
-			return { detail };
+			return { detail, now, ...(await describeSource(detail)) };
 		} catch (error) {
 			if (error instanceof SourceNotFoundError) {
 				throw notFound();
@@ -130,29 +170,49 @@ export const Route = createFileRoute("/{-$locale}/sources_/$id")({
 	},
 	head: ({ loaderData, params }) => {
 		const locale = resolveLocale(params.locale);
-		const strings = getStrings(locale);
-		const name = loaderData?.detail?.name ?? params.id;
-		return buildSeo({
-			description: strings.description(name, loaderData?.detail?.note),
+		const detail = loaderData?.detail;
+		if (!(loaderData && detail)) {
+			return buildSeo({
+				locale,
+				path: `/sources/${params.id}`,
+				title: params.id,
+				// No loader data means the source was not found.
+				noindex: true,
+			});
+		}
+		const { text, view } = describePage(loaderData, detail, locale);
+		const head = buildSeo({
+			description: text.description,
 			locale,
 			path: `/sources/${params.id}`,
-			title: strings.title(name),
-			// No loader data means the source was not found.
-			noindex: loaderData === undefined,
+			title: text.title,
 		});
+		return {
+			...head,
+			scripts: sourceStructuredData({
+				description: text.description,
+				h1: text.h1,
+				locale,
+				sourceId: detail.sourceId,
+				sourceName: detail.name,
+				updatedAt: detail.card?.updatedAt,
+				view,
+			}),
+		};
 	},
 });
 
 function SourceRoute() {
 	const params = Route.useParams();
 	const locale = resolveLocale(params.locale);
-	const strings = getStrings(locale);
-	const t = useT();
-	const detail = useQuery(sourceDetailQueryOptions(params.id, locale));
-	const data = detail.data;
-	const items = data?.card?.items ?? [];
+	const loaded = Route.useLoaderData();
+	const query = useQuery({
+		...sourceDetailQueryOptions(params.id, locale),
+		initialData: loaded.detail ?? undefined,
+	});
+	const detail = query.data;
 
-	if (!data) {
+	if (!detail) {
 		return (
 			<div className="min-w-0 flex-1 bg-[var(--surface-sidebar)]">
 				<div className="mx-auto w-full max-w-3xl p-6 sm:p-10">
@@ -162,102 +222,20 @@ function SourceRoute() {
 		);
 	}
 
+	const { role, text, topicLabels, view } = describePage(
+		loaded,
+		detail,
+		locale
+	);
 	return (
-		<div className="min-w-0 flex-1 bg-[var(--surface-sidebar)] text-[var(--text-primary)]">
-			<article className="mx-auto w-full max-w-3xl space-y-5 p-6 sm:p-10">
-				<header className="space-y-2">
-					<h1 className="flex items-center gap-2 font-bold text-2xl text-[var(--text-heading)] tracking-tight">
-						<SourceFavicon homeUrl={data.homeUrl} />
-						<span>{data.name}</span>
-						{data.homeUrl ? (
-							<a
-								aria-label={strings.visit(data.name)}
-								className="inline-flex size-6 items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-								href={data.homeUrl}
-								rel="noopener noreferrer"
-								target="_blank"
-								title={strings.visit(data.name)}
-							>
-								<ExternalLink className="size-4" />
-							</a>
-						) : null}
-					</h1>
-					{data.note ? (
-						<p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
-							{data.note}
-						</p>
-					) : null}
-					<p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-muted)]">
-						<span>{strings.provider[data.provider]}</span>
-						{data.topics.length > 0 ? (
-							<span className="flex flex-wrap items-center gap-x-2">
-								<span>{strings.topics}:</span>
-								{data.topics.map((topic) => (
-									<Link
-										className="text-[var(--accent-blue)] hover:underline"
-										key={topic.id}
-										params={{
-											locale: localePathParam(locale),
-											topic: topic.id,
-										}}
-										to="/{-$locale}/trends/$topic"
-									>
-										{topicLabel(topic.id, locale, topic.title)}
-									</Link>
-								))}
-							</span>
-						) : null}
-					</p>
-				</header>
-
-				<section className="border border-[var(--border-default)] bg-[var(--surface-card)]">
-					<h2 className="border-[var(--border-subtle)] border-b px-4 py-2 font-semibold text-[12px] text-[var(--text-muted)]">
-						{strings.latest(data.name)}
-					</h2>
-					{items.length > 0 ? (
-						<ol className="divide-y divide-[var(--border-subtle)]">
-							{items.map((item) => (
-								<li key={item.url}>
-									<a
-										className="flex items-baseline gap-3 px-4 py-2 text-[13px] text-[var(--text-primary)] transition-colors hover:bg-[var(--state-hover-subtle)]"
-										href={item.url}
-										rel="noopener noreferrer"
-										target="_blank"
-									>
-										<span className="min-w-0 flex-1">{item.title}</span>
-										{item.publishedAt ? (
-											<span className="shrink-0 text-[11px] text-[var(--text-muted)]">
-												{formatRelativeTime(item.publishedAt, t)}
-											</span>
-										) : null}
-									</a>
-								</li>
-							))}
-						</ol>
-					) : (
-						<p className="px-4 py-3 text-[12px] text-[var(--text-muted)]">
-							{strings.empty}
-						</p>
-					)}
-				</section>
-
-				{data.topics[0] ? (
-					<p className="text-[12px] text-[var(--text-secondary)]">
-						<Link
-							className="text-[var(--accent-blue)] hover:underline"
-							params={{
-								locale: localePathParam(locale),
-								topic: data.topics[0].id,
-							}}
-							to="/{-$locale}/trends/$topic"
-						>
-							{strings.follow(
-								topicLabel(data.topics[0].id, locale, data.topics[0].title)
-							)}
-						</Link>
-					</p>
-				) : null}
-			</article>
-		</div>
+		<SourcePage
+			detail={detail}
+			locale={locale}
+			related={loaded.related}
+			role={role}
+			text={text}
+			topicLabels={topicLabels}
+			view={view}
+		/>
 	);
 }

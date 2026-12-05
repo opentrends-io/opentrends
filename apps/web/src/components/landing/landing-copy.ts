@@ -67,11 +67,99 @@ export interface LandingStrings {
 	viewsOpen: string;
 }
 
+// What search engines and first-time readers see first, by locale: the page
+// title (without the site name, which is appended), the meta description, the
+// H1 and the opening paragraph. Kept in one table so the wording of a
+// language is adjusted in one place. English carries the words people search
+// for (AI news, tech news, first-hand sources) and keeps the brand line
+// "information radar for people and AI" as the first words of the subhead.
+// Chinese wording is the easiest to change: edit the `zh` and `zh-Hant`
+// entries only. Other languages translate the meaning and add no keywords.
+// Limits: title up to 47 characters (60 with the site name), description
+// 140-160 characters (CJK 70-80).
+interface HomeSeo {
+	heroBody: (sourceCount: number | null) => string;
+	heroTitle: string;
+	seoDescription: string;
+	seoTitle: string;
+}
+
+const HOME_SEO: Record<Locale, HomeSeo> = {
+	en: {
+		seoTitle: "AI & Tech News from First-Hand Sources",
+		seoDescription:
+			"Today's AI and tech news from 240+ first-hand sources, merged into one story per event, with a cited daily brief. Free, open source, MCP-ready.",
+		heroTitle:
+			"AI and tech news from first-hand sources, for people and AI agents.",
+		heroBody: (n) =>
+			`An information radar for people and AI: ${n ?? "hundreds of"} first-hand sources, reports of the same story from several outlets merged into one, a cited ten-line brief every day, and headlines translated into your language. Free, no account.`,
+	},
+	zh: {
+		seoTitle: "AI 新闻聚合与每日 AI 日报",
+		seoDescription:
+			"OpenTrends 实时汇总 240 多个一手信源的 AI 与科技新闻，多家报道合并为一条，每天出带出处的 AI 日报。免费、开源、无需注册，可通过 MCP 接入 AI 智能体。",
+		heroTitle: "AI 与科技新闻聚合：只收一手信源，同一事件合并成一条。",
+		heroBody: (n) =>
+			`人与 AI 共用的信息雷达：${n ?? "数百"} 个一手信源，多家媒体报道同一件事合并成一条，每天一份带出处的十行简报，标题翻译成你的语言。免费，无需注册。`,
+	},
+	"zh-Hant": {
+		seoTitle: "AI 新聞聚合與每日 AI 日報",
+		seoDescription:
+			"OpenTrends 即時彙整 240 多個一手信源的 AI 與科技新聞，多家報導合併為一則，每天出附出處的 AI 日報。免費、開源、無需註冊，可透過 MCP 接入 AI 智慧體。",
+		heroTitle: "AI 與科技新聞聚合：只收一手信源，同一事件合併成一則。",
+		heroBody: (n) =>
+			`人與 AI 共用的資訊雷達：${n ?? "數百"} 個一手信源，多家媒體報導同一件事合併成一則，每天一份附出處的十行簡報，標題翻譯成你的語言。免費，無需註冊。`,
+	},
+	ru: {
+		seoTitle: "Новости ИИ и технологий из первых рук",
+		seoDescription:
+			"Новости ИИ и технологий из 240+ первоисточников: сюжеты разных изданий сведены в одно событие, ежедневная сводка со ссылками. Бесплатно, открытый код, MCP.",
+		heroTitle:
+			"Новости ИИ и технологий из первых рук — для людей и ИИ-агентов.",
+		heroBody: (n) =>
+			`Информационный радар для людей и ИИ: ${n ?? "сотни"} первоисточников, репортажи разных изданий об одном событии сведены в одну историю, ежедневная сводка из десяти строк со ссылками, заголовки на вашем языке. Бесплатно, без регистрации.`,
+	},
+	"fr-FR": {
+		seoTitle: "Actus IA et tech de première main",
+		seoDescription:
+			"Actus IA et tech issues de 240+ sources de première main, fusionnées en un récit par événement, avec un brief quotidien sourcé. Gratuit, open source, MCP.",
+		heroTitle:
+			"Les actus IA et tech de sources de première main, pour les humains et les agents IA.",
+		heroBody: (n) =>
+			`Un radar d'information pour les humains et l'IA : ${n ?? "des centaines de"} sources de première main, les reportages d'un même sujet fusionnés en un seul, un brief quotidien de dix lignes avec ses sources, des titres traduits dans votre langue. Gratuit, sans compte.`,
+	},
+	"es-ES": {
+		seoTitle: "Noticias de IA y tecnología de primera mano",
+		seoDescription:
+			"Noticias de IA y tecnología de 240+ fuentes de primera mano, unidas en una historia por suceso, con resumen diario citado. Gratis, código abierto y con MCP.",
+		heroTitle:
+			"Noticias de IA y tecnología de fuentes de primera mano, para personas y agentes de IA.",
+		heroBody: (n) =>
+			`Un radar de información para personas y para la IA: ${n ?? "cientos de"} fuentes de primera mano, las noticias de un mismo suceso unidas en una, un resumen diario de diez líneas con sus fuentes y titulares traducidos a tu idioma. Gratis y sin cuenta.`,
+	},
+	"de-DE": {
+		seoTitle: "KI- und Tech-News aus erster Hand",
+		seoDescription:
+			"KI- und Tech-News von heute aus 240+ Primärquellen, pro Ereignis gebündelt, mit täglicher Kurzübersicht samt Quellen. Kostenlos, Open Source, MCP-fähig.",
+		heroTitle:
+			"KI- und Tech-News aus erster Hand, für Menschen und KI-Agenten.",
+		heroBody: (n) =>
+			`Ein Informationsradar für Menschen und KI: ${n ?? "Hunderte"} Primärquellen, Berichte zum selben Ereignis zu einer Meldung zusammengeführt, jeden Tag eine Übersicht mit zehn Zeilen und Quellen, Schlagzeilen in Ihrer Sprache. Kostenlos, ohne Konto.`,
+	},
+	"pt-BR": {
+		seoTitle: "Notícias de IA e tecnologia de fonte primária",
+		seoDescription:
+			"Notícias de IA e tecnologia de 240+ fontes primárias, unidas em uma história por evento, com resumo diário citado. Grátis, código aberto e com suporte a MCP.",
+		heroTitle:
+			"Notícias de IA e tecnologia de fontes primárias, para pessoas e agentes de IA.",
+		heroBody: (n) =>
+			`Um radar de informação para pessoas e para a IA: ${n ?? "centenas de"} fontes primárias, reportagens do mesmo assunto unidas em uma só, um resumo diário de dez linhas com fontes e manchetes traduzidas para o seu idioma. Grátis, sem conta.`,
+	},
+};
+
 const EN: LandingStrings = {
+	...HOME_SEO.en,
 	eyebrow: "Open source · Free · No account needed",
-	heroTitle: "An information radar for people and AI.",
-	heroBody: (n) =>
-		`Only first-hand sources: company newsrooms, lab blogs and the original press. Reports of the same story from several outlets are merged into one, every day gets a ten-line brief with its sources, and headlines are translated into your language. ${n ?? "Hundreds of"} sources, half English and half Chinese, most read straight from the publisher. Free, no account.`,
 	ctaFeed: "Open today's feed",
 	ctaAgent: "Connect Claude or Codex",
 	mcpHint: "Your AI reads the same data. One command:",
@@ -179,16 +267,11 @@ const EN: LandingStrings = {
 		},
 	],
 	finalTitle: "People read it. AI reads it. The same sources.",
-	seoTitle: "An information radar for people and AI",
-	seoDescription:
-		"OpenTrends reads hundreds of first-hand sources across AI, hardware, biotech, programming and the Chinese web, merges what several outlets report into one story, writes a cited daily brief, and translates headlines into eight languages. People read it on the page; agents read it over MCP, the API and RSS. Open source and free.",
 };
 
 const ZH: LandingStrings = {
+	...HOME_SEO.zh,
 	eyebrow: "开源 · 免费 · 无需注册",
-	heroTitle: "人与 AI 共用的信息雷达。",
-	heroBody: (n) =>
-		`只收官方新闻室、实验室博客和原始媒体这类一手信源，多家都在报的事合并成一个事件，每天十条带出处的简报，标题翻成你的语言。${n ?? "数百"} 个信源，大多数直接抓发布方，中英各半；免费，不用注册。`,
 	ctaFeed: "打开今日信息流",
 	ctaAgent: "接入 Claude / Codex",
 	mcpHint: "你的 AI 也能直接读，一条命令：",
@@ -294,16 +377,11 @@ const ZH: LandingStrings = {
 		},
 	],
 	finalTitle: "人读，AI 也读，同一批信源。",
-	seoTitle: "人与 AI 共用的信息雷达",
-	seoDescription:
-		"OpenTrends 读取 AI、硬件、生物科技、编程和中文互联网的数百个一手信源，把多家同时报道的新闻合并成事件，写带出处的每日简报，标题翻译成 8 种语言。人在页面上读，Agent 通过 MCP、接口、RSS 读。开源，免费。",
 };
 
 const ZH_HANT: LandingStrings = {
+	...HOME_SEO["zh-Hant"],
 	eyebrow: "開源 · 免費 · 無需註冊",
-	heroTitle: "人與 AI 共用的資訊雷達。",
-	heroBody: (n) =>
-		`只收官方新聞室、實驗室部落格和原始媒體這類一手信源，多家都在報的事合併成一個事件，每天十條附出處的簡報，標題翻成你的語言。${n ?? "數百"} 個信源，大多數直接抓發布方，中英各半；免費，不用註冊。`,
 	ctaFeed: "打開今日資訊流",
 	ctaAgent: "接入 Claude / Codex",
 	mcpHint: "你的 AI 也能直接讀，一條命令：",
@@ -409,9 +487,6 @@ const ZH_HANT: LandingStrings = {
 		},
 	],
 	finalTitle: "人讀，AI 也讀，同一批信源。",
-	seoTitle: "人與 AI 共用的資訊雷達",
-	seoDescription:
-		"OpenTrends 讀取 AI、硬體、生物科技、程式設計和中文網路的數百個一手信源，把多家同時報導的新聞合併成事件，寫附出處的每日簡報，標題翻譯成 8 種語言。人在頁面上讀，Agent 透過 MCP、介面、RSS 讀。開源，免費。",
 };
 
 const STRINGS: Partial<Record<Locale, LandingStrings>> = {
@@ -421,5 +496,5 @@ const STRINGS: Partial<Record<Locale, LandingStrings>> = {
 };
 
 export function landingStrings(locale: Locale): LandingStrings {
-	return STRINGS[locale] ?? EN;
+	return STRINGS[locale] ?? { ...EN, ...HOME_SEO[locale] };
 }

@@ -1,0 +1,99 @@
+// Where the daily share list comes from: the ranked top-stories service, so
+// the image, its JSON twin and GET /api/stories/top show the same stories in
+// the same order.
+import { getEventFeed } from "./event-feed";
+import {
+	cleanShareText,
+	DAILY_SHARE_MAX_STORIES,
+	type DailyShareStory,
+	outletName,
+	type ShareLanguage,
+} from "./share-daily-stories";
+import { getTopStories, type TopStory } from "./top-stories";
+
+export interface DailyShareSource {
+	stories: DailyShareStory[];
+	/** Some titles are not translated yet; the list should be rebuilt soon. */
+	translationsPending: boolean;
+}
+
+function titleFor(
+	story: TopStory,
+	lang: ShareLanguage
+): { title: string; translated: boolean } {
+	const wanted = lang === "zh" ? story.titleZh : story.titleEn;
+	if (wanted) {
+		return { title: wanted, translated: true };
+	}
+	// The original already is in the card's language for most stories.
+	return { title: story.originalTitle, translated: story.language === lang };
+}
+
+export function toDailyShareStory(
+	story: TopStory,
+	lang: ShareLanguage
+): { story: DailyShareStory; translated: boolean } | null {
+	const { title: rawTitle, translated } = titleFor(story, lang);
+	const title = cleanShareText(rawTitle);
+	const sourceName = outletName(story.primarySource.name);
+	if (!(title && sourceName)) {
+		return null;
+	}
+	const outlets = [sourceName];
+	for (const outlet of story.outlets) {
+		const name = outletName(outlet.name);
+		if (name && !outlets.includes(name)) {
+			outlets.push(name);
+		}
+	}
+	return {
+		story: {
+			id: story.id,
+			outlets,
+			publishedAt: story.firstSeenAt,
+			score: story.score,
+			sourceCount: Math.max(story.sourceCount, outlets.length, 1),
+			sourceName,
+			sourceUrl: story.primarySource.url,
+			title,
+		},
+		translated,
+	};
+}
+
+export async function loadDailyShareStories(options: {
+	lang: ShareLanguage;
+	now: Date;
+	topic: string;
+	waitUntil?: (promise: Promise<unknown>) => void;
+}): Promise<DailyShareSource> {
+	const top = await getTopStories({
+		lang: options.lang,
+		limit: DAILY_SHARE_MAX_STORIES,
+		now: options.now.getTime(),
+		topics: [options.topic],
+	});
+	const stories: DailyShareStory[] = [];
+	let translationsPending = false;
+	for (const candidate of top.stories) {
+		const mapped = toDailyShareStory(candidate, options.lang);
+		if (!mapped) {
+			continue;
+		}
+		stories.push(mapped.story);
+		translationsPending ||= !mapped.translated;
+	}
+	if (translationsPending) {
+		// The top-stories service only reads translations that already exist.
+		// Reading the topic's feed in background mode queues the missing ones,
+		// so the next rebuild of the list has them.
+		const queued = getEventFeed(options.topic, {
+			lang: options.lang,
+			limit: DAILY_SHARE_MAX_STORIES,
+			translationMode: "background",
+			waitUntil: options.waitUntil,
+		}).catch(() => undefined);
+		options.waitUntil?.(queued);
+	}
+	return { stories, translationsPending };
+}

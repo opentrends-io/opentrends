@@ -8,6 +8,7 @@
     "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "bun run --filter @opentrends/infra dev",
     "start": "bun run dist/index.mjs",
+    "share:sample": "bun scripts/share-daily-sample.ts",
     "test": "bun test src/trends/__tests__"
   },
   "dependencies": {
@@ -19,6 +20,8 @@
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/zod": "catalog:",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@shuding/opentype.js": "1.4.0-beta.0",
     "ai": "^6.0.175",
     "better-auth": "catalog:",
     "cheerio": "^1.2.0",
@@ -28,7 +31,9 @@
     "hono": "catalog:",
     "linkedom": "^0.18.12",
     "opentrends-mcp": "workspace:*",
+    "qrcode-generator": "2.0.4",
     "rss-parser": "^3.13.0",
+    "satori": "0.32.0",
     "undici": "^7.16.0",
     "zod": "catalog:"
   },

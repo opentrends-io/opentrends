@@ -20,11 +20,20 @@ describe("event pages sitemap", () => {
 			"https://opentrends.io/events/sony-umg-sue-suno-v6",
 			"https://opentrends.io/zh/events/sony-umg-sue-suno-v6",
 		]);
-		expect(xml).toContain("<lastmod>2026-09-28</lastmod>");
+		expect(xml).toContain("<lastmod>2026-09-28T09:00:00.000Z</lastmod>");
 		expect(xml.match(/<xhtml:link /g)).toHaveLength(6);
 		expect(xml).toContain(
 			'hreflang="x-default" href="https://opentrends.io/events/sony-umg-sue-suno-v6"'
 		);
+	});
+
+	it("lists only the English edition when the Chinese one did not pass", () => {
+		const xml = buildEventPagesSitemapXml("https://opentrends.io", [
+			{ ...PAGE, langs: ["en"] },
+		]);
+		const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+		expect(locs).toEqual(["https://opentrends.io/events/sony-umg-sue-suno-v6"]);
+		expect(xml).not.toContain("<xhtml:link");
 	});
 
 	it("is a valid empty sitemap with no pages", () => {

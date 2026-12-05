@@ -9,9 +9,12 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SitemapEventsDotxmlRouteImport } from './routes/sitemap-events[.]xml'
 import { Route as SitemapArchiveDotxmlRouteImport } from './routes/sitemap-archive[.]xml'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as HuodongRouteImport } from './routes/huodong'
+import { Route as AiEventsRouteImport } from './routes/ai-events'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
 import { Route as Char123LocaleChar125SourcesRouteImport } from './routes/{-$locale}/sources'
 import { Route as Char123LocaleChar125LoginRouteImport } from './routes/{-$locale}/login'
@@ -34,6 +37,11 @@ import { Route as Char123LocaleChar125TrendsTopicArchiveRouteImport } from './ro
 import { Route as Char123LocaleChar125TrendsTopicDayRouteImport } from './routes/{-$locale}/trends.$topic.$day'
 import { Route as Char123LocaleChar125ViewsTrendsTopicRouteImport } from './routes/{-$locale}/_views/trends.$topic'
 
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapEventsDotxmlRoute = SitemapEventsDotxmlRouteImport.update({
   id: '/sitemap-events.xml',
   path: '/sitemap-events.xml',
@@ -47,6 +55,16 @@ const SitemapArchiveDotxmlRoute = SitemapArchiveDotxmlRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HuodongRoute = HuodongRouteImport.update({
+  id: '/huodong',
+  path: '/huodong',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiEventsRoute = AiEventsRouteImport.update({
+  id: '/ai-events',
+  path: '/ai-events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char123LocaleChar125IndexRoute =
@@ -176,9 +194,12 @@ const Char123LocaleChar125ViewsTrendsTopicRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/ai-events': typeof AiEventsRoute
+  '/huodong': typeof HuodongRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/{-$locale}': typeof Char123LocaleChar125ViewsRouteWithChildren
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
@@ -202,9 +223,12 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/trends/': typeof Char123LocaleChar125ViewsTrendsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/ai-events': typeof AiEventsRoute
+  '/huodong': typeof HuodongRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
@@ -227,9 +251,12 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/ai-events': typeof AiEventsRoute
+  '/huodong': typeof HuodongRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap-archive.xml': typeof SitemapArchiveDotxmlRoute
   '/sitemap-events.xml': typeof SitemapEventsDotxmlRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/{-$locale}/_views': typeof Char123LocaleChar125ViewsRouteWithChildren
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
@@ -255,9 +282,12 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/ai-events'
+    | '/huodong'
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
+    | '/sitemap.xml'
     | '/.well-known/api-catalog'
     | '/{-$locale}'
     | '/{-$locale}/agents'
@@ -281,9 +311,12 @@ export interface FileRouteTypes {
     | '/{-$locale}/trends/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/ai-events'
+    | '/huodong'
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
+    | '/sitemap.xml'
     | '/.well-known/api-catalog'
     | '/{-$locale}'
     | '/{-$locale}/agents'
@@ -305,9 +338,12 @@ export interface FileRouteTypes {
     | '/{-$locale}/trends'
   id:
     | '__root__'
+    | '/ai-events'
+    | '/huodong'
     | '/privacy'
     | '/sitemap-archive.xml'
     | '/sitemap-events.xml'
+    | '/sitemap.xml'
     | '/.well-known/api-catalog'
     | '/{-$locale}/_views'
     | '/{-$locale}/agents'
@@ -332,9 +368,12 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AiEventsRoute: typeof AiEventsRoute
+  HuodongRoute: typeof HuodongRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapArchiveDotxmlRoute: typeof SitemapArchiveDotxmlRoute
   SitemapEventsDotxmlRoute: typeof SitemapEventsDotxmlRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   DotwellKnownApiCatalogRoute: typeof DotwellKnownApiCatalogRoute
   Char123LocaleChar125ViewsRoute: typeof Char123LocaleChar125ViewsRouteWithChildren
   Char123LocaleChar125AgentsRoute: typeof Char123LocaleChar125AgentsRoute
@@ -354,6 +393,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap-events.xml': {
       id: '/sitemap-events.xml'
       path: '/sitemap-events.xml'
@@ -373,6 +419,20 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/huodong': {
+      id: '/huodong'
+      path: '/huodong'
+      fullPath: '/huodong'
+      preLoaderRoute: typeof HuodongRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-events': {
+      id: '/ai-events'
+      path: '/ai-events'
+      fullPath: '/ai-events'
+      preLoaderRoute: typeof AiEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/{-$locale}/': {
@@ -566,9 +626,12 @@ const Char123LocaleChar125ViewsRouteWithChildren =
   )
 
 const rootRouteChildren: RootRouteChildren = {
+  AiEventsRoute: AiEventsRoute,
+  HuodongRoute: HuodongRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapArchiveDotxmlRoute: SitemapArchiveDotxmlRoute,
   SitemapEventsDotxmlRoute: SitemapEventsDotxmlRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   DotwellKnownApiCatalogRoute: DotwellKnownApiCatalogRoute,
   Char123LocaleChar125ViewsRoute: Char123LocaleChar125ViewsRouteWithChildren,
   Char123LocaleChar125AgentsRoute: Char123LocaleChar125AgentsRoute,

@@ -2,13 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 
-// A thin MCP server over the public OpenTrends API, so an agent can ask
-// "what happened in AI today?" and get the digest with its citations, or
-// pull a topic's sources and items. No key, no scraping; every call is one
-// GET against the same JSON the website reads.
+// A thin MCP server over the public OpenTrends API. get_top_stories answers
+// "what matters today" in one call; the other tools drill into digests,
+// sources, articles and search. No key, no scraping; every call is one or
+// two GETs against the same JSON the website reads.
 export const DEFAULT_API_URL = "https://api.opentrends.io";
 
-const TOPICS = [
+export const TOPICS = [
 	"featured",
 	"ai",
 	"programming",
@@ -17,7 +17,7 @@ const TOPICS = [
 	"embodied",
 	"cn",
 ] as const;
-const LANGS = [
+export const LANGS = [
 	"en",
 	"zh",
 	"zh-Hant",
@@ -27,9 +27,37 @@ const LANGS = [
 	"de-DE",
 	"pt-BR",
 ] as const;
-const WINDOWS = ["today", "week", "month"] as const;
+const DIGEST_WINDOWS = ["today", "week", "month"] as const;
+export const STORY_WINDOWS = [
+	"6h",
+	"12h",
+	"24h",
+	"36h",
+	"48h",
+	"72h",
+	"7d",
+] as const;
+const MATCH_MODES = ["substring", "word"] as const;
 const PENDING_RETRIES = 6;
 const TRAILING_SLASH_RE = /\/$/;
+const DAY_MS = 86_400_000;
+const CJK_RE = /[぀-ヿ㐀-鿿豈-﫿가-힯]/;
+const WORD_BREAK_RE = /[\s.,:;!?()[\]{}"'‘’“”/\\\-–—|«»…*_=<>]+/g;
+const OR_SEPARATOR_RE = /\s+OR\s+/;
+
+export const SERVER_INSTRUCTIONS = `OpenTrends is a read-only technology news radar (AI, programming, hardware, biotech, robotics, Chinese tech). All tools are GETs on https://api.opentrends.io; nothing needs a key.
+
+Which tool:
+- "What's important today / this week?" → get_top_stories first. One call returns stories already merged across outlets, de-duplicated and ranked (score, sourceCount, outlets with links and times). For AI news, pass topics ["ai","programming"] to also get developer-press stories; duplicates across topics are merged.
+- A ten-line written digest of one topic → get_digest (its order is the model's, not a ranking).
+- A company or keyword ("Anthropic", "TSMC") → search with since/until (history, original language) and, for a company's own blog, sourceIds such as ["anthropic-news","openai-news"]. Use list_sources to find ids.
+- Read a full article → get_article with sourceId and itemId from search or get_source.
+- get_topic lists sources and their latest items; it is not a ranking. Keep its defaults small.
+
+Topics: featured (front page across fields plus Chinese hot lists), ai, programming (Hacker News, GitHub, dev blogs), hardware (devices, chips, makers), biotech, embodied (robotics, humanoids), cn (Chinese news and hot lists).
+Languages: en (default), zh, zh-Hant, ru, fr-FR, es-ES, de-DE, pt-BR. Translations are served only when already cached; missing ones come back null or in the original language, flagged.
+Time windows: get_top_stories 6h, 12h, 24h, 36h (default), 48h, 72h, 7d; get_digest today, week, month. All times are UTC ISO 8601.
+Coverage limits: stories are clustered from news outlets only; first-party blogs, Hacker News and Reddit are not clustered yet, so check search or get_source for those. Invalid parameters return an error that lists the valid values.`;
 
 export type Lang = (typeof LANGS)[number];
 type ApiFetcher = (url: URL, init: RequestInit) => Promise<Response>;
@@ -45,7 +73,6 @@ export interface OpenTrendsMcpOptions {
 
 interface Item {
 	description?: string;
-	hotValue?: number | string;
 	id: string;
 	original?: { title: string };
 	publishedAt?: number;
@@ -84,22 +111,57 @@ interface Digest {
 	window: string;
 }
 
-interface ArticleContent {
-	contentTruncated?: boolean;
-	contentVersion?: string;
-	hasMore?: boolean;
-	itemId: string;
-	nextCursor?: string;
-	offset?: number;
-	source?: "cache" | "fetched";
-	sourceId: string;
-	status: "failed" | "ok" | "pending" | "restricted" | "too_short";
-	text?: string;
-	textLimitChars: number;
+interface TopicDirectory {
+	topics: {
+		description: string;
+		id: string;
+		sourceIds: string[];
+		title: string;
+	}[];
+}
+
+interface SourceDirectory {
+	sources: {
+		errorCount?: number;
+		eventEligible?: boolean;
+		fetchedAt?: number;
+		homeUrl?: string;
+		itemCount?: number;
+		name: string;
+		note?: string;
+		role?: string;
+		sourceId: string;
+		status: string;
+		topics?: string[];
+	}[];
+}
+
+interface TopStory {
+	firstSeenAt: string;
+	followUp: boolean;
+	id: string;
+	outlets: { name: string; publishedAt: string; url: string }[];
+	primarySource: { name: string; url: string };
+	rank: number;
+	score: number;
+	sourceCount: number;
+	summary: string | null;
 	title: string;
-	totalChars?: number;
-	truncated?: boolean | "unknown";
-	url: string;
+}
+
+interface TopStories {
+	stories: TopStory[];
+	total: number;
+	window: string;
+	windowStart: string;
+}
+
+class ApiError extends Error {
+	readonly status: number;
+	constructor(status: number, message: string) {
+		super(message);
+		this.status = status;
+	}
 }
 
 async function getJson<T>(
@@ -117,12 +179,13 @@ async function getJson<T>(
 	});
 	if (!response.ok) {
 		const error = (await response.json().catch(() => null)) as {
+			error?: unknown;
 			message?: unknown;
 		} | null;
-		if (typeof error?.message === "string") {
-			throw new Error(`${response.status}: ${error.message}`);
-		}
-		throw new Error(`${response.status} ${response.statusText} for ${path}`);
+		const detail = [error?.message, error?.error, response.statusText].find(
+			(value): value is string => typeof value === "string" && value !== ""
+		);
+		throw new ApiError(response.status, `${response.status}: ${detail ?? ""}`);
 	}
 	return { data: (await response.json()) as T, status: response.status };
 }
@@ -138,7 +201,6 @@ function isoDate(timestamp?: number) {
 function compactItem(item: Item) {
 	return {
 		itemId: item.id,
-		hotValue: item.hotValue,
 		originalTitle:
 			item.original?.title === item.title ? undefined : item.original?.title,
 		publishedAt: isoDate(item.publishedAt),
@@ -147,38 +209,126 @@ function compactItem(item: Item) {
 	};
 }
 
-function text(value: unknown) {
+// Compact JSON: indentation costs agents about a sixth more tokens.
+function json(value: unknown) {
 	return {
-		content: [{ text: JSON.stringify(value, null, 2), type: "text" as const }],
+		content: [{ text: JSON.stringify(value), type: "text" as const }],
 	};
 }
 
+function wordForm(text: string): string {
+	return ` ${text.toLowerCase().replace(WORD_BREAK_RE, " ").trim()} `;
+}
+
+/** True when text contains any term (terms joined with OR in the query). */
+export function matchesQuery(
+	text: string,
+	query: string,
+	match: (typeof MATCH_MODES)[number]
+): boolean {
+	const lower = text.toLowerCase();
+	const words = wordForm(text);
+	return query
+		.split(OR_SEPARATOR_RE)
+		.map((term) => term.trim().toLowerCase())
+		.filter(Boolean)
+		.some((term) =>
+			match === "word" && !CJK_RE.test(term)
+				? words.includes(wordForm(term))
+				: lower.includes(term)
+		);
+}
+
 // Items across the given pages whose title (translated or original)
-// contains the needle, each url once.
-function searchPages(pages: TopicPage[], needle: string) {
+// matches the query, each url once.
+function searchPages(
+	pages: TopicPage[],
+	query: string,
+	match: (typeof MATCH_MODES)[number],
+	sourceIds: ReadonlySet<string> | undefined
+) {
 	const seen = new Set<string>();
 	const hits: Record<string, unknown>[] = [];
-	for (const page of pages) {
-		for (const section of page.sections) {
-			for (const source of section.sources) {
-				for (const item of source.items) {
-					const haystack =
-						`${item.title} ${item.original?.title ?? ""}`.toLowerCase();
-					if (!haystack.includes(needle) || seen.has(item.url)) {
-						continue;
-					}
-					seen.add(item.url);
-					hits.push({
-						...compactItem(item),
-						source: source.title,
-						sourceId: source.sourceId,
-						topic: page.id,
-					});
-				}
+	const sources = pages.flatMap((page) =>
+		page.sections.flatMap((section) =>
+			section.sources
+				.filter((source) => !sourceIds || sourceIds.has(source.sourceId))
+				.map((source) => ({ source, topic: page.id }))
+		)
+	);
+	for (const { source, topic } of sources) {
+		for (const item of source.items) {
+			const haystack = `${item.title} ${item.original?.title ?? ""}`;
+			if (!matchesQuery(haystack, query, match) || seen.has(item.url)) {
+				continue;
 			}
+			seen.add(item.url);
+			hits.push({
+				...compactItem(item),
+				source: source.title,
+				sourceId: source.sourceId,
+				topic,
+			});
 		}
 	}
 	return hits;
+}
+
+// The REST query for a dated search; defaults and empty values are left out.
+function historySearchQuery(args: {
+	cursor?: string;
+	limit: number;
+	match: (typeof MATCH_MODES)[number];
+	query: string;
+	since?: string;
+	sourceIds?: string[];
+	topic?: string;
+	until?: string;
+}): Record<string, string> {
+	const query: Record<string, string> = {
+		query: args.query,
+		limit: String(args.limit),
+	};
+	const optional: Record<string, string | undefined> = {
+		cursor: args.cursor,
+		match: args.match === "substring" ? undefined : args.match,
+		since: args.since,
+		sourceIds: args.sourceIds?.join(","),
+		topic: args.topic,
+		until: args.until,
+	};
+	for (const [key, value] of Object.entries(optional)) {
+		if (value) {
+			query[key] = value;
+		}
+	}
+	return query;
+}
+
+function storyLine(story: TopStory): string {
+	const others = story.sourceCount - 1;
+	const outlets =
+		others > 0
+			? `${story.primarySource.name} +${others} more`
+			: story.primarySource.name;
+	const lines = [
+		`${story.rank}. ${story.title} (${outlets}; first ${story.firstSeenAt.slice(0, 16)}Z${story.followUp ? "; follow-up" : ""}; score ${story.score})`,
+		`   ${story.primarySource.url}`,
+	];
+	if (story.summary) {
+		lines.splice(1, 0, `   ${story.summary}`);
+	}
+	return lines.join("\n");
+}
+
+export function formatTopStories(data: TopStories): string {
+	if (data.stories.length === 0) {
+		return `No stories in the last ${data.window}. Try a longer window or more topics.`;
+	}
+	return [
+		`Top ${data.stories.length} of ${data.total} stories since ${data.windowStart} (${data.window}). Full fields, every outlet and translations are in structuredContent.`,
+		...data.stories.map(storyLine),
+	].join("\n");
 }
 
 export function createOpenTrendsMcpServer(
@@ -189,23 +339,105 @@ export function createOpenTrendsMcpServer(
 		""
 	);
 	const fetcher = options.fetcher ?? fetch;
-	const topic = z.enum(TOPICS).describe("Topic id");
+	const topic = z
+		.enum(TOPICS)
+		.describe(
+			"Topic id: featured, ai, programming, hardware, biotech, embodied (robotics) or cn (Chinese)"
+		);
 	const lang = z
 		.enum(LANGS)
 		.default(options.defaultLang ?? "en")
-		.describe("Language of titles and digest");
-	const server = new McpServer({ name: "opentrends", version: "0.3.0" });
+		.describe("Language of titles and text; cached translations only");
+	const readOnly = { readOnlyHint: true, openWorldHint: true } as const;
+	const server = new McpServer(
+		{ name: "opentrends", version: "0.4.0" },
+		{ instructions: SERVER_INSTRUCTIONS }
+	);
+	let topicDirectory: Promise<TopicDirectory> | undefined;
+	const topicsForSource = async (sourceId: string) => {
+		topicDirectory ??= getJson<TopicDirectory>(
+			baseUrl,
+			"/api/topics",
+			{},
+			fetcher
+		).then(({ data }) => data);
+		const { topics } = await topicDirectory;
+		return topics
+			.filter((entry) => entry.sourceIds.includes(sourceId))
+			.map((entry) => entry.id);
+	};
+
+	server.registerTool(
+		"get_top_stories",
+		{
+			title: "Top stories",
+			description:
+				"Use this first for 'what's important today' or 'this week'. The most important stories across news outlets, already merged and de-duplicated across outlets and topics, ranked most important first by a published formula (publishers reporting it, freshness, first-party source). Each story has title, one-line summary, English and Chinese text when cached, primary source with its original link, every outlet with publishedAt, sourceCount, topics and score. Clustered from news outlets only: first-party blogs and Hacker News appear through search, not here.",
+			inputSchema: {
+				topics: z
+					.array(topic)
+					.min(1)
+					.max(TOPICS.length)
+					.optional()
+					.describe(
+						'Topics to include; default all. For AI use ["ai","programming"].'
+					),
+				window: z
+					.enum(STORY_WINDOWS)
+					.default("36h")
+					.describe("How far back the latest report may be; default 36h"),
+				lang,
+				limit: z
+					.number()
+					.int()
+					.min(1)
+					.max(50)
+					.default(10)
+					.describe("Stories to return, default 10, max 50"),
+				minSources: z
+					.number()
+					.int()
+					.min(1)
+					.max(10)
+					.default(1)
+					.describe(
+						"Only stories reported by at least this many publishers; 2 = 'several outlets are reporting it'"
+					),
+			},
+			annotations: readOnly,
+		},
+		async ({ lang: language, limit, minSources, topics, window }) => {
+			const { data } = await getJson<TopStories>(
+				baseUrl,
+				"/api/stories/top",
+				{
+					lang: language,
+					limit: String(limit),
+					minSources: String(minSources),
+					window,
+					...(topics?.length ? { topics: topics.join(",") } : {}),
+				},
+				fetcher
+			);
+			return {
+				content: [{ text: formatTopStories(data), type: "text" as const }],
+				structuredContent: data as unknown as Record<string, unknown>,
+			};
+		}
+	);
 
 	server.registerTool(
 		"get_digest",
 		{
+			title: "Topic digest",
 			description:
-				"The OpenTrends digest for a topic: ten takeaways with reasons and citation links, for today, this week or this month. Start here for 'what is happening in X'.",
+				"A model-written digest of one topic: ten takeaways with reasons and citation links, for today, this week or this month. Its order is editorial, not a ranking; for ranked multi-outlet stories use get_top_stories.",
 			inputSchema: {
 				lang,
 				topic,
-				window: z.enum(WINDOWS).default("today"),
+				window: z.enum(DIGEST_WINDOWS).default("today"),
 			},
+			annotations: readOnly,
 		},
 		async ({ lang: language, topic: id, window }) => {
 			for (let attempt = 0; attempt < PENDING_RETRIES; attempt += 1) {
@@ -216,7 +448,7 @@ export function createOpenTrendsMcpServer(
 					fetcher
 				);
 				if (status === 200 && "entries" in data) {
-					return text({
+					return json({
 						entries: data.entries,
 						lang: data.lang,
 						topic: data.topic,
@@ -225,7 +457,7 @@ export function createOpenTrendsMcpServer(
 				}
 				await sleep(5000);
 			}
-			return text({
+			return json({
 				error: "The digest is still being generated; try again in a minute.",
 			});
 		}
@@ -234,37 +466,128 @@ export function createOpenTrendsMcpServer(
 	server.registerTool(
 		"get_topic",
 		{
+			title: "Topic sources",
 			description:
-				"Every source in a topic with its latest items (title, url, date, heat). Use for 'show me what the sources are saying' or to find a sourceId.",
+				"Per-source listing of a topic: each source with its newest items (title, url, publishedAt). Not a ranking; for importance use get_top_stories. Defaults keep it small: 3 items per source, only the last 7 days, at most 60 items. Use sourceIds to narrow it, or list_sources for ids only.",
 			inputSchema: {
-				itemsPerSource: z.number().int().min(1).max(30).default(8),
+				itemsPerSource: z.number().int().min(1).max(30).default(3),
+				maxAgeDays: z
+					.number()
+					.min(0.25)
+					.max(365)
+					.default(7)
+					.describe(
+						"Drop items older than this; items without a date are dropped"
+					),
+				limit: z
+					.number()
+					.int()
+					.min(1)
+					.max(400)
+					.default(60)
+					.describe("Total items across sources"),
+				sourceIds: z.array(z.string().min(1)).max(50).optional(),
 				lang,
 				topic,
 			},
+			annotations: readOnly,
 		},
-		async ({ itemsPerSource, lang: language, topic: id }) => {
+		async ({
+			itemsPerSource,
+			lang: language,
+			limit,
+			maxAgeDays,
+			sourceIds,
+			topic: id,
+		}) => {
 			const { data } = await getJson<TopicPage>(
 				baseUrl,
 				`/api/trends/${id}`,
-				{
-					items: String(itemsPerSource),
-					lang: language,
-				},
+				{ items: String(itemsPerSource), lang: language },
 				fetcher
 			);
-			return text({
-				sources: data.sections.flatMap((section) =>
-					section.sources.map((source) => ({
-						homeUrl: source.homeUrl,
-						items: source.items.slice(0, itemsPerSource).map(compactItem),
-						kind: source.kind,
+			const cutoff = Date.now() - maxAgeDays * DAY_MS;
+			const wanted = sourceIds ? new Set(sourceIds) : undefined;
+			let remaining = limit;
+			const sources: Record<string, unknown>[] = [];
+			for (const section of data.sections) {
+				for (const source of section.sources) {
+					if (remaining <= 0 || (wanted && !wanted.has(source.sourceId))) {
+						continue;
+					}
+					const items = source.items
+						.filter((item) => (item.publishedAt ?? 0) >= cutoff)
+						.slice(0, Math.min(itemsPerSource, remaining))
+						.map(compactItem);
+					if (items.length === 0) {
+						continue;
+					}
+					remaining -= items.length;
+					sources.push({
+						items,
 						section: section.title,
 						sourceId: source.sourceId,
+						status: source.status,
 						title: source.title,
-					}))
-				),
+					});
+				}
+			}
+			return json({
+				itemCount: limit - remaining,
+				since: new Date(cutoff).toISOString(),
+				sources,
 				topic: data.id,
+				truncated: remaining <= 0 || undefined,
 				updatedAt: isoDate(data.updatedAt),
+			});
+		}
+	);
+
+	server.registerTool(
+		"list_sources",
+		{
+			title: "List topics and sources",
+			description:
+				"The topics and their sources with ids, role and fetch health (status ok/stale/error, last fetch time). Small; use it to find sourceIds for search, get_source and get_topic, or to see which sources are stale.",
+			inputSchema: {
+				topic: topic.optional().describe("Only sources in this topic"),
+			},
+			annotations: readOnly,
+		},
+		async ({ topic: id }) => {
+			const [{ data: directory }, { data: health }] = await Promise.all([
+				getJson<TopicDirectory>(baseUrl, "/api/topics", {}, fetcher),
+				getJson<SourceDirectory>(baseUrl, "/api/sources", {}, fetcher),
+			]);
+			const inTopic = id
+				? new Set(
+						directory.topics.find((entry) => entry.id === id)?.sourceIds ?? []
+					)
+				: undefined;
+			return json({
+				topics: directory.topics.map((entry) => ({
+					description: entry.description,
+					id: entry.id,
+					sourceCount: entry.sourceIds.length,
+					title: entry.title,
+				})),
+				sources: health.sources
+					.filter(
+						(source) =>
+							!inTopic ||
+							inTopic.has(source.sourceId) ||
+							source.topics?.includes(id ?? "")
+					)
+					.map((source) => ({
+						clusteredIntoStories: source.eventEligible ?? false,
+						errorCount: source.errorCount || undefined,
+						fetchedAt: isoDate(source.fetchedAt),
+						name: source.name,
+						role: source.role,
+						sourceId: source.sourceId,
+						status: source.status,
+						topics: source.topics,
+					})),
 			});
 		}
 	);
@@ -272,35 +595,57 @@ export function createOpenTrendsMcpServer(
 	server.registerTool(
 		"get_source",
 		{
+			title: "One source",
 			description:
-				"One source's full current list, e.g. Hacker News or a company blog. Get sourceIds from get_topic.",
+				"One source's current list, e.g. hackernews or anthropic-news. Get sourceIds from list_sources or search hits; topic is optional.",
 			inputSchema: {
 				lang,
 				sourceId: z.string().min(1),
-				topic,
+				topic: topic.optional(),
 			},
+			annotations: readOnly,
 		},
 		async ({ lang: language, sourceId, topic: id }) => {
-			const { data } = await getJson<Source>(
-				baseUrl,
-				`/api/trends/${id}/sources/${encodeURIComponent(sourceId)}`,
-				{ lang: language },
-				fetcher
-			);
-			return text({
-				homeUrl: data.homeUrl,
-				items: data.items.map(compactItem),
-				sourceId: data.sourceId,
-				title: data.title,
-			});
+			const owners = id ? [id] : await topicsForSource(sourceId);
+			const owner = owners[0];
+			if (!owner) {
+				throw new Error(
+					`Unknown sourceId '${sourceId}'. Call list_sources for valid ids.`
+				);
+			}
+			try {
+				const { data } = await getJson<Source>(
+					baseUrl,
+					`/api/trends/${owner}/sources/${encodeURIComponent(sourceId)}`,
+					{ lang: language },
+					fetcher
+				);
+				return json({
+					homeUrl: data.homeUrl,
+					items: data.items.map(compactItem),
+					sourceId: data.sourceId,
+					title: data.title,
+				});
+			} catch (error) {
+				if (error instanceof ApiError && error.status === 404) {
+					const actual = await topicsForSource(sourceId);
+					throw new Error(
+						actual.length > 0
+							? `sourceId '${sourceId}' is not in topic '${owner}'; it is in: ${actual.join(", ")}. Omit topic to let the server find it.`
+							: `Unknown sourceId '${sourceId}'. Call list_sources for valid ids.`
+					);
+				}
+				throw error;
+			}
 		}
 	);
 
 	server.registerTool(
 		"get_article",
 		{
+			title: "Read an article",
 			description:
-				"Read a current or retained historical article. Get sourceId and itemId from search, get_topic or get_source. Returns up to 12,000 characters per page: repeat with nextCursor until hasMore is false. contentTruncated reports extraction limits (200,000 characters or 3 MB HTML), separately from pagination. If the article changes, restart without a cursor. Some sites restrict access.",
+				"Read a current or retained historical article. Pass sourceId and itemId from search, get_source or get_topic; topic is optional. Returns up to 12,000 characters per page: repeat with nextCursor until hasMore is false. contentTruncated reports extraction limits (200,000 characters or 3 MB HTML), separately from pagination. If the article changes, restart without a cursor. Some sites restrict access.",
 			inputSchema: {
 				cursor: z
 					.string()
@@ -311,25 +656,35 @@ export function createOpenTrendsMcpServer(
 					),
 				itemId: z.string().min(1),
 				sourceId: z.string().min(1),
-				topic,
+				topic: topic.optional(),
 			},
+			annotations: readOnly,
 		},
 		async ({ cursor, itemId, sourceId, topic: id }) => {
-			const { data } = await getJson<ArticleContent>(
-				baseUrl,
-				`/api/trends/${id}/sources/${encodeURIComponent(sourceId)}/article`,
-				{ itemId, ...(cursor ? { cursor } : {}) },
-				fetcher
-			);
-			return text(data);
+			const query = { itemId, ...(cursor ? { cursor } : {}) };
+			const { data } = id
+				? await getJson<unknown>(
+						baseUrl,
+						`/api/trends/${id}/sources/${encodeURIComponent(sourceId)}/article`,
+						query,
+						fetcher
+					)
+				: await getJson<unknown>(
+						baseUrl,
+						"/api/trends/article",
+						{ sourceId, ...query },
+						fetcher
+					);
+			return json(data);
 		}
 	);
 
 	server.registerTool(
 		"search",
 		{
+			title: "Search articles",
 			description:
-				"Find articles by substring. For recent-week or historical research, pass since and until: searches all retained titles/descriptions in that range, including items no longer on the feed, in their original language. Range max 31 days; since inclusive, until exclusive; dates are UTC unless a timezone is supplied. Repeat with nextCursor and the same query/topic to get all results. Without dates, preserves current-feed translated title search. Retained history is not a complete web archive.",
+				"Find articles by keyword. Join alternatives with OR (uppercase): 'Anthropic OR Claude'. match=word avoids partial hits ('agent' no longer matches 'agents'; it still matches 'SSH agent'). sourceIds limits to sources such as ['openai-news'] for a company's own posts, whose titles often omit its name. For the last weeks pass since and until: searches retained titles and descriptions in their original language, newest first, range max 31 days, since inclusive, until exclusive, UTC unless a timezone is given; repeat with nextCursor and the same arguments. Without dates, searches current feed titles in the requested language. Not relevance-ranked.",
 			inputSchema: {
 				cursor: z.string().max(4000).optional(),
 				since: z
@@ -340,37 +695,32 @@ export function createOpenTrendsMcpServer(
 					.optional(),
 				lang,
 				limit: z.number().int().min(1).max(100).default(30),
+				match: z.enum(MATCH_MODES).default("substring"),
 				query: z.string().trim().min(1).max(200),
+				sourceIds: z.array(z.string().min(1)).min(1).max(30).optional(),
 				topic: topic.optional(),
 			},
+			annotations: readOnly,
 		},
-		async ({
-			cursor,
-			since,
-			until,
-			lang: language,
-			limit,
-			query,
-			topic: id,
-		}) => {
-			if (since || until || cursor) {
+		async (args) => {
+			const {
+				lang: language,
+				limit,
+				match,
+				query,
+				sourceIds,
+				topic: id,
+			} = args;
+			if (args.since || args.until || args.cursor) {
 				const { data } = await getJson<unknown>(
 					baseUrl,
 					"/api/trends/search",
-					{
-						query,
-						limit: String(limit),
-						...(id ? { topic: id } : {}),
-						...(since ? { since } : {}),
-						...(until ? { until } : {}),
-						...(cursor ? { cursor } : {}),
-					},
+					historySearchQuery(args),
 					fetcher
 				);
-				return text(data);
+				return json(data);
 			}
 			const ids = id ? [id] : TOPICS.filter((value) => value !== "featured");
-			const needle = query.toLowerCase();
 			const pages = await Promise.all(
 				ids.map((value) =>
 					getJson<TopicPage>(
@@ -384,8 +734,13 @@ export function createOpenTrendsMcpServer(
 					).then(({ data }) => data)
 				)
 			);
-			const hits = searchPages(pages, needle);
-			return text({
+			const hits = searchPages(
+				pages,
+				query,
+				match,
+				sourceIds ? new Set(sourceIds) : undefined
+			);
+			return json({
 				hits: hits.slice(0, limit),
 				query,
 				total: hits.length,

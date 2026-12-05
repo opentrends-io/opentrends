@@ -448,9 +448,39 @@ function parsePublishedAt(
 		.replace(/[年月]/g, "-")
 		.replace(/[日]/g, " ")
 		.replace(/[时点]/g, ":")
-		.replace(/[分]/g, "");
+		.replace(/[分]/g, "")
+		.trim();
+	const local = parseChinaLocalTime(normalized);
+	if (local !== undefined) {
+		return local;
+	}
 	const parsed = Date.parse(normalized);
 	return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+// These sites write wall-clock time in Beijing (UTC+8) without a zone, e.g.
+// Jin10's "2026-12-05 12:22:10". Date.parse reads such a string as UTC on
+// Workers, which put every item eight hours in the future. Strings that
+// carry a zone (MKTNews' "…T04:22:14.000Z") do not match and keep it.
+const CHINA_LOCAL_TIME_RE =
+	/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
+const CHINA_UTC_OFFSET_MS = 8 * 3_600_000;
+
+export function parseChinaLocalTime(text: string): number | undefined {
+	const match = CHINA_LOCAL_TIME_RE.exec(text);
+	if (!match) {
+		return;
+	}
+	const [, year, month, day, hour, minute, second] = match;
+	const utc = Date.UTC(
+		Number(year),
+		Number(month) - 1,
+		Number(day),
+		Number(hour ?? 0),
+		Number(minute ?? 0),
+		Number(second ?? 0)
+	);
+	return Number.isFinite(utc) ? utc - CHINA_UTC_OFFSET_MS : undefined;
 }
 
 function toNewsItems(
@@ -838,12 +868,11 @@ async function fetchGelonghui(ctx: FetchContext): Promise<RawNewsItem[]> {
 		const link = article.find(".detail-right>a");
 		const href = link.attr("href");
 		const title = normalizeText(link.find("h2").text());
-		const info = normalizeText(
-			article.find(".time > span:nth-child(1)").text()
-		);
-		const publishedAt = normalizeText(
-			article.find(".time > span:nth-child(3)").text()
-		);
+		// "<tag> | <time>" or just "<time>": the time is the last span.
+		const spans = article.find(".time > span");
+		const info =
+			spans.length > 1 ? normalizeText(spans.first().text()) : undefined;
+		const publishedAt = normalizeText(spans.last().text());
 		items.push({
 			hotValue: info,
 			id: href,
@@ -1217,7 +1246,7 @@ async function fetchWallstreetcnQuick(
 	ctx: FetchContext
 ): Promise<RawNewsItem[]> {
 	const data = await requestJson<WallstreetcnLiveResponse>(
-		"https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&limit=30",
+		"https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&limit=30",
 		ctx
 	);
 	return (data.data?.items ?? []).map((item) => ({
@@ -1232,7 +1261,7 @@ async function fetchWallstreetcnNews(
 	ctx: FetchContext
 ): Promise<RawNewsItem[]> {
 	const data = await requestJson<WallstreetcnNewsResponse>(
-		"https://api-one.wallstcn.com/apiv1/content/information-flow?channel=global-channel&accept=article&limit=30",
+		"https://api-one-wscn.awtmt.com/apiv1/content/information-flow?channel=global-channel&accept=article&limit=30",
 		ctx
 	);
 	return (data.data?.items ?? [])
@@ -1255,11 +1284,12 @@ async function fetchWallstreetcnNews(
 
 async function fetchWallstreetcnHot(ctx: FetchContext): Promise<RawNewsItem[]> {
 	const data = await requestJson<WallstreetcnHotResponse>(
-		"https://api-one.wallstcn.com/apiv1/content/articles/hot?period=all",
+		"https://api-one-wscn.awtmt.com/apiv1/content/articles/hot?period=all",
 		ctx
 	);
 	return (data.data?.day_items ?? []).map((item) => ({
 		id: item.id,
+		publishedAt: item.display_time ? item.display_time * 1000 : undefined,
 		title: item.title,
 		url: item.uri,
 	}));

@@ -1,10 +1,11 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { captureWorkerContext } from "../runtime";
 import {
 	FOLLOWED_TOPIC_ID,
 	parseFollowedSourceIds,
 	parseKeywords,
 } from "../trends/config/followed-topic";
+import { topicForSource } from "../trends/config/topics";
 import { archivedDaysFor } from "../trends/services/archive-index";
 import { getArticleContent } from "../trends/services/article-content";
 import { searchArticles } from "../trends/services/article-search";
@@ -26,9 +27,9 @@ import {
 } from "../trends/services/get-trends-page";
 import {
 	HEADER_CITATION_LIMIT,
-	normalizeSummaryWindow,
 	type PreparedSummary,
 	prepareTrendsSummary,
+	SUMMARY_WINDOWS,
 	TrendsSummaryNoMatchesError,
 	TrendsSummaryNotConfiguredError,
 	TrendsSummaryPendingError,
@@ -40,13 +41,17 @@ import {
 	ResearchInputError,
 } from "../trends/services/research-cursor";
 import { requestSummaryPrewarmJob } from "../trends/services/summary-prewarm-jobs";
-import {
-	normalizeTranslationLanguage,
-	type TranslationMode,
-} from "../trends/services/translate-news-items";
+import type { TranslationMode } from "../trends/services/translate-news-items";
 import { TRANSLATION_PAGE_CACHE_CONTROL } from "../trends/services/translation-http-cache";
 import { TrendsSnapshotsUnavailableError } from "../trends/services/trends-snapshots-unavailable";
 import type { TopicId } from "../trends/types";
+import {
+	InvalidParameterError,
+	invalidParameterResponse,
+	parseEnumParam,
+	parseEventSort,
+	parseLangParam,
+} from "./query-params";
 
 interface WaitUntilContext {
 	executionCtx?: {
@@ -62,12 +67,22 @@ function parseItemsPerSource(value: string | undefined): number {
 	if (value === "preview") {
 		return PREVIEW_TRENDS_ITEMS_PER_SOURCE;
 	}
-	const parsed = Number.parseInt(value ?? "", 10);
-	if (!Number.isFinite(parsed)) {
+	if (value === undefined || value.trim() === "") {
 		return DEFAULT_TRENDS_ITEMS_PER_SOURCE;
 	}
+	if (!ITEMS_RE.test(value.trim())) {
+		throw new InvalidParameterError(
+			"items",
+			value,
+			`items must be preview or a whole number (values above ${DEFAULT_TRENDS_ITEMS_PER_SOURCE} are capped).`
+		);
+	}
+	const parsed = Number.parseInt(value, 10);
 	return Math.min(Math.max(parsed, 1), DEFAULT_TRENDS_ITEMS_PER_SOURCE);
 }
+
+const ITEMS_RE = /^\d+$/;
+const SUMMARY_FORMATS = ["json", "markdown"] as const;
 
 export function getWaitUntil(c: WaitUntilContext) {
 	const waitUntil = c.executionCtx?.waitUntil;
@@ -152,6 +167,33 @@ function withTrendsCacheHeaders(
 	return response;
 }
 
+async function readArticle(c: Context, topic: string, sourceId: string) {
+	const itemId = c.req.query("itemId");
+	if (!itemId) {
+		return c.json({ error: "item_id_required" }, 400);
+	}
+	try {
+		const article = await getArticleContent({
+			itemId,
+			cursor: c.req.query("cursor"),
+			sourceId,
+			topic,
+		});
+		if (!article) {
+			return c.json({ error: "article_not_found", itemId, sourceId }, 404);
+		}
+		return c.json(article, 200, { "Cache-Control": "no-store" });
+	} catch (error) {
+		if (error instanceof ResearchInputError) {
+			return c.json({ error: "invalid_cursor", message: error.message }, 400);
+		}
+		if (error instanceof ArticleContentChangedError) {
+			return c.json({ error: "article_changed", message: error.message }, 409);
+		}
+		throw error;
+	}
+}
+
 export const trendsRoutes = new Hono()
 	.get("/search", async (c) => {
 		try {
@@ -165,8 +207,26 @@ export const trendsRoutes = new Hono()
 			throw error;
 		}
 	})
+	// The same article reader without a topic: sourceId and itemId are
+	// enough, as search hits and story outlets give them.
+	.get("/article", (c) => {
+		const sourceId = c.req.query("sourceId") ?? "";
+		const topic = topicForSource(sourceId);
+		if (!topic) {
+			return c.json(
+				{
+					error: "source_not_found",
+					sourceId,
+					message:
+						"Pass sourceId and itemId from a search hit, a story outlet or GET /api/sources.",
+				},
+				404
+			);
+		}
+		return readArticle(c, topic, sourceId);
+	})
 	.get("/", async (c) => {
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
 		const itemsPerSource = parseItemsPerSource(c.req.query("items"));
 		try {
@@ -196,7 +256,7 @@ export const trendsRoutes = new Hono()
 	// Followed sources: the reader's list arrives with the request, so this
 	// page is built each time and skips the shared caches.
 	.get(`/${FOLLOWED_TOPIC_ID}`, async (c) => {
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
 		const itemsPerSource = parseItemsPerSource(c.req.query("items"));
 		const sourceIds = parseFollowedSourceIds(c.req.query("sources"));
@@ -225,7 +285,7 @@ export const trendsRoutes = new Hono()
 	// day pages' previous/next links.
 	.get("/:topic/digest-days", async (c) => {
 		const topic = c.req.param("topic");
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const days = await archivedDaysFor(topic, lang, getWaitUntil(c));
 		return c.json({ days, lang, topic }, 200, {
 			"Cache-Control": "public, max-age=600, s-maxage=1800",
@@ -239,7 +299,7 @@ export const trendsRoutes = new Hono()
 		if (!isArchiveDay(day)) {
 			return c.json({ error: "invalid_day" }, 400);
 		}
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const archived = await readArchivedDigest(topic, lang, day);
 		if (!archived) {
 			return c.json({ error: "digest_not_found", day, topic }, 404, {
@@ -261,8 +321,19 @@ export const trendsRoutes = new Hono()
 	})
 	.get("/:topic/summary", async (c) => {
 		const topic = c.req.param("topic");
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
-		const window = normalizeSummaryWindow(c.req.query("window"));
+		const lang = parseLangParam(c.req.query("lang"));
+		const window = parseEnumParam(
+			"window",
+			c.req.query("window"),
+			SUMMARY_WINDOWS,
+			"today"
+		);
+		const format = parseEnumParam(
+			"format",
+			c.req.query("format"),
+			SUMMARY_FORMATS,
+			"markdown"
+		);
 		const sourceIds =
 			topic === FOLLOWED_TOPIC_ID
 				? parseFollowedSourceIds(c.req.query("sources"))
@@ -312,7 +383,7 @@ export const trendsRoutes = new Hono()
 
 		const stream = prepared.stream(c.req.raw.signal);
 		// Agents and scripts want the digest as data, not a Markdown stream.
-		if (c.req.query("format") === "json") {
+		if (format === "json") {
 			let markdown = "";
 			for await (const chunk of stream) {
 				markdown += chunk;
@@ -367,8 +438,10 @@ export const trendsRoutes = new Hono()
 		const topic = c.req.param("topic");
 		const limit = parsePositiveInteger(c.req.query("limit"));
 		const offset = parseOffset(c.req.query("offset"));
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
+		// Agents read this endpoint, not the website: most important first.
+		const sort = parseEventSort(c.req.query("sort"), undefined, "score");
 		try {
 			return withTrendsCacheHeaders(
 				c.json(
@@ -376,6 +449,7 @@ export const trendsRoutes = new Hono()
 						lang,
 						limit,
 						offset,
+						sort,
 						translationMode,
 						waitUntil: getWaitUntil(c),
 					})
@@ -401,7 +475,7 @@ export const trendsRoutes = new Hono()
 	.get("/:topic/events/:eventId", async (c) => {
 		const topic = c.req.param("topic");
 		const eventId = c.req.param("eventId");
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
 		try {
 			const event = await getEventDetail(eventId, topic, {
@@ -430,7 +504,7 @@ export const trendsRoutes = new Hono()
 	.get("/:topic/sources/:sourceId", async (c) => {
 		const topic = c.req.param("topic");
 		const sourceId = c.req.param("sourceId");
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
 		const itemsPerSource = parseItemsPerSource(c.req.query("items"));
 		try {
@@ -459,38 +533,12 @@ export const trendsRoutes = new Hono()
 			throw error;
 		}
 	})
-	.get("/:topic/sources/:sourceId/article", async (c) => {
-		const itemId = c.req.query("itemId");
-		if (!itemId) {
-			return c.json({ error: "item_id_required" }, 400);
-		}
-		try {
-			const article = await getArticleContent({
-				itemId,
-				cursor: c.req.query("cursor"),
-				sourceId: c.req.param("sourceId"),
-				topic: c.req.param("topic"),
-			});
-			if (!article) {
-				return c.json({ error: "article_not_found" }, 404);
-			}
-			return c.json(article, 200, { "Cache-Control": "no-store" });
-		} catch (error) {
-			if (error instanceof ResearchInputError) {
-				return c.json({ error: "invalid_cursor", message: error.message }, 400);
-			}
-			if (error instanceof ArticleContentChangedError) {
-				return c.json(
-					{ error: "article_changed", message: error.message },
-					409
-				);
-			}
-			throw error;
-		}
-	})
+	.get("/:topic/sources/:sourceId/article", (c) =>
+		readArticle(c, c.req.param("topic"), c.req.param("sourceId"))
+	)
 	.get("/:topic", async (c) => {
 		const topic = c.req.param("topic");
-		const lang = normalizeTranslationLanguage(c.req.query("lang"));
+		const lang = parseLangParam(c.req.query("lang"));
 		const translationMode = parseTranslationMode(c.req.query("translations"));
 		const itemsPerSource = parseItemsPerSource(c.req.query("items"));
 		try {
@@ -519,4 +567,12 @@ export const trendsRoutes = new Hono()
 			}
 			throw error;
 		}
+	})
+	// A wrong lang, window, format, sort or items value is a 400 naming the
+	// valid values, never a 200 with the defaults.
+	.onError((error, c) => {
+		if (error instanceof InvalidParameterError) {
+			return invalidParameterResponse(c, error);
+		}
+		throw error;
 	});

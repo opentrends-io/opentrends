@@ -23,10 +23,24 @@ const serverEnvSchema = z
 		// Bearer token for the event page admin API; absent means the admin
 		// routes answer 503.
 		EVENT_PAGES_ADMIN_TOKEN: z.string().min(24).optional(),
+		// The single off switch for automatic story pages: anything but
+		// "true" means no page is generated or published on a schedule.
+		EVENT_PAGES_AUTOPUBLISH: z.enum(["true", "false"]).default("false"),
+		// Lowers the daily page cap (e.g. 3 on the first day); the code's
+		// EVENT_PAGE_DAILY_CAP is the ceiling.
+		EVENT_PAGES_DAILY_LIMIT: z.coerce.number().int().min(0).max(50).optional(),
 		EMAIL_FROM: z.string().min(3).optional(),
 		EMAIL_PROVIDER: z
 			.enum(["forward-email", "resend"])
 			.default("forward-email"),
+		// Read-only site statistics for the owner's bots (/api/stats). All four
+		// are optional; unless the first three are set the endpoint answers 503.
+		// Values are validated by the route, not here, so a typo never takes the
+		// whole API down.
+		GA4_PROPERTY_ID: z.string().min(1).optional(),
+		GA4_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
+		STATS_API_KEY: z.string().min(1).optional(),
+		STATS_SITE_HOSTS: z.string().min(1).optional(),
 		GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 		GOOGLE_OAUTH_KEY: z.string().min(1).optional(),
 		GITHUB_CLIENT_ID: z.string().min(1).optional(),

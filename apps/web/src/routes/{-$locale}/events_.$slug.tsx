@@ -16,6 +16,12 @@ import type {
 	EventPageView,
 } from "@/components/trends/types";
 import {
+	eventPageArticle,
+	eventPageEdition,
+	indexableEditions,
+	noindexFollow,
+} from "@/lib/event-page-seo";
+import {
 	type Locale,
 	localePathParam,
 	resolveLocale,
@@ -23,17 +29,19 @@ import {
 	translate,
 } from "@/lib/i18n";
 import { buildSeo, localizedPath, SITE_URL } from "@/lib/seo";
-import { breadcrumbList, faqPage, newsArticle } from "@/lib/structured-data";
+import { breadcrumbList, faqPage } from "@/lib/structured-data";
 
 // One story, as several publishers told it: the page a reader lands on from
-// search. Hand-picked and published through the admin API; the content is a
-// snapshot, so the page stays after the underlying event has expired.
+// search. Published by the story page policy (or by hand through the admin
+// API); the content is a snapshot, so the page stays after the underlying
+// event has expired. English always, Chinese when its edition passed the
+// quality gate; other locales show the English text and are not indexed.
 
-const EDITIONS: readonly EventPageLang[] = ["en", "zh"];
 const RELATED_LIMIT = 5;
 const PARAGRAPH_BREAK_RE = /\n{2,}/;
 
 interface Strings {
+	allStories: string;
 	archive: string;
 	coverage: (count: number) => string;
 	divergence: string;
@@ -41,6 +49,7 @@ interface Strings {
 	faq: string;
 	firstReported: string;
 	moreEvents: string;
+	outlets: (count: number) => string;
 	related: string;
 	summary: string;
 	timeline: string;
@@ -49,8 +58,10 @@ interface Strings {
 }
 
 const EN: Strings = {
+	allStories: "All stories",
 	archive: "Digest archive",
 	coverage: (count) => `All ${count} reports`,
+	outlets: (count) => `${count} outlets reported this`,
 	divergence: "How the coverage differs",
 	events: "Stories",
 	faq: "Questions",
@@ -64,8 +75,10 @@ const EN: Strings = {
 };
 
 const ZH: Strings = {
+	allStories: "全部事件",
 	archive: "摘要归档",
 	coverage: (count) => `全部 ${count} 篇报道`,
+	outlets: (count) => `${count} 家媒体报道了此事`,
 	divergence: "各家说法",
 	events: "事件",
 	faq: "常见问题",
@@ -78,31 +91,48 @@ const ZH: Strings = {
 	updated: "更新于",
 };
 
-function editionOf(locale: Locale): EventPageLang | null {
-	if (locale === "zh") {
-		return "zh";
-	}
-	return locale === "en" ? "en" : null;
-}
-
 function topicLabel(topic: string, locale: Locale): string {
 	const key = `topic.${topic}` as TranslationKey;
 	const label = translate(locale, key);
 	return label === key ? topic : label;
 }
 
-function formatDate(value: string, locale: Locale): string {
-	return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+function formatDate(value: string, edition: EventPageLang): string {
+	return new Intl.DateTimeFormat(edition === "zh" ? "zh-CN" : "en-US", {
 		dateStyle: "medium",
 		timeZone: "UTC",
 	}).format(new Date(value));
+}
+
+function formatDateTime(value: string, edition: EventPageLang): string {
+	return `${new Intl.DateTimeFormat(edition === "zh" ? "zh-CN" : "en-US", {
+		dateStyle: "medium",
+		timeStyle: "short",
+		timeZone: "UTC",
+	}).format(new Date(value))} UTC`;
+}
+
+// Other story pages, those sharing a topic with this one first.
+function relatedPages(
+	pages: readonly EventPageSummary[],
+	current: { slug: string; topicIds: readonly string[] }
+): EventPageSummary[] {
+	const topics = new Set(current.topicIds);
+	const others = pages.filter((entry) => entry.slug !== current.slug);
+	const shared = (entry: EventPageSummary) =>
+		entry.topicIds.some((topic) => topics.has(topic)) ? 1 : 0;
+	return others
+		.map((entry, index) => ({ entry, index }))
+		.sort((a, b) => shared(b.entry) - shared(a.entry) || a.index - b.index)
+		.slice(0, RELATED_LIMIT)
+		.map(({ entry }) => entry);
 }
 
 export const Route = createFileRoute("/{-$locale}/events_/$slug")({
 	component: EventPageRoute,
 	loader: async ({ context, params }) => {
 		const locale = resolveLocale(params.locale);
-		if (!editionOf(locale) || (params.locale && params.locale !== locale)) {
+		if (params.locale && params.locale !== locale) {
 			throw notFound();
 		}
 		const options = eventPageQueryOptions(params.slug);
@@ -138,21 +168,24 @@ export const Route = createFileRoute("/{-$locale}/events_/$slug")({
 	},
 	head: ({ loaderData, params }) => {
 		const locale = resolveLocale(params.locale);
-		const edition = editionOf(locale) ?? "en";
 		const page = loaderData?.page;
+		const { edition, indexable } = eventPageEdition(locale, page?.langs);
 		const content = page?.content[edition];
 		const path = `/events/${params.slug}`;
-		const head = buildSeo({
-			alternateLocales: page ? EDITIONS : [],
+		const seo = buildSeo({
+			alternateLocales: page ? indexableEditions(page.langs) : [],
 			description: content?.description,
 			locale,
-			// No loader data means the page was not found.
-			noindex: !page,
+			// No loader data means the page was not found; a locale without
+			// its own edition shows the English text and stays out of the
+			// index.
+			noindex: !(page && indexable),
 			path,
 			title: content?.title,
 			type: "article",
 		});
-		if (!(page && content)) {
+		const head = page ? noindexFollow(seo) : seo;
+		if (!(page && content && indexable)) {
 			return head;
 		}
 		const url = (target: string) =>
@@ -161,13 +194,14 @@ export const Route = createFileRoute("/{-$locale}/events_/$slug")({
 		return {
 			...head,
 			scripts: [
-				newsArticle({
-					citations: page.sources.map((source) => source.url),
+				eventPageArticle({
 					dateModified: page.updatedAt,
 					datePublished: page.publishedAt,
 					description: content.description,
 					headline: content.title,
 					inLanguage: edition === "zh" ? "zh-CN" : "en",
+					sources: page.sources,
+					topics: page.topicIds.map((topic) => topicLabel(topic, locale)),
 					url: url(path),
 				}),
 				breadcrumbList([
@@ -232,16 +266,15 @@ const SECTION_TITLE =
 function EventPageRoute() {
 	const params = Route.useParams();
 	const locale = resolveLocale(params.locale);
-	const edition = editionOf(locale) ?? "en";
-	const strings = edition === "zh" ? ZH : EN;
 	const localeParam = localePathParam(locale);
 	const page = useQuery(eventPageQueryOptions(params.slug)).data;
-	const others = (useQuery(eventPagesQueryOptions).data ?? [])
-		.filter((entry) => entry.slug !== params.slug)
-		.slice(0, RELATED_LIMIT);
+	const pages = useQuery(eventPagesQueryOptions).data ?? [];
 	if (!page) {
 		return null;
 	}
+	const { edition } = eventPageEdition(locale, page.langs);
+	const strings = edition === "zh" ? ZH : EN;
+	const others = relatedPages(pages, page);
 	const content = page.content[edition];
 	const publishers = new Set(page.sources.map((source) => source.publisher));
 
@@ -267,16 +300,17 @@ function EventPageRoute() {
 					<p className="text-[12px] text-[var(--text-muted)]">
 						{strings.firstReported}{" "}
 						<time dateTime={page.firstReportedAt}>
-							{formatDate(page.firstReportedAt, locale)}
+							{formatDate(page.firstReportedAt, edition)}
 						</time>
 						{" · "}
 						{strings.updated}{" "}
 						<time dateTime={page.updatedAt}>
-							{formatDate(page.updatedAt, locale)}
+							{formatDate(page.updatedAt, edition)}
 						</time>
 						{" · "}
-						{[...publishers].length}{" "}
-						{edition === "zh" ? "家媒体" : "publishers"}
+						<a className="hover:underline" href="#coverage">
+							{strings.outlets(publishers.size)}
+						</a>
 					</p>
 				</header>
 
@@ -311,10 +345,11 @@ function EventPageRoute() {
 					<Paragraphs text={content.divergence} />
 				</section>
 
-				<section className="space-y-3">
-					<h2 className={SECTION_TITLE}>
+				<section className="space-y-3" id="coverage">
+					<h2 className={SECTION_TITLE}>{strings.outlets(publishers.size)}</h2>
+					<p className="text-[12px] text-[var(--text-muted)]">
 						{strings.coverage(page.sources.length)}
-					</h2>
+					</p>
 					<ul className="divide-y divide-[var(--border-subtle)] border border-[var(--border-default)] bg-[var(--surface-card)]">
 						{page.sources.map((source) => (
 							<li
@@ -343,7 +378,7 @@ function EventPageRoute() {
 											<>
 												{" · "}
 												<time dateTime={source.publishedAt}>
-													{formatDate(source.publishedAt, locale)}
+													{formatDateTime(source.publishedAt, edition)}
 												</time>
 											</>
 										) : null}
@@ -375,6 +410,13 @@ function EventPageRoute() {
 						{strings.related}
 					</h2>
 					<p className="flex flex-wrap gap-x-4 gap-y-1">
+						<Link
+							className="text-[var(--accent-blue)] hover:underline"
+							params={{ locale: localeParam }}
+							to="/{-$locale}/events"
+						>
+							← {strings.allStories}
+						</Link>
 						{page.topicIds.map((topic) => (
 							<Link
 								className="text-[var(--accent-blue)] hover:underline"

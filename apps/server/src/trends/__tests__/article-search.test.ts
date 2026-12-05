@@ -213,3 +213,70 @@ test("real MCP history search leads to a historical article and continuation wit
 	await Promise.all(backgroundTasks);
 	d1.close();
 });
+
+test("search narrows to sources, matches whole words and joins OR terms", async () => {
+	const d1 = database();
+	d1.database.exec(
+		"INSERT INTO source (source_id, generation) VALUES ('openai-news', 2)"
+	);
+	const time = Date.parse("2026-09-26T00:00:00Z") / 1000;
+	for (const [source, id, title] of [
+		["openai-news", "o1", "Expanding access for public servants"],
+		["anthropic-news", "agents", "Claude agents ship"],
+		["anthropic-news", "ssh", "SSH agent forwarding, explained"],
+	]) {
+		d1.database
+			.query(
+				"INSERT INTO source_item (source_id,item_id,generation,url,title,description,rank,published_at,fetched_at,last_seen_at,content_hash) VALUES (?,?,1,?,?,'',1,?,?,?,'hash')"
+			)
+			.run(
+				source ?? "",
+				id ?? "",
+				`https://example.com/${id}`,
+				title ?? "",
+				time,
+				time,
+				time
+			);
+	}
+	const ids = async (input: Record<string, unknown>) =>
+		(await d1.run(() => searchArticles({ since, until, ...input }))).hits.map(
+			(hit) => hit.itemId
+		);
+	expect(await ids({ query: "agent" })).toEqual(["agents", "ssh"]);
+	expect(await ids({ query: "agent", match: "word" })).toEqual(["ssh"]);
+	// Same time: ordered by source id.
+	expect(await ids({ query: "public servants OR forwarding" })).toEqual([
+		"ssh",
+		"o1",
+	]);
+	// A company's own posts often omit its name; sourceIds finds them.
+	expect(await ids({ query: "access", sourceIds: "openai-news" })).toEqual([
+		"o1",
+	]);
+	await expect(
+		d1.run(() =>
+			searchArticles({ query: "x", since, until, sourceIds: "no-such-source" })
+		)
+	).rejects.toThrow("Unknown source: no-such-source");
+	const first = await d1.run(() =>
+		searchArticles({
+			query: "agent",
+			sourceIds: "anthropic-news",
+			since,
+			until,
+			limit: 1,
+		})
+	);
+	await expect(
+		d1.run(() => searchArticles({ query: "agent", cursor: first.nextCursor }))
+	).rejects.toThrow("keep query, topic, sourceIds");
+	const app = new Hono();
+	app.route("/api/trends", trendsRoutes);
+	const article = await d1.run(() =>
+		app.request("/api/trends/article?sourceId=no-such-source&itemId=x")
+	);
+	expect(article.status).toBe(404);
+	expect((await article.json()).error).toBe("source_not_found");
+	d1.close();
+});

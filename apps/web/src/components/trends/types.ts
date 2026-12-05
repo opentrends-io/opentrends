@@ -28,6 +28,10 @@ export interface SourceCardData {
 	homeUrl?: string;
 	itemCount?: number;
 	items: NewsItem[];
+	// Set only on the server-rendered first paint of a topic page: the card
+	// carries a preview of its queue (itemCount stays the full count) and the
+	// browser loads the rest right after hydration.
+	itemsDeferred?: boolean;
 	itemsTruncated?: boolean;
 	// A ranking keeps the platform's own order (hot lists, trending); a
 	// feed is newest first.
@@ -240,6 +244,9 @@ export interface EventPageView {
 	content: Record<EventPageLang, EventPageContent>;
 	firstReportedAt: string;
 	keyword: string;
+	/** Editions that passed the quality gate and may be indexed; absent
+	 * from older API builds, where both editions passed. */
+	langs?: EventPageLang[];
 	lastReportedAt: string;
 	publishedAt: string;
 	slug: string;
@@ -252,6 +259,8 @@ export interface EventPageView {
 export interface EventPageSummary {
 	description: Record<EventPageLang, string>;
 	keyword: string;
+	/** Editions that may be indexed; absent from older API builds. */
+	langs?: EventPageLang[];
 	publishedAt: string;
 	slug: string;
 	title: Record<EventPageLang, string>;

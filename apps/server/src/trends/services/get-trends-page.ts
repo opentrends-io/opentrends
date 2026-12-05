@@ -27,6 +27,7 @@ import {
 	selectDueSourceIds,
 } from "./source-refresh-priority";
 import {
+	isTranslatedLanguage,
 	needsTranslation,
 	type TranslationLanguage,
 	type TranslationMode,
@@ -351,6 +352,9 @@ function hasPendingTranslations(
 	page: TrendsPageData,
 	lang: TranslationLanguage
 ): boolean {
+	if (!isTranslatedLanguage(lang)) {
+		return false;
+	}
 	return page.sections.some((section) =>
 		section.sources.some((source) =>
 			source.items.some((item) => needsTranslation(item, lang))

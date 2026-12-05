@@ -4,14 +4,15 @@ import { LandingBrief } from "./landing-brief";
 import { LandingClosing } from "./landing-closing";
 import { landingStrings } from "./landing-copy";
 import { LandingEvents } from "./landing-events";
-import { LandingHero } from "./landing-hero";
+import { LandingHero, LandingShowcase } from "./landing-hero";
 import type { LandingData } from "./landing-model";
 import { LandingSources } from "./landing-sources";
 
-// The page at `/`, five screens: one claim and the real product; an event
-// several outlets reported, in your language; the day's brief and the same
-// data for an agent; the sources; the code and the questions. Every
-// visitor and crawler gets the same page.
+// The page at `/`, five screens: one claim, then the day's brief (real,
+// dated content on the first screen) with the same data for an agent; the
+// real product; an event several outlets reported, in your language; the
+// sources; the code and the questions. Every visitor and crawler gets the
+// same page.
 
 export function LandingPage({
 	data,
@@ -29,14 +30,15 @@ export function LandingPage({
 				sourceCount={data.sourceCount}
 				strings={strings}
 			/>
-			<LandingEvents
-				event={data.event}
+			<LandingBrief
+				digest={data.digest}
 				locale={locale}
 				localeParam={localeParam}
 				strings={strings}
 			/>
-			<LandingBrief
-				digest={data.digest}
+			<LandingShowcase localeParam={localeParam} strings={strings} />
+			<LandingEvents
+				event={data.event}
 				locale={locale}
 				localeParam={localeParam}
 				strings={strings}

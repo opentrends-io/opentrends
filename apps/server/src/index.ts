@@ -16,8 +16,11 @@ import { feedRoutes } from "./routes/feeds";
 import { imageRoutes } from "./routes/images";
 import { createMcpRoutes } from "./routes/mcp";
 import { publicApiSpecification } from "./routes/public-openapi";
+import { shareRoutes } from "./routes/share";
 import { skillsRoutes } from "./routes/skills";
 import { sourcesRoutes } from "./routes/sources";
+import { statsRoutes } from "./routes/stats";
+import { storiesRoutes } from "./routes/stories";
 import { topicsRoutes } from "./routes/topics";
 import { translationHealthRoutes } from "./routes/translation-health";
 import { trendsRoutes } from "./routes/trends";
@@ -28,6 +31,10 @@ import {
 } from "./runtime";
 import { runBriefingDeliveryTick } from "./trends/services/briefing-subscriptions";
 import { runEventMergeJob } from "./trends/services/event-merge-jobs";
+import {
+	enqueueEventPageAutopublish,
+	runEventPageAutopublishJob,
+} from "./trends/services/event-page-autopublish";
 import { runTrendsRefreshTick } from "./trends/services/refresh-scheduler";
 import { runSummaryPrewarmJob } from "./trends/services/summary-prewarm-jobs";
 import { isTranslationPagePath } from "./trends/services/translation-http-cache";
@@ -145,13 +152,16 @@ app.use("/api/trends/*", async (c, next) => {
 
 app.route("/api/image", imageRoutes);
 app.route("/api/events", eventsRoutes);
+app.route("/api/stories", storiesRoutes);
 app.route("/api/internal/translation-health", translationHealthRoutes);
 app.route("/api/skills", skillsRoutes);
+app.route("/api/stats", statsRoutes);
 app.route("/api/trends", trendsRoutes);
 app.route("/api/sources", sourcesRoutes);
 app.route("/api/topics", topicsRoutes);
 app.route("/api/briefings", briefingRoutes);
 app.route("/api/archive", archiveRoutes);
+app.route("/api/share", shareRoutes);
 app.route("/api/event-pages", eventPageRoutes);
 app.route("/api/trends", feedRoutes);
 app.route("/api/trends", calendarRoutes);
@@ -214,6 +224,10 @@ async function processQueueMessage(message: WorkerQueueMessage): Promise<void> {
 		await runEventMergeJob(message.payload);
 		return;
 	}
+	if (message.kind === "event-page-autopublish") {
+		await runEventPageAutopublishJob(message.payload);
+		return;
+	}
 	if (message.kind === "translation-prewarm") {
 		await runTranslationPrewarmJob(message.payload);
 		return;
@@ -261,6 +275,14 @@ export default {
 		executionContext.waitUntil(
 			runWithWorkerBindings(bindings, () =>
 				runTrendsRefreshTick(controller.scheduledTime)
+			)
+		);
+		// Story pages: queued once an hour while EVENT_PAGES_AUTOPUBLISH is on.
+		executionContext.waitUntil(
+			runWithWorkerBindings(bindings, () =>
+				enqueueEventPageAutopublish(controller.scheduledTime).catch((error) => {
+					console.warn("[event-pages] autopublish enqueue failed", error);
+				})
 			)
 		);
 		executionContext.waitUntil(

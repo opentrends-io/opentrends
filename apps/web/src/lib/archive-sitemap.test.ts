@@ -75,6 +75,17 @@ describe("archive sitemap", () => {
 		expect(archiveDayEditions(index, "cn", "2026-09-28", "en")).toEqual([]);
 	});
 
+	it("leaves out languages whose day pages are not indexed", () => {
+		const xml = buildArchiveSitemapXml("https://opentrends.io", {
+			generatedAt: 1,
+			topics: { ai: { en: ["2026-09-28"], "de-DE": ["2026-09-28"] } },
+		});
+		expect(xml).not.toContain("de-DE");
+		expect(xml.match(/<url>/g)).toHaveLength(1);
+		// The one remaining edition names no alternates.
+		expect(xml).not.toContain("hreflang");
+	});
+
 	it("accepts only a well-formed index", () => {
 		expect(isArchiveIndex({ generatedAt: 1, topics: {} })).toBe(true);
 		expect(
