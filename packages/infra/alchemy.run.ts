@@ -141,6 +141,19 @@ export const api = await Worker("api", {
 					GITHUB_OAUTH_KEY: alchemy.secret.env.GITHUB_OAUTH_KEY,
 				}
 			: {}),
+		// Read-only site statistics for bots; absent unless all three are set.
+		...(process.env.GA4_PROPERTY_ID &&
+		process.env.GA4_SERVICE_ACCOUNT_JSON &&
+		process.env.STATS_API_KEY
+			? {
+					GA4_PROPERTY_ID: alchemy.env.GA4_PROPERTY_ID,
+					GA4_SERVICE_ACCOUNT_JSON: alchemy.secret.env.GA4_SERVICE_ACCOUNT_JSON,
+					STATS_API_KEY: alchemy.secret.env.STATS_API_KEY,
+					...(process.env.STATS_SITE_HOSTS
+						? { STATS_SITE_HOSTS: alchemy.env.STATS_SITE_HOSTS }
+						: {}),
+				}
+			: {}),
 		...(process.env.RSSHUB_BASE_URLS
 			? { RSSHUB_BASE_URLS: alchemy.env.RSSHUB_BASE_URLS }
 			: {}),

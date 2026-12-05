@@ -99,6 +99,10 @@ Optional trend and summary settings include:
 - `LLM_TRANSLATION_MODEL`
 - `LLM_ENABLE_THINKING`
 - `TRENDS_REFRESH_SCHEDULER`
+- `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_JSON` (secret), `STATS_API_KEY`
+  (secret), `STATS_SITE_HOSTS`: the read-only site statistics endpoint below.
+  The first three must all be set; otherwise `/api/stats/*` answers 503
+  `{"error":"stats_not_configured"}` and nothing else changes.
 
 Alchemy injects `VITE_SERVER_URL` into the web app. Optionally configure:
 
@@ -109,6 +113,55 @@ Alchemy injects `VITE_SERVER_URL` into the web app. Optionally configure:
   Unset, no analytics script is loaded. GA4 runs only on the host of
   `VITE_SITE_URL` and skips visitors who send Do Not Track or Global Privacy
   Control.
+
+### Site statistics for bots (optional)
+
+A server-to-server, read-only view of Google Analytics 4 so a bot can report
+daily numbers. Send `Authorization: Bearer <STATS_API_KEY>`; responses are
+`Cache-Control: private, no-store` and have no CORS headers.
+
+- `GET /api/stats/daily?date=YYYY-MM-DD&site=opentrends|aievents|all`: one
+  document for a day. `date` defaults to yesterday in Asia/Shanghai.
+- `GET /api/stats/range?start=&end=&site=`: daily series of the totals, at
+  most 92 days.
+- `GET /api/stats/realtime`: active users in the last 30 minutes, by page and
+  by event.
+
+Daily response, trimmed:
+
+```json
+{
+  "date": "2026-12-04", "site": "all", "complete": false,
+  "dataFreshness": "provisional",
+  "summary": ["All sites had 120 users, ..."],
+  "notes": ["Visitors who block analytics ... are not counted ..."],
+  "totals": { "users": 120, "newUsers": 90, "sessions": 150, "pageViews": 400,
+    "engagedSessions": 105, "engagementRate": 0.7, "averageEngagementSeconds": 30 },
+  "comparison": { "previousDay": {}, "sevenDayAverage": {},
+    "changeVsPreviousDay": { "users": 0.2 }, "changeVsSevenDayAverage": {} },
+  "topPages": [{ "path": "/", "pageViews": 90, "users": 70, "averageEngagementSeconds": 42.9 }],
+  "traffic": { "channels": [], "bySessionSource": [{ "source": "aievents", "sessions": 30, "users": 25 }] },
+  "countries": [], "devices": [], "events": [{ "event": "page_view", "count": 400, "users": 120 }],
+  "choiceDimension": true, "eventChoices": { "change_layout": [{ "choice": "stream", "count": 5, "users": 4 }] },
+  "outboundClicks": [{ "domain": "github.com", "clicks": 7, "users": 5 }],
+  "crossSiteFunnel": { "openAiEventsClicksOnOpentrends": 5,
+    "aieventsSessionsFromOpentrends": 12, "opentrendsSessionsFromAievents": 30 },
+  "scrollDepthDimension": true, "scrollDepth": [{ "percent": 25, "count": 30, "users": 28 }]
+}
+```
+
+Rates are fractions from 0 to 1; `change*` values are fractions of the
+baseline (`0.2` is +20%, `null` when the baseline is 0). Lists are sorted by
+count, descending. `complete: false` means GA4 may still add data (it can take
+24 to 48 hours); finished days are cached for 30 days, recent ones for an hour,
+realtime for 60 seconds. The property is shared with other sites, so every
+report is limited to the hosts in `STATS_SITE_HOSTS` (default
+`opentrends=opentrends.io,www.opentrends.io;aievents=aievents.yytyyf.com`).
+`eventChoices`, `eventLinkAreas` and `scrollDepth` need the event parameters
+`choice`, `link_area` and `percent_scrolled` registered as event-scoped custom
+dimensions in GA4 Admin; without them the blocks are omitted and the matching
+`*Dimension` flag is `false`. Errors: 401 bad key, 400 bad parameters, 502
+`ga4_auth_failed`, `ga4_permission_denied` or `ga4_quota`.
 
 ## Caching
 

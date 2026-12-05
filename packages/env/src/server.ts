@@ -27,6 +27,14 @@ const serverEnvSchema = z
 		EMAIL_PROVIDER: z
 			.enum(["forward-email", "resend"])
 			.default("forward-email"),
+		// Read-only site statistics for the owner's bots (/api/stats). All four
+		// are optional; unless the first three are set the endpoint answers 503.
+		// Values are validated by the route, not here, so a typo never takes the
+		// whole API down.
+		GA4_PROPERTY_ID: z.string().min(1).optional(),
+		GA4_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
+		STATS_API_KEY: z.string().min(1).optional(),
+		STATS_SITE_HOSTS: z.string().min(1).optional(),
 		GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 		GOOGLE_OAUTH_KEY: z.string().min(1).optional(),
 		GITHUB_CLIENT_ID: z.string().min(1).optional(),
