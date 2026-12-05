@@ -15,9 +15,10 @@ import {
 	TEXT_LINK_CLASS,
 } from "./landing-ui";
 
-// The first screen: one claim, two doors, and the real product underneath.
-// The three ways to read are full first screens of the live site
-// (public/landing), switched by tab, large enough to read.
+// The first screen: one claim and two doors; today's brief follows it
+// (landing-brief.tsx), then the real product. The three ways to read are full
+// first screens of the live site (public/landing), switched by tab, large
+// enough to read.
 
 const MCP_COMMAND =
 	"claude mcp add --transport http opentrends https://api.opentrends.io/mcp";
@@ -97,7 +98,7 @@ function ViewLink({
 	);
 }
 
-function Showcase({
+export function LandingShowcase({
 	localeParam,
 	strings,
 }: {
@@ -171,14 +172,14 @@ export function LandingHero({
 }) {
 	return (
 		<section className="bg-[var(--surface-app)]">
-			<div className={`${CONTAINER_CLASS} pt-16 pb-10 sm:pt-20`}>
+			<div className={`${CONTAINER_CLASS} pt-12 pb-8 sm:pt-14`}>
 				<p className="text-[12px] text-[var(--text-muted)]">
 					{strings.eyebrow}
 				</p>
 				<h1 className="mt-4 max-w-3xl text-balance font-semibold text-[34px] text-[var(--text-heading)] leading-[1.12] tracking-tight sm:text-[46px]">
 					{strings.heroTitle}
 				</h1>
-				<p className="mt-5 max-w-2xl text-[16px] text-[var(--text-secondary)] leading-relaxed sm:text-[18px]">
+				<p className="mt-4 max-w-3xl text-[16px] text-[var(--text-secondary)] leading-relaxed sm:text-[18px]">
 					{strings.heroBody(sourceCount)}
 				</p>
 				<div className="mt-7 flex flex-wrap items-center gap-3">
@@ -209,7 +210,6 @@ export function LandingHero({
 					</code>
 				</p>
 			</div>
-			<Showcase localeParam={localeParam} strings={strings} />
 		</section>
 	);
 }
