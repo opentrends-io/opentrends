@@ -4,6 +4,9 @@ import { createRedditAdapter, redditAdapter } from "../adapters/native/reddit";
 
 const originalFetch = globalThis.fetch;
 const SUBREDDIT_ERROR_RE = /subreddit/;
+// The error names what each fallback answered, the archive's reason first.
+const ALL_FALLBACKS_FAILED_RE =
+	/^Reddit r\/LocalLLaMA failed\. archive: Arctic Shift returned no posts.*; atom: .*; rsshub: /;
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
@@ -308,7 +311,7 @@ describe("redditAdapter", () => {
 				signal: new AbortController().signal,
 				params: { subreddit: "LocalLLaMA" },
 			})
-		).rejects.toThrow();
+		).rejects.toThrow(ALL_FALLBACKS_FAILED_RE);
 		expect(requestedUrls.some((url) => url.endsWith("/.rss"))).toBe(true);
 		expect(requestedUrls.some((url) => url.includes("rsshub.test"))).toBe(true);
 	});
