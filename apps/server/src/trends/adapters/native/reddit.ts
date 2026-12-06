@@ -115,12 +115,10 @@ async function fetchRedditFallback(
 			return await attempt();
 		} catch (error) {
 			if (ctx.signal.aborted) {
-				// Out of time: say how far it got, not only that it stopped.
-				throw failures.length > 0
-					? new Error(
-							`Reddit r/${subreddit} timed out at ${name}. ${failures.join("; ")}`
-						)
-					: error;
+				// Out of time: say which step it was on and what failed before it.
+				throw new Error(
+					`Reddit r/${subreddit} timed out at ${name}. ${failures.join("; ")}`.trim()
+				);
 			}
 			const reason = error instanceof Error ? error.message : String(error);
 			failures.push(`${name}: ${reason.slice(0, FAILURE_REASON_MAX_CHARS)}`);

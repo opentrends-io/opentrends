@@ -316,6 +316,25 @@ describe("redditAdapter", () => {
 		expect(requestedUrls.some((url) => url.includes("rsshub.test"))).toBe(true);
 	});
 
+	test("a refresh that runs out of time says which step it was on", async () => {
+		const controller = new AbortController();
+		globalThis.fetch = ((input) => {
+			if (String(input).includes("arctic-shift")) {
+				controller.abort();
+				return Promise.reject(new Error("The operation was aborted"));
+			}
+			return Promise.resolve(new Response("blocked", { status: 403 }));
+		}) as unknown as typeof fetch;
+
+		await expect(
+			createRedditAdapter().fetch({
+				sourceId: "reddit-bci",
+				signal: controller.signal,
+				params: { subreddit: "BCI" },
+			})
+		).rejects.toThrow("Reddit r/BCI timed out at archive.");
+	});
+
 	test("asks a busy archive once more before moving on", async () => {
 		const requestedUrls: string[] = [];
 		let archiveCalls = 0;
