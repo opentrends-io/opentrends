@@ -192,6 +192,7 @@ describe("redditAdapter", () => {
 		}) as unknown as typeof fetch;
 
 		const items = await createRedditAdapter({
+			archiveRetryDelayMs: 1,
 			rssHubBaseUrls: ["https://rsshub.test"],
 		}).fetch({
 			sourceId: "reddit-localllama",
@@ -310,5 +311,50 @@ describe("redditAdapter", () => {
 		).rejects.toThrow();
 		expect(requestedUrls.some((url) => url.endsWith("/.rss"))).toBe(true);
 		expect(requestedUrls.some((url) => url.includes("rsshub.test"))).toBe(true);
+	});
+
+	test("asks a busy archive once more before moving on", async () => {
+		const requestedUrls: string[] = [];
+		let archiveCalls = 0;
+		globalThis.fetch = ((input) => {
+			const url = String(input);
+			requestedUrls.push(url);
+			if (!url.includes("arctic-shift")) {
+				return Promise.resolve(new Response("blocked", { status: 403 }));
+			}
+			archiveCalls += 1;
+			if (archiveCalls === 1) {
+				return Promise.resolve(
+					Response.json(
+						{ data: null, error: "Timeout. Maybe slow down a bit" },
+						{ status: 422 }
+					)
+				);
+			}
+			return Promise.resolve(
+				Response.json({
+					data: [
+						{
+							created_utc: 1_800_000_000,
+							id: "p1",
+							score: 12,
+							selftext: "",
+							title: "Second try worked",
+							url: "https://example.com/post",
+						},
+					],
+				})
+			);
+		}) as unknown as typeof fetch;
+
+		const items = await createRedditAdapter({ archiveRetryDelayMs: 1 }).fetch({
+			sourceId: "reddit-rust",
+			signal: new AbortController().signal,
+			params: { subreddit: "rust" },
+		});
+
+		expect(archiveCalls).toBe(2);
+		expect(requestedUrls).toHaveLength(3);
+		expect(items.map((item) => item.title)).toEqual(["Second try worked"]);
 	});
 });

@@ -96,10 +96,10 @@ async function fetchRedditRssHub(
 async function fetchRedditFallback(
 	ctx: FetchContext,
 	subreddit: string,
-	rssHubBaseUrls?: string[]
+	options: RedditAdapterOptions
 ): Promise<NewsItem[]> {
 	const attempts = [
-		() => fetchArcticShift(ctx, subreddit),
+		() => fetchArcticShift(ctx, subreddit, options.archiveRetryDelayMs),
 		() => fetchRedditAtom(ctx, subreddit),
 	];
 	for (const attempt of attempts) {
@@ -111,7 +111,7 @@ async function fetchRedditFallback(
 			}
 		}
 	}
-	return await fetchRedditRssHub(ctx, subreddit, rssHubBaseUrls);
+	return await fetchRedditRssHub(ctx, subreddit, options.rssHubBaseUrls);
 }
 
 // Arctic Shift (https://github.com/ArthurHeitmann/arctic_shift) is a
@@ -129,6 +129,11 @@ const ARCTIC_SHIFT_SEARCH_URL =
 const ARCTIC_SHIFT_FIELDS =
 	"id,title,url,score,num_comments,created_utc,selftext";
 const ARCTIC_SHIFT_LIMIT = 100;
+// It answers 422 "slow down" (or 429) when several requests arrive at once.
+// The scheduler asks for one subreddit per tick; a topic page that wakes
+// several at once gets one more try each, a moment apart.
+const ARCTIC_SHIFT_BUSY_RE = /^HTTP (?:422|429) /;
+const ARCTIC_SHIFT_RETRY_DELAY_MS = 1200;
 // One order of magnitude of score is worth this many seconds of age.
 const HOT_SECONDS_PER_DECADE = 45_000;
 const REMOVED_TEXT_RE = /^\[(?:removed|deleted)\]$/i;
@@ -174,9 +179,42 @@ function arcticShiftChild(
 	};
 }
 
+function waitBeforeRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(resolve, delayMs * (1 + Math.random()));
+		signal.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(timer);
+				reject(signal.reason);
+			},
+			{ once: true }
+		);
+	});
+}
+
+async function requestArcticShift(
+	url: string,
+	signal: AbortSignal,
+	retryDelayMs: number
+): Promise<{ data?: ArcticShiftPost[] | null }> {
+	try {
+		return await fetchJson(url, { signal });
+	} catch (error) {
+		const busy =
+			error instanceof Error && ARCTIC_SHIFT_BUSY_RE.test(error.message);
+		if (!busy || signal.aborted) {
+			throw error;
+		}
+	}
+	await waitBeforeRetry(retryDelayMs, signal);
+	return await fetchJson(url, { signal });
+}
+
 async function fetchArcticShift(
 	ctx: FetchContext,
-	subreddit: string
+	subreddit: string,
+	retryDelayMs = ARCTIC_SHIFT_RETRY_DELAY_MS
 ): Promise<NewsItem[]> {
 	const query = new URLSearchParams({
 		fields: ARCTIC_SHIFT_FIELDS,
@@ -184,9 +222,10 @@ async function fetchArcticShift(
 		sort: "desc",
 		subreddit,
 	});
-	const body = await fetchJson<{ data?: ArcticShiftPost[] | null }>(
+	const body = await requestArcticShift(
 		`${ARCTIC_SHIFT_SEARCH_URL}?${query}`,
-		{ signal: ctx.signal }
+		ctx.signal,
+		retryDelayMs
 	);
 	const fetchedAt = Date.now();
 	const posts = (body.data ?? [])
@@ -256,6 +295,8 @@ function toNewsItem(
 }
 
 interface RedditAdapterOptions {
+	/** Wait before the one retry of a busy archive; tests shorten it. */
+	archiveRetryDelayMs?: number;
 	rssHubBaseUrls?: string[];
 }
 
@@ -279,11 +320,7 @@ export function createRedditAdapter(
 				if (ctx.signal.aborted) {
 					throw error;
 				}
-				return await fetchRedditFallback(
-					ctx,
-					subreddit,
-					options.rssHubBaseUrls
-				);
+				return await fetchRedditFallback(ctx, subreddit, options);
 			}
 			const fetchedAt = Date.now();
 			const items: NewsItem[] = [];

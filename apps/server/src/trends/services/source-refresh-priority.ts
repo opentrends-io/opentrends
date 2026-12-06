@@ -38,6 +38,9 @@ export function prioritizeExpiredSourceIds(
 }
 
 export interface DueSourceSelectionOptions {
+	// Groups with a limit of their own, for an upstream that must be asked
+	// more slowly than the rest.
+	hostLimits?: Readonly<Record<string, number>>;
 	// Groups sources that hit the same upstream (a feed host, the shared
 	// RSSHub pool, one native API). Ungrouped when omitted.
 	hostOf?: (sourceId: SourceId) => string;
@@ -76,7 +79,7 @@ export function selectDueSourceIds(
 			);
 		});
 	const max = Math.max(0, limit);
-	const { hostOf, maxPerHost } = options;
+	const { hostLimits, hostOf, maxPerHost } = options;
 	if (!(hostOf && maxPerHost)) {
 		return due.slice(0, max).map(({ sourceId }) => sourceId);
 	}
@@ -88,7 +91,7 @@ export function selectDueSourceIds(
 		}
 		const host = hostOf(sourceId);
 		const count = perHost.get(host) ?? 0;
-		if (count >= maxPerHost) {
+		if (count >= (hostLimits?.[host] ?? maxPerHost)) {
 			continue;
 		}
 		perHost.set(host, count + 1);
