@@ -4,8 +4,10 @@ import type {
 	SourceKind,
 	SourcePreset,
 } from "../types";
+import { getOfficialSourceIds } from "./source-roles";
 
-const EVENT_ELIGIBLE_SOURCE_ID_LIST = [
+// The press feeds whose reports are merged into stories.
+const PRESS_EVENT_SOURCE_ID_LIST = [
 	"9to5mac",
 	"36kr-news",
 	"apnews-technology",
@@ -50,6 +52,35 @@ const EVENT_ELIGIBLE_SOURCE_ID_LIST = [
 	"wired",
 	"wired-science",
 ] as const;
+
+const PRESS_EVENT_SOURCE_IDS = new Set<string>(PRESS_EVENT_SOURCE_ID_LIST);
+
+// Official channels that stay out of the stories: a shop blog with dozens
+// of posts a day, a weekly newsletter that rounds up other people's news,
+// and a feed that only carries Google News redirect links.
+const UNCLUSTERED_OFFICIAL_SOURCE_IDS = new Set<string>([
+	"adafruit",
+	"deeplearning-the-batch",
+	"tindie-blog",
+	"zhipu-research",
+]);
+
+// Companies and labs writing about their own work. Their posts join the
+// stories the press reports, so a story can lead with the first-hand post.
+const FIRST_HAND_EVENT_SOURCE_ID_LIST = getOfficialSourceIds()
+	.filter(
+		(id) =>
+			!(
+				PRESS_EVENT_SOURCE_IDS.has(id) ||
+				UNCLUSTERED_OFFICIAL_SOURCE_IDS.has(id)
+			)
+	)
+	.sort();
+
+const EVENT_ELIGIBLE_SOURCE_ID_LIST: readonly string[] = [
+	...PRESS_EVENT_SOURCE_ID_LIST,
+	...FIRST_HAND_EVENT_SOURCE_ID_LIST,
+];
 
 const EVENT_ELIGIBLE_SOURCE_IDS = new Set<string>(
 	EVENT_ELIGIBLE_SOURCE_ID_LIST
@@ -2225,4 +2256,17 @@ export function isEventEligibleSource(id: SourceId | string): boolean {
 
 export function getEventEligibleSourceIds(): string[] {
 	return [...EVENT_ELIGIBLE_SOURCE_ID_LIST];
+}
+
+// A press feed, as opposed to a company or lab writing about its own work.
+export function isPressEventSource(id: SourceId | string): boolean {
+	return PRESS_EVENT_SOURCE_IDS.has(id);
+}
+
+export function getPressEventSourceIds(): string[] {
+	return [...PRESS_EVENT_SOURCE_ID_LIST];
+}
+
+export function getFirstHandEventSourceIds(): string[] {
+	return [...FIRST_HAND_EVENT_SOURCE_ID_LIST];
 }

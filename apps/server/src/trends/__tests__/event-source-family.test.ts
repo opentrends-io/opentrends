@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
-import { getEventEligibleSourceIds, getSourcePreset } from "../config/sources";
+import {
+	getEventEligibleSourceIds,
+	getFirstHandEventSourceIds,
+	getPressEventSourceIds,
+	getSourcePreset,
+	isEventEligibleSource,
+	isPressEventSource,
+} from "../config/sources";
 import {
 	independentSourceCount,
 	sourceFamilyId,
@@ -48,8 +55,55 @@ describe("event source families", () => {
 		expect(sourceFamilyId("arxiv-robotics")).toBe("arxiv-robotics");
 	});
 
-	it("groups event sources exactly by the site they come from", () => {
-		const sourceIds = getEventEligibleSourceIds();
+	it("counts the channels of one company as one source", () => {
+		expect(
+			independentSourceCount([
+				{ sourceId: "openai-news" },
+				{ sourceId: "openai-research" },
+				{ sourceId: "openai-alignment" },
+			])
+		).toBe(1);
+		expect(
+			independentSourceCount([
+				{ sourceId: "anthropic-news" },
+				{ sourceId: "claude-blog" },
+				{ sourceId: "transformer-circuits" },
+			])
+		).toBe(1);
+		expect(
+			independentSourceCount([
+				{ sourceId: "google-ai-blog" },
+				{ sourceId: "deepmind-blog" },
+				{ sourceId: "techcrunch-ai" },
+				{ sourceId: "openai-news" },
+			])
+		).toBe(3);
+	});
+
+	it("clusters official channels next to the press, each in one list", () => {
+		const press = getPressEventSourceIds();
+		const firstHand = getFirstHandEventSourceIds();
+		expect(getEventEligibleSourceIds()).toEqual([...press, ...firstHand]);
+		expect(firstHand.filter((id) => press.includes(id))).toEqual([]);
+		for (const id of ["openai-news", "anthropic-news", "deepmind-blog"]) {
+			expect(firstHand).toContain(id);
+			expect(isEventEligibleSource(id)).toBe(true);
+			expect(isPressEventSource(id)).toBe(false);
+		}
+		// A shop blog, a newsletter and a redirect-only feed stay out.
+		for (const id of ["adafruit", "deeplearning-the-batch", "zhipu-research"]) {
+			expect(isEventEligibleSource(id)).toBe(false);
+		}
+		for (const id of firstHand) {
+			expect({ id, known: Boolean(getSourcePreset(id)) }).toEqual({
+				id,
+				known: true,
+			});
+		}
+	});
+
+	it("groups press sources exactly by the site they come from", () => {
+		const sourceIds = getPressEventSourceIds();
 		const siteOf = (sourceId: string) => {
 			const preset = getSourcePreset(sourceId);
 			const homeUrl = preset && "homeUrl" in preset ? preset.homeUrl : "";

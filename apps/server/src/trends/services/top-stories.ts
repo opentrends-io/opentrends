@@ -1,7 +1,6 @@
 import { db, schema } from "@opentrends/db";
 import { and, desc, eq, exists, gte, inArray, sql } from "drizzle-orm";
 
-import { getEventEligibleSourceIds } from "../config/sources";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
 	type EventFeedItem,
@@ -11,6 +10,7 @@ import {
 	readEventTopicIds,
 } from "./event-feed";
 import { readEventPageIndex } from "./event-page-store";
+import { primarySourceIsEventSource } from "./event-source-filter";
 import {
 	collapseThreads,
 	DEFAULT_STORY_LIMIT,
@@ -43,6 +43,8 @@ const SITE_URL = "https://opentrends.io";
 const API_URL = "https://api.opentrends.io";
 
 export interface TopStoriesOptions {
+	/** Only stories that a company or lab's own channel reported. */
+	firstHand?: boolean;
 	lang: TranslationLanguage;
 	limit?: number;
 	minSources?: number;
@@ -90,6 +92,8 @@ export interface TopStory {
 }
 
 export interface TopStoriesResponse {
+	/** True when only first-hand stories were asked for. */
+	firstHand: boolean;
 	generatedAt: string;
 	lang: TranslationLanguage;
 	limit: number;
@@ -141,7 +145,7 @@ async function readCandidateRows(
 		)
 		.where(
 			and(
-				inArray(trendEvent.primarySourceId, getEventEligibleSourceIds()),
+				primarySourceIsEventSource(),
 				gte(trendEvent.lastSeenAt, windowStart),
 				topicFilter
 			)
@@ -312,6 +316,7 @@ export async function getTopStories(
 	const window = options.window ?? DEFAULT_STORY_WINDOW;
 	const limit = options.limit ?? DEFAULT_STORY_LIMIT;
 	const minSources = options.minSources ?? 1;
+	const firstHand = options.firstHand ?? false;
 	const topics = options.topics?.length ? [...options.topics].sort() : [];
 	const windowStart = storyWindowStart(window, now);
 	const candidates = await readStoryCandidates(topics, new Date(windowStart));
@@ -319,7 +324,11 @@ export async function getTopStories(
 		rankStoryGroups(mergeDuplicateStories(candidates), {
 			now,
 			windowStart,
-		}).filter((story) => story.publisherCount >= minSources)
+		}).filter(
+			(story) =>
+				story.publisherCount >= minSources &&
+				(!firstHand || story.primary.firstHand)
+		)
 	);
 	const pageThreads = threads.slice(0, limit);
 	const page = pageThreads.map((thread) => thread.story);
@@ -333,6 +342,7 @@ export async function getTopStories(
 	const textFor = (language: TranslationLanguage, index: number) =>
 		localized[languages.indexOf(language)]?.[index];
 	return {
+		firstHand,
 		generatedAt: new Date(now).toISOString(),
 		lang: options.lang,
 		limit,

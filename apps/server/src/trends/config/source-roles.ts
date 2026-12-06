@@ -105,6 +105,14 @@ const OFFICIAL_SOURCE_IDS = new Set<string>([
 	"zhipu-research",
 ]);
 
+export function isOfficialSourceId(sourceId: string): boolean {
+	return OFFICIAL_SOURCE_IDS.has(sourceId);
+}
+
+export function getOfficialSourceIds(): string[] {
+	return [...OFFICIAL_SOURCE_IDS];
+}
+
 // People writing under their own name.
 const AUTHOR_SOURCE_IDS = new Set<string>([
 	"armin-ronacher",

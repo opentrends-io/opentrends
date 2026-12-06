@@ -20,7 +20,8 @@ fetched and extracted by the API when not already cached.
 
 The server sends `instructions` that tell the client to start with
 `get_top_stories`. Every tool is read-only. Stories are clustered from news
-outlets; first-party blogs and Hacker News are reached through `search`.
+outlets and the official channels of companies and labs; Hacker News and
+other communities are reached through `search`.
 
 For a weekly investigation, call `search` with `since` and `until`, then read
 the returned article IDs with `get_article`. Dates are ISO 8601 timestamps

@@ -54,16 +54,25 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 	},
 	query: {
 		topStories: {
-			parameters: ["topics", "window", "lang", "limit", "minSources"],
+			parameters: [
+				"topics",
+				"window",
+				"lang",
+				"limit",
+				"minSources",
+				"firstHand",
+			],
 			topics: "comma list of topic ids; default all",
 			window: ["6h", "12h", "24h", "36h", "48h", "72h", "7d"],
 			defaults: { window: "36h", lang: "en", limit: 10, minSources: 1 },
 			limit: "1..50",
 			minSources: "1..10",
+			firstHand:
+				"true = only stories that a company or lab's own channel reported; default false",
 			ranking:
 				"Published in the response's ranking field: publishers reporting inside the window, weighted by freshness (half-life 24 h), plus a first-party bonus; stories first reported before the window are halved",
 			coverage:
-				"Clustered from news outlets; first-party blogs and Hacker News are not clustered yet, use search with sourceIds",
+				"Clustered from news outlets and the official channels of companies and labs (primarySource.firstHand marks a story led by one); Hacker News and other communities are not clustered, use search with sourceIds",
 		},
 		events: {
 			sort: ["score", "time"],

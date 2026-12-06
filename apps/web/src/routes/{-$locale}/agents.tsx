@@ -79,7 +79,10 @@ const TOPICS = [
 ] as const;
 
 const MCP_TOOLS = [
-	["get_top_stories", "topics?, window?, lang?, limit?, minSources?"],
+	[
+		"get_top_stories",
+		"topics?, window?, lang?, limit?, minSources?, firstHand?",
+	],
 	["get_digest", "topic, window?, lang?"],
 	["search", "query, topic?, sourceIds?, match?, since?, until?"],
 	["get_article", "sourceId, itemId, cursor?"],

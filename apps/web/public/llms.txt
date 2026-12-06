@@ -6,9 +6,9 @@ Agents should use the JSON API, not the HTML pages. Every endpoint is public and
 
 ## Daily briefing: start here
 
-`GET https://api.opentrends.io/api/stories/top?topics=ai,programming&window=24h&limit=10` — the most important stories, already merged across outlets and ranked. Each story has `title` and one-line `summary` in `lang`, English and Chinese versions when cached (null otherwise), `primarySource` with the original link, `outlets[]` with `publishedAt`, `sourceCount`, `firstSeenAt`/`lastSeenAt` (ISO UTC), `followUp`, `related[]` and `score`; the response's `ranking` field states the formula. Parameters: `topics` (comma list, default all), `window` (`6h 12h 24h 36h 48h 72h 7d`, default `36h`), `lang` (default `en`), `limit` (1–50, default 10), `minSources` (1–10, default 1).
+`GET https://api.opentrends.io/api/stories/top?topics=ai,programming&window=24h&limit=10` — the most important stories, already merged across outlets and ranked. Each story has `title` and one-line `summary` in `lang`, English and Chinese versions when cached (null otherwise), `primarySource` with the original link, `outlets[]` with `publishedAt`, `sourceCount`, `firstSeenAt`/`lastSeenAt` (ISO UTC), `followUp`, `related[]` and `score`; the response's `ranking` field states the formula. Parameters: `topics` (comma list, default all), `window` (`6h 12h 24h 36h 48h 72h 7d`, default `36h`), `lang` (default `en`), `limit` (1–50, default 10), `minSources` (1–10, default 1), `firstHand` (`true` = only stories that a company or lab's own channel reported; such stories have `primarySource.firstHand: true`).
 
-Stories are clustered from news outlets only: first-party blogs (OpenAI, Anthropic, …) and Hacker News are not in them yet. Use `search` with `sourceIds` for those.
+Stories are clustered from news outlets and from the official channels of companies and labs (OpenAI, Anthropic, Google, …); a story led by such a channel has `primarySource.firstHand: true`. Hacker News and other communities are not in them. Use `search` with `sourceIds` for those.
 
 ## Read this next
 

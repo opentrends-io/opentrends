@@ -18,6 +18,7 @@ import {
 	parseIntegerParam,
 	parseLangParam,
 	parseListParam,
+	parseOptionalEnumParam,
 } from "./query-params";
 
 // GET /api/stories/top: the briefing endpoint for agents and bots. Not to be
@@ -28,7 +29,14 @@ const TOP_STORIES_CACHE_CONTROL =
 	"public, max-age=300, s-maxage=300, stale-while-revalidate=600";
 
 export function parseTopStoriesQuery(query: Record<string, string>) {
-	const known = new Set(["topics", "window", "lang", "limit", "minSources"]);
+	const known = new Set([
+		"topics",
+		"window",
+		"lang",
+		"limit",
+		"minSources",
+		"firstHand",
+	]);
 	// "_" cache-busters pass; anything else unknown is probably a typo such
 	// as topic= for topics=, which would otherwise be silently ignored.
 	const unknown = Object.keys(query).filter(
@@ -38,7 +46,7 @@ export function parseTopStoriesQuery(query: Record<string, string>) {
 		throw new InvalidParameterError(
 			unknown[0] ?? "",
 			query[unknown[0] ?? ""] ?? "",
-			`Unknown parameter ${unknown.join(", ")}. Use topics, window, lang, limit and minSources.`
+			`Unknown parameter ${unknown.join(", ")}. Use topics, window, lang, limit, minSources and firstHand.`
 		);
 	}
 	return {
@@ -60,6 +68,12 @@ export function parseTopStoriesQuery(query: Record<string, string>) {
 				min: 1,
 				max: MAX_STORY_MIN_SOURCES,
 			}) ?? 1,
+		// true: only stories that a company or lab's own channel reported.
+		firstHand:
+			parseOptionalEnumParam("firstHand", query.firstHand, [
+				"true",
+				"false",
+			]) === "true",
 	};
 }
 
@@ -69,6 +83,7 @@ type TopStoriesQuery = ReturnType<typeof parseTopStoriesQuery>;
 function canonicalCacheKey(c: Context, query: TopStoriesQuery): Request {
 	const url = new URL(c.req.url);
 	const search = new URLSearchParams({
+		firstHand: String(query.firstHand),
 		lang: query.lang,
 		limit: String(query.limit),
 		minSources: String(query.minSources),

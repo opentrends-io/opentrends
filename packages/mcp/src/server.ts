@@ -57,7 +57,7 @@ Which tool:
 Topics: featured (front page across fields plus Chinese hot lists), ai, programming (Hacker News, GitHub, dev blogs), hardware (devices, chips, makers), biotech, embodied (robotics, humanoids), cn (Chinese news and hot lists).
 Languages: en (default), zh, zh-Hant, ru, fr-FR, es-ES, de-DE, pt-BR. Translations are served only when already cached; missing ones come back null or in the original language, flagged.
 Time windows: get_top_stories 6h, 12h, 24h, 36h (default), 48h, 72h, 7d; get_digest today, week, month. All times are UTC ISO 8601.
-Coverage limits: stories are clustered from news outlets only; first-party blogs, Hacker News and Reddit are not clustered yet, so check search or get_source for those. Invalid parameters return an error that lists the valid values.`;
+Coverage limits: stories are clustered from news outlets and the official channels of companies and labs (primarySource.firstHand marks a story led by one); Hacker News and Reddit are not clustered, so check search or get_source for those. Invalid parameters return an error that lists the valid values.`;
 
 export type Lang = (typeof LANGS)[number];
 type ApiFetcher = (url: URL, init: RequestInit) => Promise<Response>;
@@ -372,7 +372,7 @@ export function createOpenTrendsMcpServer(
 		{
 			title: "Top stories",
 			description:
-				"Use this first for 'what's important today' or 'this week'. The most important stories across news outlets, already merged and de-duplicated across outlets and topics, ranked most important first by a published formula (publishers reporting it, freshness, first-party source). Each story has title, one-line summary, English and Chinese text when cached, primary source with its original link, every outlet with publishedAt, sourceCount, topics and score. Clustered from news outlets only: first-party blogs and Hacker News appear through search, not here.",
+				"Use this first for 'what's important today' or 'this week'. The most important stories across news outlets, already merged and de-duplicated across outlets and topics, ranked most important first by a published formula (publishers reporting it, freshness, first-party source). Each story has title, one-line summary, English and Chinese text when cached, primary source with its original link, every outlet with publishedAt, sourceCount, topics and score. Clustered from news outlets and the official channels of companies and labs; primarySource.firstHand is true when the story leads with such a channel. Hacker News and other communities appear through search, not here.",
 			inputSchema: {
 				topics: z
 					.array(topic)
@@ -403,10 +403,23 @@ export function createOpenTrendsMcpServer(
 					.describe(
 						"Only stories reported by at least this many publishers; 2 = 'several outlets are reporting it'"
 					),
+				firstHand: z
+					.boolean()
+					.default(false)
+					.describe(
+						"true = only stories that a company or lab's own channel reported"
+					),
 			},
 			annotations: readOnly,
 		},
-		async ({ lang: language, limit, minSources, topics, window }) => {
+		async ({
+			firstHand,
+			lang: language,
+			limit,
+			minSources,
+			topics,
+			window,
+		}) => {
 			const { data } = await getJson<TopStories>(
 				baseUrl,
 				"/api/stories/top",
@@ -415,6 +428,7 @@ export function createOpenTrendsMcpServer(
 					limit: String(limit),
 					minSources: String(minSources),
 					window,
+					...(firstHand ? { firstHand: "true" } : {}),
 					...(topics?.length ? { topics: topics.join(",") } : {}),
 				},
 				fetcher

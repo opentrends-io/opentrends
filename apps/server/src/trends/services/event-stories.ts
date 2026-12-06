@@ -1,7 +1,7 @@
 import { db, schema } from "@opentrends/db";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
-import { getEventEligibleSourceIds, getSourcePreset } from "../config/sources";
+import { getSourcePreset } from "../config/sources";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
 	type EventFeedItem,
@@ -17,6 +17,7 @@ import {
 	toFeedItem,
 } from "./event-feed";
 import { type EventReport, eventHeat, publisherName } from "./event-heat";
+import { primarySourceIsEventSource } from "./event-source-filter";
 import type {
 	TranslationLanguage,
 	TranslationMode,
@@ -42,10 +43,7 @@ function chunk<T>(values: readonly T[], size: number): T[][] {
 }
 
 function readStoryRows(topicId: string | undefined, since: Date) {
-	const eligible = inArray(
-		trendEvent.primarySourceId,
-		getEventEligibleSourceIds()
-	);
+	const eligible = primarySourceIsEventSource();
 	const recentMultiSource = and(
 		eligible,
 		gte(trendEvent.sourceCount, 2),

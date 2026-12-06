@@ -2,7 +2,7 @@ import type { TranslationStatus } from "@opentrends/api/translation-contract";
 import { db, schema } from "@opentrends/db";
 import { and, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 
-import { getEventEligibleSourceIds, getSourcePreset } from "../config/sources";
+import { getSourcePreset } from "../config/sources";
 import { getTopicPreset } from "../config/topics";
 import { EVENT_TIME_WINDOW_MS } from "./event-clustering";
 import { isLogoLikeImage } from "./event-cover";
@@ -22,6 +22,7 @@ import {
 	sourceSignalTier,
 } from "./event-scoring";
 import { independentSourceCount, sourceFamilyId } from "./event-source-family";
+import { primarySourceIsEventSource } from "./event-source-filter";
 import { EVENT_ITEM_LIMIT } from "./event-work-budget";
 import {
 	refreshExpiredTopicSourcesInBackground,
@@ -295,7 +296,7 @@ function readEventFeedRows(
 	view: EventFeedView | undefined,
 	sort: EventFeedSort
 ): Promise<EventFeedRow[]> {
-	const eventSourceIds = getEventEligibleSourceIds();
+	const fromEventSource = primarySourceIsEventSource();
 	const query = db
 		.select(eventFeedRowSelection)
 		.from(trendEvent)
@@ -309,11 +310,8 @@ function readEventFeedRows(
 		.$dynamic();
 	const eventSourcePredicate =
 		view === "briefs"
-			? and(
-					inArray(trendEvent.primarySourceId, eventSourceIds),
-					lte(trendEvent.sourceCount, 1)
-				)
-			: inArray(trendEvent.primarySourceId, eventSourceIds);
+			? and(fromEventSource, lte(trendEvent.sourceCount, 1))
+			: fromEventSource;
 	const filteredQuery = topicId
 		? query
 				.innerJoin(
