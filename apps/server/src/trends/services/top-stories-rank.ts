@@ -1,6 +1,7 @@
 import { isOfficialSourceId } from "../config/source-roles";
 import { getSourcePreset } from "../config/sources";
 import { eventHeat, publisherName } from "./event-heat";
+import { isServicePieceTitle } from "./event-service-pieces";
 import { sourceFamilyId } from "./event-source-family";
 
 // The pure half of the top-stories briefing: merge events that are clearly
@@ -38,6 +39,13 @@ const PIPELINE_SCORE_SPAN = 60;
 // A story that was first reported before the window is a follow-up: still
 // listed, at half weight, so it does not crowd out today's news.
 const FOLLOW_UP_FACTOR = 0.5;
+// One publisher's report says the publisher ran it; a second publisher says
+// it matters. Without this a brand-new article from one outlet outranks
+// yesterday's story that five outlets reported.
+const SINGLE_PUBLISHER_FACTOR = 0.5;
+// A how-to, explainer, list, review or buying guide that only one publisher
+// ran is not news: it is listed, after everything that is.
+const SERVICE_PIECE_FACTOR = 0.3;
 // Two events are one story when their titles share this much of their words
 // (Jaccard) and at least this many words, within this many hours.
 const TITLE_SIMILARITY_THRESHOLD = 0.6;
@@ -47,7 +55,7 @@ const OUTLET_LIMIT = 10;
 const SUMMARY_MAX_CHARS = 220;
 
 export const STORY_RANKING_FORMULA =
-	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
+	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window × 0.5 if only one publisher reported it × 0.3 if that one report is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
 
 const TRACKING_PARAM_RE =
 	/^(?:utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$|ref_src$)/i;
@@ -133,6 +141,8 @@ export interface RankedStory {
 	primary: StoryOutlet & { firstHand: boolean };
 	publisherCount: number;
 	score: number;
+	/** A how-to, explainer, list, review or guide that one publisher ran. */
+	servicePiece: boolean;
 	topicIds: string[];
 }
 
@@ -406,8 +416,13 @@ export function rankStoryGroups(
 			PUBLISHER_WEIGHT * freshness +
 			(firstHand ? FIRST_HAND_WEIGHT : 0) +
 			PIPELINE_WEIGHT * pipeline;
-		const score =
-			Math.round(raw * (followUp ? FOLLOW_UP_FACTOR : 1) * 100) / 100;
+		const singlePublisher = publishers.length <= 1;
+		const servicePiece = singlePublisher && isServicePieceTitle(lead.title);
+		const factor =
+			(followUp ? FOLLOW_UP_FACTOR : 1) *
+			(singlePublisher ? SINGLE_PUBLISHER_FACTOR : 1) *
+			(servicePiece ? SERVICE_PIECE_FACTOR : 1);
+		const score = Math.round(raw * factor * 100) / 100;
 		const outlets = storyOutlets(reports);
 		ranked.push({
 			firstSeenAt,
@@ -419,6 +434,7 @@ export function rankStoryGroups(
 			primary: choosePrimary(lead, reports),
 			publisherCount: Math.max(1, publishers.length),
 			score,
+			servicePiece,
 			topicIds: [
 				...new Set(members.flatMap((member) => member.topicIds)),
 			].sort(),
