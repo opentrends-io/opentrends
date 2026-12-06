@@ -90,15 +90,29 @@ describe("event source families", () => {
 			expect(isEventEligibleSource(id)).toBe(true);
 			expect(isPressEventSource(id)).toBe(false);
 		}
-		// A shop blog, a newsletter and a redirect-only feed stay out.
-		for (const id of ["adafruit", "deeplearning-the-batch", "zhipu-research"]) {
+		// A shop blog, a newsletter, and feeds that search the news for a
+		// company's name (what others write about it) stay out.
+		for (const id of [
+			"adafruit",
+			"deeplearning-the-batch",
+			"kimi-updates",
+			"zhipu-research",
+		]) {
 			expect(isEventEligibleSource(id)).toBe(false);
 		}
 		for (const id of firstHand) {
-			expect({ id, known: Boolean(getSourcePreset(id)) }).toEqual({
+			const preset = getSourcePreset(id);
+			const feedUrl = preset && "feedUrl" in preset ? preset.feedUrl : "";
+			const query = feedUrl?.includes("news.google.com/rss/search")
+				? (new URL(feedUrl).searchParams.get("q") ?? "")
+				: "site:";
+			// A news search is first-hand only when it is limited to the
+			// organisation's own site.
+			expect({
 				id,
-				known: true,
-			});
+				known: Boolean(preset),
+				ownSite: query.includes("site:"),
+			}).toEqual({ id, known: true, ownSite: true });
 		}
 	});
 

@@ -55,14 +55,12 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 
 const PRESS_EVENT_SOURCE_IDS = new Set<string>(PRESS_EVENT_SOURCE_ID_LIST);
 
-// Official channels that stay out of the stories: a shop blog with dozens
-// of posts a day, a weekly newsletter that rounds up other people's news,
-// and a feed that only carries Google News redirect links.
+// Official channels that stay out of the stories: two shop blogs with dozens
+// of posts a day and a weekly newsletter that rounds up other people's news.
 const UNCLUSTERED_OFFICIAL_SOURCE_IDS = new Set<string>([
 	"adafruit",
 	"deeplearning-the-batch",
 	"tindie-blog",
-	"zhipu-research",
 ]);
 
 // Companies and labs writing about their own work. Their posts join the

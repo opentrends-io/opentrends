@@ -390,6 +390,12 @@ export function isFeedWorthyCluster(cluster: EventCluster): boolean {
 		return false;
 	}
 	if (uniqueSources >= 2) {
+		// Two companies' posts that read alike (two hackathon recaps, two
+		// release notes) are not one story: a story needs a press report, or
+		// a single post that stands as news on its own.
+		if (!cluster.items.some((item) => isPressEventSource(item.sourceId))) {
+			return false;
+		}
 		if (expertOnly && !hasConsumerTechNewsSource(cluster)) {
 			return false;
 		}

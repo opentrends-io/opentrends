@@ -18,6 +18,12 @@ describe("sourceRole", () => {
 		expect(sourceRole("github-trending", "daily")).toBe("press");
 	});
 
+	test("a news search for a company's name is press, not its own channel", () => {
+		for (const id of ["kimi-updates", "zhipu-research", "deepseek-github"]) {
+			expect(sourceRole(id, "rss")).toBe("press");
+		}
+	});
+
 	test("overrides the refresh class where it misleads", () => {
 		expect(sourceRole("lobsters", "rss")).toBe("community");
 		expect(sourceRole("nature", "rss")).toBe("journal");

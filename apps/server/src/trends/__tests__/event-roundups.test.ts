@@ -27,6 +27,12 @@ describe("roundup posts", () => {
 			true
 		);
 		expect(
+			roundup(
+				"The latest AI news we announced in November 2026",
+				"google-ai-blog"
+			)
+		).toBe(true);
+		expect(
 			roundup("[AINews] Claude Opus 5.5, the new default", "latent-space")
 		).toBe(true);
 		expect(

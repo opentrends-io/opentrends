@@ -82,6 +82,17 @@ describe("which clusters become stories", () => {
 		}
 	});
 
+	it("does not join two companies' look-alike posts into a story", () => {
+		expect(
+			isFeedWorthyCluster(
+				cluster(
+					item("pytorch-blog", "What developers built during our hackathon"),
+					item("mozilla-ai", "What our hackathon taught us about agents")
+				)
+			)
+		).toBe(false);
+	});
+
 	it("keeps an official post that the press also reports", () => {
 		expect(
 			isFeedWorthyCluster(

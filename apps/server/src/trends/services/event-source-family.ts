@@ -13,7 +13,6 @@ const SECTION_FEED_PUBLISHERS: Readonly<Record<string, string>> = {
 // A company's news, research and engineering channels are one voice: two of
 // them reporting the same thing is still one source.
 const ORGANISATION_CHANNELS: Readonly<Record<string, string>> = {
-	"ant-bailing-blog": "ant-group",
 	"anthropic-engineering": "anthropic",
 	"anthropic-news": "anthropic",
 	"anthropic-research": "anthropic",
@@ -25,7 +24,6 @@ const ORGANISATION_CHANNELS: Readonly<Record<string, string>> = {
 	"google-ai-blog": "google",
 	"google-developers-blog": "google",
 	"google-research-blog": "google",
-	"inclusionai-huggingface": "ant-group",
 	"meta-ai-blog": "meta",
 	"meta-engineering": "meta",
 	"meta-newsroom-ai": "meta",
