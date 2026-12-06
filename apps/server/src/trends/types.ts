@@ -134,6 +134,12 @@ export interface RssSourcePreset {
 	name: string;
 	provider: "rss";
 	refresh: RefreshPolicyId;
+	/**
+	 * Items filed under any of these feed categories are dropped (compared
+	 * without case). For a site whose only readable feed mixes in a section
+	 * that does not belong here.
+	 */
+	skipCategories?: readonly string[];
 }
 
 export type SourcePreset =

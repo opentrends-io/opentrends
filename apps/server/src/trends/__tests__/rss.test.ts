@@ -158,6 +158,51 @@ describe("createRssAdapter", () => {
 		expect(items[3]?.imageUrl).toBeUndefined();
 	});
 
+	test("drops items filed under a skipped category", async () => {
+		const xml = `<?xml version="1.0"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>Chip maker breaks ground on a new plant</title>
+      <link>https://example.com/chips</link>
+      <category><![CDATA[Gadgets]]></category>
+    </item>
+    <item>
+      <title>The sequel nobody asked for</title>
+      <link>https://example.com/sequel</link>
+      <category><![CDATA[Movies]]></category>
+    </item>
+    <item>
+      <title>A graphic novel worth reading</title>
+      <link>https://example.com/comic</link>
+      <category domain="section">Books &amp; Comics</category>
+    </item>
+    <item>
+      <title>No category at all</title>
+      <link>https://example.com/plain</link>
+    </item>
+  </channel>
+</rss>`;
+		globalThis.fetch = (async () =>
+			new Response(xml, {
+				status: 200,
+				headers: { "content-type": "application/xml" },
+			})) as unknown as typeof fetch;
+
+		const items = await createRssAdapter({
+			provider: "rss",
+			name: "Example",
+			feedUrl: "https://example.com/feed",
+			refresh: "rss",
+			skipCategories: ["movies", "Books & Comics"],
+		}).fetch({ sourceId: "example", signal: new AbortController().signal });
+
+		expect(items.map((item) => item.title).sort()).toEqual([
+			"Chip maker breaks ground on a new plant",
+			"No category at all",
+		]);
+	});
+
 	test("parses Atom feeds", async () => {
 		const xml = `<?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">

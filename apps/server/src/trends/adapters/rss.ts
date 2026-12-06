@@ -115,6 +115,22 @@ function itemTitle(raw: RssItem, googleNews: boolean): string {
 	return googleNews && title ? cleanGoogleNewsTitle(title) : title;
 }
 
+// rss-parser gives a category as text, or as an object when the element has
+// attributes (<category domain="…">).
+function itemCategories(raw: RssItem): string[] {
+	const categories: unknown[] = Array.isArray(raw.categories)
+		? raw.categories
+		: [];
+	return categories
+		.map((category) =>
+			typeof category === "string"
+				? category
+				: String((category as { _?: unknown } | null)?._ ?? "")
+		)
+		.map((category) => normalizeText(decodeEntities(category)).toLowerCase())
+		.filter(Boolean);
+}
+
 function itemPublishedAt(raw: RssItem): number {
 	for (const value of [raw.isoDate, raw.pubDate, raw.pubdate]) {
 		const parsed =
@@ -128,6 +144,9 @@ function itemPublishedAt(raw: RssItem): number {
 
 export function createRssAdapter(preset: RssSourcePreset): SourceAdapter {
 	const googleNews = isGoogleNewsFeed(preset.feedUrl);
+	const skipped = new Set(
+		(preset.skipCategories ?? []).map((category) => category.toLowerCase())
+	);
 	return {
 		async fetch(ctx: FetchContext): Promise<NewsItem[]> {
 			const xml = await fetchText(preset.feedUrl, { signal: ctx.signal });
@@ -144,6 +163,12 @@ export function createRssAdapter(preset: RssSourcePreset): SourceAdapter {
 				const title = itemTitle(raw, googleNews);
 				const link = raw.link;
 				if (!(title && isValidUrl(link)) || seenTitles.has(title)) {
+					continue;
+				}
+				if (
+					skipped.size > 0 &&
+					itemCategories(raw).some((category) => skipped.has(category))
+				) {
 					continue;
 				}
 				seenTitles.add(title);
