@@ -70,7 +70,7 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 			firstHand:
 				"true = only stories that a company or lab's own channel reported; default false",
 			ranking:
-				"Published in the response's ranking field: publishers reporting inside the window, weighted by freshness (half-life 24 h), plus a first-party bonus; stories first reported before the window are halved",
+				"Published in the response's ranking field: publishers reporting inside the window, weighted by freshness (half-life 24 h), plus a first-party bonus; stories first reported before the window are halved, stories only one publisher reported are halved, and one publisher's how-tos, lists and reviews come last",
 			coverage:
 				"Clustered from news outlets and the official channels of companies and labs (primarySource.firstHand marks a story led by one); Hacker News and other communities are not clustered, use search with sourceIds",
 		},

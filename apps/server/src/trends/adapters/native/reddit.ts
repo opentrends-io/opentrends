@@ -59,6 +59,7 @@ function resolveImage(post: RedditChild): string | undefined {
 }
 
 const DEFAULT_LIMIT = 50;
+const FAILURE_REASON_MAX_CHARS = 120;
 
 async function fetchRedditAtom(
 	ctx: FetchContext,
@@ -92,26 +93,38 @@ async function fetchRedditRssHub(
 }
 
 // When Reddit's JSON is refused: the archive first (it is the one that
-// answers from Cloudflare), then Reddit's Atom feed, then RSSHub.
+// answers from Cloudflare), then Reddit's Atom feed, then RSSHub. When all
+// three fail the error names each reason: the last one alone (RSSHub is
+// always refused) would hide why the archive did not answer.
 async function fetchRedditFallback(
 	ctx: FetchContext,
 	subreddit: string,
 	options: RedditAdapterOptions
 ): Promise<NewsItem[]> {
-	const attempts = [
-		() => fetchArcticShift(ctx, subreddit, options.archiveRetryDelayMs),
-		() => fetchRedditAtom(ctx, subreddit),
+	const attempts: [name: string, fetch: () => Promise<NewsItem[]>][] = [
+		[
+			"archive",
+			() => fetchArcticShift(ctx, subreddit, options.archiveRetryDelayMs),
+		],
+		["atom", () => fetchRedditAtom(ctx, subreddit)],
+		["rsshub", () => fetchRedditRssHub(ctx, subreddit, options.rssHubBaseUrls)],
 	];
-	for (const attempt of attempts) {
+	const failures: string[] = [];
+	for (const [name, attempt] of attempts) {
 		try {
 			return await attempt();
 		} catch (error) {
 			if (ctx.signal.aborted) {
-				throw error;
+				// Out of time: say which step it was on and what failed before it.
+				throw new Error(
+					`Reddit r/${subreddit} timed out at ${name}. ${failures.join("; ")}`.trim()
+				);
 			}
+			const reason = error instanceof Error ? error.message : String(error);
+			failures.push(`${name}: ${reason.slice(0, FAILURE_REASON_MAX_CHARS)}`);
 		}
 	}
-	return await fetchRedditRssHub(ctx, subreddit, options.rssHubBaseUrls);
+	throw new Error(`Reddit r/${subreddit} failed. ${failures.join("; ")}`);
 }
 
 // Arctic Shift (https://github.com/ArthurHeitmann/arctic_shift) is a

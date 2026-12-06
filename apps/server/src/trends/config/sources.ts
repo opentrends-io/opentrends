@@ -1294,11 +1294,13 @@ export const sourcePresets = {
 		feedUrl: "https://www.theverge.com/rss/gadgets/index.xml",
 		refresh: "rss",
 	},
+	// The tech section: the site-wide feed is one third film and television
+	// (io9), which is not what the hardware topic is for.
 	gizmodo: {
 		name: "Gizmodo",
 		provider: "rss",
-		homeUrl: "https://gizmodo.com/",
-		feedUrl: "https://gizmodo.com/feed/rss",
+		homeUrl: "https://gizmodo.com/tech",
+		feedUrl: "https://gizmodo.com/tech/feed",
 		refresh: "rss",
 	},
 	"kickstarter-tech": {
@@ -2022,7 +2024,7 @@ export const sourceNotes = {
 	"github-blog": "Official GitHub engineering, product, and community updates.",
 	"github-trending": "Daily trending repositories across GitHub.",
 	"github-trending-weekly": "Weekly trending repositories across GitHub.",
-	gizmodo: "Gadget, science, and digital culture coverage.",
+	gizmodo: "Technology, AI, and gadget news from Gizmodo's tech section.",
 	"google-ai-blog": "Google AI product and research announcements.",
 	"google-developers-blog": "Google developer platform and API updates.",
 	"google-news": "Top global headlines aggregated by Google News.",

@@ -137,10 +137,65 @@ describe("ranking", () => {
 		);
 		expect(byId.get("continuing")?.followUp).toBe(true);
 		expect(byId.get("today")?.followUp).toBe(false);
-		// Only the in-window report counts, then the follow-up halves it.
-		expect(byId.get("continuing")?.score).toBeLessThan(
+		// Only the in-window report counts, then the follow-up halves it: no
+		// more than one outlet's new article, which is halved for standing alone.
+		expect(byId.get("continuing")?.score).toBeLessThanOrEqual(
 			byId.get("today")?.score ?? 0
 		);
+	});
+
+	it("keeps a continuing story two publishers followed up above one outlet's new article", () => {
+		const ranked = rank(
+			[
+				candidate("fresh-single", "Lab opens a second office", [
+					["the-verge", 1],
+				]),
+				candidate("continuing", "Regulator fines the lab", [
+					["wired", 30],
+					["the-verge", 5],
+					["techcrunch", 4],
+				]),
+			],
+			24
+		);
+		expect(ranked.map((story) => story.lead.eventId)).toEqual([
+			"continuing",
+			"fresh-single",
+		]);
+	});
+
+	it("lists one outlet's how-tos, lists and reviews after the news", () => {
+		const ranked = rank([
+			candidate("list", "15 iMessage settings you might want to disable", [
+				["engadget", 1],
+			]),
+			candidate("how-to", "How to rename a Bluetooth device on your iPhone", [
+				["engadget", 1],
+			]),
+			candidate("news", "Micron exits mobile NAND storage business", [
+				["toms-hardware", 20],
+			]),
+		]);
+		expect(ranked.map((story) => story.lead.eventId)).toEqual([
+			"news",
+			"how-to",
+			"list",
+		]);
+		expect(ranked.map((story) => story.servicePiece)).toEqual([
+			false,
+			true,
+			true,
+		]);
+	});
+
+	it("treats a list two publishers picked up as a story", () => {
+		const [story] = rank([
+			candidate("picked-up", "5 takeaways from the antitrust ruling", [
+				["techcrunch", 3],
+				["the-verge", 2],
+			]),
+		]);
+		expect(story?.servicePiece).toBe(false);
 	});
 
 	it("drops stories with no report inside the window", () => {

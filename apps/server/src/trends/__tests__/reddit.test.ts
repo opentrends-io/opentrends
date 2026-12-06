@@ -4,6 +4,9 @@ import { createRedditAdapter, redditAdapter } from "../adapters/native/reddit";
 
 const originalFetch = globalThis.fetch;
 const SUBREDDIT_ERROR_RE = /subreddit/;
+// The error names what each fallback answered, the archive's reason first.
+const ALL_FALLBACKS_FAILED_RE =
+	/^Reddit r\/LocalLLaMA failed\. archive: Arctic Shift returned no posts.*; atom: .*; rsshub: /;
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
@@ -308,9 +311,28 @@ describe("redditAdapter", () => {
 				signal: new AbortController().signal,
 				params: { subreddit: "LocalLLaMA" },
 			})
-		).rejects.toThrow();
+		).rejects.toThrow(ALL_FALLBACKS_FAILED_RE);
 		expect(requestedUrls.some((url) => url.endsWith("/.rss"))).toBe(true);
 		expect(requestedUrls.some((url) => url.includes("rsshub.test"))).toBe(true);
+	});
+
+	test("a refresh that runs out of time says which step it was on", async () => {
+		const controller = new AbortController();
+		globalThis.fetch = ((input) => {
+			if (String(input).includes("arctic-shift")) {
+				controller.abort();
+				return Promise.reject(new Error("The operation was aborted"));
+			}
+			return Promise.resolve(new Response("blocked", { status: 403 }));
+		}) as unknown as typeof fetch;
+
+		await expect(
+			createRedditAdapter().fetch({
+				sourceId: "reddit-bci",
+				signal: controller.signal,
+				params: { subreddit: "BCI" },
+			})
+		).rejects.toThrow("Reddit r/BCI timed out at archive.");
 	});
 
 	test("asks a busy archive once more before moving on", async () => {
