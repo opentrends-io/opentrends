@@ -24,6 +24,7 @@ ranked most important first. Use them in the order given.
 | `lang`       | `en zh zh-Hant ru fr-FR es-ES de-DE pt-BR`        | `en`           |
 | `limit`      | 1–50                                              | 10             |
 | `minSources` | 1–10; `2` = only stories several publishers report | 1             |
+| `firstHand`  | `true` = only stories a company or lab's own channel reported | `false` |
 
 Each story: `rank`, `id`, `score`, `title` and one-line `summary` in `lang`
 (`titleLang` says which language you got), `titleEn`/`summaryEn` and
@@ -36,9 +37,11 @@ stories on the same person or company), `storyUrl` (null unless a story page
 exists), `detailUrl`. The response's `ranking` field states the formula.
 
 For AI, ask for `topics=ai,programming`: developer-press stories join and
-duplicates merge. Stories are clustered from news outlets; first-party blogs
-(OpenAI, Anthropic, DeepMind…) and Hacker News are not clustered yet, so add
-a `search` for the companies the reader cares about.
+duplicates merge. Stories are clustered from news outlets and from the
+official channels of companies and labs (OpenAI, Anthropic, DeepMind…); a
+story led by such a channel has `primarySource.firstHand: true`, and
+`firstHand=true` returns only those. Hacker News and other communities are
+not clustered, so add a `search` when the reader cares about them.
 
 ## Other tasks
 

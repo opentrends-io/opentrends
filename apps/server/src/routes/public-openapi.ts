@@ -198,6 +198,11 @@ const operations = {
 				maximum: 10,
 				default: topStoriesQuery.defaults.minSources,
 			}),
+			query("firstHand", {
+				type: "boolean",
+				default: false,
+				description: topStoriesQuery.firstHand,
+			}),
 		],
 		responses: {
 			200: json(
@@ -211,6 +216,7 @@ const operations = {
 						lang: string,
 						limit: integer,
 						minSources: integer,
+						firstHand: boolean,
 						topics: array(string),
 						ranking: string,
 						total: integer,

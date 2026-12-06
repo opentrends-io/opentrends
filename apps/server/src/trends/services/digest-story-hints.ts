@@ -97,8 +97,8 @@ async function readHints(cited: readonly CitedItem[]): Promise<StoryHints> {
 }
 
 // Which candidates the event clusters already tie to a story, and how many
-// outlets reported it. Only the press feeds are clustered, so official
-// posts, communities and hot lists never get a hint. Any failure returns no
+// outlets reported it. Only the press feeds and official channels are
+// clustered, so communities and hot lists never get a hint. Any failure returns no
 // hints: the digest then falls back to grouping by title alone.
 export async function readStoryHints(
 	cited: readonly CitedItem[]

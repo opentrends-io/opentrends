@@ -1,4 +1,4 @@
-import { getSourcePreset, isEventEligibleSource } from "../config/sources";
+import { getSourcePreset, isPressEventSource } from "../config/sources";
 import { isLowValuePromotionText } from "./event-promotions";
 import { independentSourceCount, sourceFamilyId } from "./event-source-family";
 
@@ -149,14 +149,21 @@ function isLowValuePromotionCluster(cluster: EventCluster): boolean {
 	return promoItemCount > 0 && promoItemCount >= cluster.items.length / 2;
 }
 
+// The lists above name a press family (every section feed of a publisher) or
+// one channel of a company: a company's channels share a family, but its
+// research blog and its newsroom are not the same kind of source.
+function listed(list: ReadonlySet<string>, sourceId: string): boolean {
+	return list.has(sourceId) || list.has(sourceFamilyId(sourceId));
+}
+
 function isExpertEventSource(sourceId: string): boolean {
-	return EXPERT_EVENT_FAMILIES.has(sourceFamilyId(sourceId));
+	return listed(EXPERT_EVENT_FAMILIES, sourceId);
 }
 
 function isConsumerTechNewsSource(sourceId: string): boolean {
 	return (
-		isEventEligibleSource(sourceId) ||
-		CONSUMER_TECH_NEWS_FAMILIES.has(sourceFamilyId(sourceId))
+		isPressEventSource(sourceId) ||
+		listed(CONSUMER_TECH_NEWS_FAMILIES, sourceId)
 	);
 }
 
@@ -166,14 +173,13 @@ export function sourceSignalTier(
 	if (!sourceId) {
 		return "unknown";
 	}
-	const familyId = sourceFamilyId(sourceId);
-	if (T1_FIRST_PARTY_FAMILIES.has(familyId)) {
+	if (listed(T1_FIRST_PARTY_FAMILIES, sourceId)) {
 		return "t1";
 	}
 	if (isExpertEventSource(sourceId)) {
 		return "t15";
 	}
-	if (isEventEligibleSource(sourceId) || isConsumerTechNewsSource(sourceId)) {
+	if (isConsumerTechNewsSource(sourceId)) {
 		return "t2";
 	}
 	return "unknown";
@@ -211,8 +217,8 @@ function isExpertOnlyCluster(cluster: EventCluster): boolean {
 
 function isSingleSourceEventSource(sourceId: string): boolean {
 	return (
-		isEventEligibleSource(sourceId) ||
-		SINGLE_SOURCE_NEWS_EVENT_FAMILIES.has(sourceFamilyId(sourceId))
+		isPressEventSource(sourceId) ||
+		listed(SINGLE_SOURCE_NEWS_EVENT_FAMILIES, sourceId)
 	);
 }
 
@@ -384,6 +390,12 @@ export function isFeedWorthyCluster(cluster: EventCluster): boolean {
 		return false;
 	}
 	if (uniqueSources >= 2) {
+		// Two companies' posts that read alike (two hackathon recaps, two
+		// release notes) are not one story: a story needs a press report, or
+		// a single post that stands as news on its own.
+		if (!cluster.items.some((item) => isPressEventSource(item.sourceId))) {
+			return false;
+		}
 		if (expertOnly && !hasConsumerTechNewsSource(cluster)) {
 			return false;
 		}

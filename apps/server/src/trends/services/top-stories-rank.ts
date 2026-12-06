@@ -1,6 +1,6 @@
+import { isOfficialSourceId } from "../config/source-roles";
 import { getSourcePreset } from "../config/sources";
 import { eventHeat, publisherName } from "./event-heat";
-import { sourceSignalTier } from "./event-scoring";
 import { sourceFamilyId } from "./event-source-family";
 
 // The pure half of the top-stories briefing: merge events that are clearly
@@ -325,15 +325,15 @@ function chooseLead(members: readonly StoryCandidate[]): StoryCandidate {
 	)[0] as StoryCandidate;
 }
 
-// First-hand when a first-party source (a lab or company blog) reported the
-// story; otherwise the lead event's primary article, never a redirect.
+// First-hand when a company or lab's own channel reported the story;
+// otherwise the lead event's primary article, never a redirect.
 function choosePrimary(
 	lead: StoryCandidate,
 	reports: readonly StoryReport[]
 ): RankedStory["primary"] {
 	const usable = reports.filter((report) => !isRedirectUrl(report.url));
 	const firstHand = usable
-		.filter((report) => sourceSignalTier(report.sourceId) === "t1")
+		.filter((report) => isOfficialSourceId(report.sourceId))
 		.sort((a, b) => a.publishedAt - b.publishedAt)[0];
 	if (firstHand) {
 		return { ...outletFor(firstHand), firstHand: true };
@@ -394,8 +394,8 @@ export function rankStoryGroups(
 			continue;
 		}
 		const followUp = firstSeenAt.getTime() < windowStart;
-		const firstHand = reports.some(
-			(report) => sourceSignalTier(report.sourceId) === "t1"
+		const firstHand = reports.some((report) =>
+			isOfficialSourceId(report.sourceId)
 		);
 		const pipelineScore = Math.max(...members.map((member) => member.score));
 		const pipeline = Math.min(

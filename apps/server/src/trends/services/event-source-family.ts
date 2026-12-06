@@ -10,10 +10,43 @@ const SECTION_FEED_PUBLISHERS: Readonly<Record<string, string>> = {
 	"the-verge-gadgets": "the-verge",
 	"wired-science": "wired",
 };
+// A company's news, research and engineering channels are one voice: two of
+// them reporting the same thing is still one source.
+const ORGANISATION_CHANNELS: Readonly<Record<string, string>> = {
+	"anthropic-engineering": "anthropic",
+	"anthropic-news": "anthropic",
+	"anthropic-research": "anthropic",
+	"apple-ml-research": "apple",
+	"apple-newsroom": "apple",
+	"claude-blog": "anthropic",
+	"claude-code-releases": "anthropic",
+	"deepmind-blog": "google",
+	"google-ai-blog": "google",
+	"google-developers-blog": "google",
+	"google-research-blog": "google",
+	"meta-ai-blog": "meta",
+	"meta-engineering": "meta",
+	"meta-newsroom-ai": "meta",
+	"nvidia-ai-blog": "nvidia",
+	"nvidia-blog": "nvidia",
+	"nvidia-dev-robotics": "nvidia",
+	"nvidia-news-robotics": "nvidia",
+	"openai-academy": "openai",
+	"openai-alignment": "openai",
+	"openai-cookbook": "openai",
+	"openai-news": "openai",
+	"openai-research": "openai",
+	"qwen-blog": "qwen",
+	"qwen-research": "qwen",
+	"runway-changelog": "runway",
+	"runway-news": "runway",
+	"transformer-circuits": "anthropic",
+};
 const FAMILY_SUFFIXES = ["-weekly", "-daily", "-ai"] as const;
 
 export function sourceFamilyId(sourceId: string): string {
-	const publisher = SECTION_FEED_PUBLISHERS[sourceId];
+	const publisher =
+		SECTION_FEED_PUBLISHERS[sourceId] ?? ORGANISATION_CHANNELS[sourceId];
 	if (publisher) {
 		return publisher;
 	}

@@ -1,8 +1,12 @@
 import { db, schema } from "@opentrends/db";
-import { and, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { getSourcePreset, isEventEligibleSource } from "../config/sources";
+import {
+	getSourcePreset,
+	isEventEligibleSource,
+	isPressEventSource,
+} from "../config/sources";
 import { topicPresets } from "../config/topics";
 import {
 	type CandidateCluster,
@@ -18,6 +22,7 @@ import {
 	hashEmbeddingText,
 	hashText,
 } from "./event-embedding";
+import { separateUnrelatedFirstHand } from "./event-first-hand";
 import { keywordsForText } from "./event-merge-rules";
 import { isPromotionalItem } from "./event-promotions";
 import { isRoundupItem } from "./event-roundups";
@@ -57,6 +62,10 @@ export const EVENT_LOOKBACK_MS = 7 * 24 * 60 * 60_000;
 // How long a report that has left its feed can still be joined by a later
 // report of the same story.
 export const EVENT_RECENT_WINDOW_MS = 48 * 60 * 60_000;
+// A company's own post is read for this long. Reports only merge within 72
+// hours of each other, and a quiet company blog keeps month-old posts in its
+// feed: a shorter look back leaves the room for the press.
+export const FIRST_HAND_LOOKBACK_MS = 72 * 60 * 60_000;
 // Keywords use the first words of a report, never more than this much body.
 const KEYWORD_CONTENT_MAX_CHARS = 2000;
 const CANDIDATE_READ_QUERY_COUNT = 2;
@@ -170,16 +179,32 @@ function toCandidate(row: CandidateRow, inCurrentFeed: boolean) {
 	} satisfies RebuildCandidate;
 }
 
-// Reports still in their source's feed from the last week, plus reports that
-// left the feed in the last 48 hours. Promotional posts are dropped here, so
-// they are neither embedded nor merged.
+// The earliest report time each kind of source is read from. The source ids
+// travel as two JSON arrays, so the statement binds a handful of parameters
+// however many sources there are (D1 allows 100).
+function candidateSourceFilters(
+	sourceIds: readonly string[],
+	now: number
+): { inSources: SQL; lookback: SQL } {
+	const itemTime = sql`COALESCE(${sourceItem.publishedAt}, ${sourceItem.fetchedAt})`;
+	const firstHand = JSON.stringify(
+		sourceIds.filter((id) => !isPressEventSource(id))
+	);
+	return {
+		inSources: sql`${sourceItem.sourceId} IN (SELECT value FROM json_each(${JSON.stringify(sourceIds)}))`,
+		lookback: sql`${itemTime} >= CASE WHEN ${sourceItem.sourceId} IN (SELECT value FROM json_each(${firstHand})) THEN ${toSeconds(now - FIRST_HAND_LOOKBACK_MS)} ELSE ${toSeconds(now - EVENT_LOOKBACK_MS)} END`,
+	};
+}
+
+// Reports still in their source's feed from the last week (three days for a
+// company's own posts), plus reports that left the feed in the last 48 hours.
+// Promotional posts are dropped here, so they are neither embedded nor merged.
 async function readCandidates(
 	sourceIds: string[],
 	now: number
 ): Promise<RebuildCandidate[]> {
 	const itemTime = sql`COALESCE(${sourceItem.publishedAt}, ${sourceItem.fetchedAt})`;
-	const lookback = sql`${itemTime} >= ${toSeconds(now - EVENT_LOOKBACK_MS)}`;
-	const inSources = inArray(sourceItem.sourceId, sourceIds);
+	const { inSources, lookback } = candidateSourceFilters(sourceIds, now);
 	const [currentRows, recentRows] = await Promise.all([
 		selectCandidates(
 			and(inSources, eq(sourceItem.generation, source.generation), lookback)
@@ -430,7 +455,9 @@ export async function rebuildEvents(now = Date.now()): Promise<boolean> {
 	if (embedded.remainingCount > 0) {
 		return false;
 	}
-	const clusters = clusterEventCandidates(embedded.candidates)
+	const clusters = separateUnrelatedFirstHand(
+		clusterEventCandidates(embedded.candidates)
+	)
 		.filter((cluster) => cluster.items.some(({ item }) => item.inCurrentFeed))
 		.map(toEventCluster)
 		.filter(isFeedWorthyCluster);

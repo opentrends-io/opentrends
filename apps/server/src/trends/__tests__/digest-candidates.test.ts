@@ -433,7 +433,7 @@ describe("citation details", () => {
 });
 
 describe("story hint queries", () => {
-	test("only asks about clustered press feeds, within D1's parameter limit", async () => {
+	test("only asks about clustered sources, within D1's parameter limit", async () => {
 		setServerEnv();
 		const { chunkSourceItems } = await import("../services/digest-story-hints");
 		const cited = [
@@ -444,15 +444,18 @@ describe("story hint queries", () => {
 				cite(index + 71, "the-verge-ai", "The Verge AI", `Story ${index}`)
 			),
 			cite(101, "anthropic-news", "Anthropic News", "Official post"),
+			cite(102, "hackernews", "Hacker News", "Community post"),
 		];
 		const chunks = chunkSourceItems(cited, 90);
 		const asked = chunks.flat();
+		expect(asked.some((entry) => entry.sourceId === "hackernews")).toBe(false);
+		// Official channels are clustered with the press.
 		expect(asked.some((entry) => entry.sourceId === "anthropic-news")).toBe(
-			false
+			true
 		);
 		expect(
 			asked.reduce((total, entry) => total + entry.itemIds.length, 0)
-		).toBe(100);
+		).toBe(101);
 		for (const chunk of chunks) {
 			const params = chunk.reduce(
 				(total, entry) => total + entry.itemIds.length + 1,

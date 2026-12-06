@@ -180,6 +180,112 @@ describe("event rebuild across topics", () => {
 		expect(topicsOf(zorblax?.event_id ?? "")).toEqual(["featured", "hardware"]);
 	});
 
+	it("merges a company's own post into the story the press reports", async () => {
+		addSource("openai-news");
+		addSource("openai-research");
+		addItem({
+			hoursAgo: 5,
+			itemId: "oa-1",
+			sourceId: "openai-news",
+			title: "Introducing Zorblax, a new model for long documents",
+		});
+		// A second channel of the same company is the same voice.
+		addItem({
+			hoursAgo: 4,
+			itemId: "oa-2",
+			sourceId: "openai-research",
+			title: "Zorblax: a model for long documents",
+		});
+		addItem({
+			hoursAgo: 3,
+			itemId: "tc-1",
+			sourceId: "techcrunch",
+			title: "OpenAI launches Zorblax, a model for long documents",
+		});
+
+		expect(await rebuild()).toBe(true);
+
+		const stories = events().filter((row) => row.title.includes("Zorblax"));
+		expect(stories).toHaveLength(1);
+		// Both channels are linked, and counted as one publisher.
+		expect(stories[0]?.source_count).toBe(2);
+		expect(sourcesOf(stories[0]?.event_id ?? "")).toEqual([
+			"openai-news",
+			"openai-research",
+			"techcrunch",
+		]);
+	});
+
+	it("keeps a company's post out of a story that never names the company", async () => {
+		addSource("langchain-blog");
+		addSource("openai-news");
+		// Close to the story by its words, but not the first-hand source of it.
+		addItem({
+			hoursAgo: 6,
+			itemId: "lc-1",
+			sourceId: "langchain-blog",
+			title: "Fine-tuning Zorblax on your own documents",
+		});
+		addItem({
+			hoursAgo: 5,
+			itemId: "oa-1",
+			sourceId: "openai-news",
+			title: "Introducing Zorblax, a new model for long documents",
+		});
+		addItem({
+			hoursAgo: 3,
+			itemId: "tc-1",
+			sourceId: "techcrunch",
+			title: "OpenAI launches Zorblax, a model for long documents",
+		});
+		addItem({
+			hoursAgo: 2,
+			itemId: "verge-1",
+			sourceId: "the-verge",
+			title: "OpenAI's Zorblax model reads very long documents",
+		});
+
+		expect(await rebuild()).toBe(true);
+
+		const stories = events().filter((row) => row.title.includes("Zorblax"));
+		expect(stories).toHaveLength(1);
+		expect(stories[0]?.source_count).toBe(3);
+		expect(sourcesOf(stories[0]?.event_id ?? "")).toEqual([
+			"openai-news",
+			"techcrunch",
+			"the-verge",
+		]);
+	});
+
+	it("reads a company's own posts for three days, the press for a week", async () => {
+		addSource("openai-news");
+		addItem({
+			hoursAgo: 100,
+			itemId: "oa-old",
+			sourceId: "openai-news",
+			title: "Introducing Quibbit, a new assistant for teams",
+		});
+		addItem({
+			hoursAgo: 100,
+			itemId: "tc-old",
+			sourceId: "techcrunch",
+			title: "Vandrel launches a new phone with a folding screen",
+		});
+		addItem({
+			hoursAgo: 99,
+			itemId: "verge-old",
+			sourceId: "the-verge",
+			title: "Vandrel unveils its new phone with a folding screen",
+		});
+
+		expect(await rebuild()).toBe(true);
+
+		expect(embeddingCalls.flat().some((text) => text.includes("Quibbit"))).toBe(
+			false
+		);
+		expect(events().map((row) => row.source_count)).toEqual([2]);
+	});
+
 	it("keeps the event id while later reports join", async () => {
 		addItem({
 			hoursAgo: 5,

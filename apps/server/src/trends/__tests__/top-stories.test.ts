@@ -174,6 +174,26 @@ describe("ranking", () => {
 		});
 	});
 
+	it("counts any official channel as first-hand, not only the largest labs", () => {
+		const [story] = rank([
+			candidate("release", "Lab releases a model", [
+				["the-decoder", 2, "https://the-decoder.com/release"],
+				["mistral-news", 4, "https://mistral.ai/news/release"],
+			]),
+		]);
+		expect(story?.primary).toMatchObject({
+			firstHand: true,
+			sourceId: "mistral-news",
+		});
+		const [pressOnly] = rank([
+			candidate("press", "Outlets report a deal", [
+				["the-decoder", 2, "https://the-decoder.com/deal"],
+				["wired", 3, "https://wired.com/deal"],
+			]),
+		]);
+		expect(pressOnly?.primary.firstHand).toBe(false);
+	});
+
 	it("never picks a Google News redirect when the original is known", () => {
 		const [story] = rank([
 			candidate("wrapped", "Story behind a redirect", [
@@ -315,6 +335,7 @@ describe("production snapshot (2026-12-05)", () => {
 describe("query validation", () => {
 	it("fills defaults for omitted parameters", () => {
 		expect(parseTopStoriesQuery({})).toEqual({
+			firstHand: false,
 			lang: "en",
 			limit: 10,
 			minSources: 1,
@@ -324,6 +345,8 @@ describe("query validation", () => {
 		expect(
 			parseTopStoriesQuery({ topics: "ai, programming,ai", window: "7d" })
 		).toMatchObject({ topics: ["ai", "programming"], window: "7d" });
+		expect(parseTopStoriesQuery({ firstHand: "true" }).firstHand).toBe(true);
+		expect(parseTopStoriesQuery({ firstHand: "false" }).firstHand).toBe(false);
 	});
 
 	it("rejects wrong values with the valid ones listed", async () => {
@@ -334,6 +357,7 @@ describe("query validation", () => {
 			["limit=51", "limit"],
 			["limit=ten", "limit"],
 			["minSources=0", "minSources"],
+			["firstHand=yes", "firstHand"],
 			["topics=ai,robots", "topics"],
 			["topic=ai", "topic"],
 		] as const) {

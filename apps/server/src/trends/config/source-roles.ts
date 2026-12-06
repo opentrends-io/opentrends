@@ -19,14 +19,16 @@ export const SOURCE_ROLES: readonly SourceRole[] = [
 	"hot",
 ];
 
-// Companies, labs and projects publishing about their own work.
+// Companies, labs and projects publishing about their own work. A feed that
+// searches the news for a company's name (ant-bailing-blog, deepseek-github,
+// kimi-updates, zhipu-research) carries what others write about it, so it is
+// press, whatever it is called.
 const OFFICIAL_SOURCE_IDS = new Set<string>([
 	"adafruit",
 	"ai2-blog",
 	"amazon-science",
 	"amd-rocm-blog",
 	"amp-news",
-	"ant-bailing-blog",
 	"anthropic-engineering",
 	"anthropic-news",
 	"anthropic-research",
@@ -47,7 +49,6 @@ const OFFICIAL_SOURCE_IDS = new Set<string>([
 	"cursor-blog",
 	"deeplearning-the-batch",
 	"deepmind-blog",
-	"deepseek-github",
 	"descript-blog",
 	"eleutherai-blog",
 	"factory-news",
@@ -59,7 +60,6 @@ const OFFICIAL_SOURCE_IDS = new Set<string>([
 	"groq-blog",
 	"huggingface-blog",
 	"inclusionai-huggingface",
-	"kimi-updates",
 	"langchain-blog",
 	"lmsys-blog",
 	"meituan-longcat",
@@ -102,8 +102,15 @@ const OFFICIAL_SOURCE_IDS = new Set<string>([
 	"vllm-blog",
 	"waymo-blog",
 	"xai-news",
-	"zhipu-research",
 ]);
+
+export function isOfficialSourceId(sourceId: string): boolean {
+	return OFFICIAL_SOURCE_IDS.has(sourceId);
+}
+
+export function getOfficialSourceIds(): string[] {
+	return [...OFFICIAL_SOURCE_IDS];
+}
 
 // People writing under their own name.
 const AUTHOR_SOURCE_IDS = new Set<string>([
