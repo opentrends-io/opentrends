@@ -4,6 +4,7 @@ import type { SourceRefreshState } from "../cache/source-cache";
 import { refreshPolicies } from "../config/refresh-policies";
 import { getSourcePreset, sourcePresets } from "../config/sources";
 import {
+	HOST_REFRESH_LIMITS,
 	MAX_REFRESHES_PER_HOST_PER_TICK,
 	MAX_REFRESHES_PER_TICK,
 	REFRESH_CONCURRENCY,
@@ -87,6 +88,26 @@ describe("refresh capacity", () => {
 			MAX_REFRESHES_PER_HOST_PER_TICK
 		);
 		expect((hosts.get("news.google.com") ?? 0) > 3).toBe(true);
+	});
+
+	test("Reddit sources take turns: one per tick", () => {
+		const sourceIds = Object.keys(sourcePresets) as SourceId[];
+		const hostOf = (id: SourceId) => sourceRefreshHost(id, getSourcePreset(id));
+		const reddit = sourceIds.filter((id) => hostOf(id) === "native:reddit");
+		expect(reddit.length).toBeGreaterThan(10);
+		// Every subreddit due and nothing else: still one in this tick.
+		const selected = selectDueSourceIds(
+			[...reddit, "hackernews" as SourceId],
+			new Map(),
+			0,
+			MAX_REFRESHES_PER_TICK,
+			{
+				hostLimits: HOST_REFRESH_LIMITS,
+				hostOf,
+				maxPerHost: MAX_REFRESHES_PER_HOST_PER_TICK,
+			}
+		);
+		expect(selected).toEqual([reddit[0] as SourceId, "hackernews" as SourceId]);
 	});
 });
 

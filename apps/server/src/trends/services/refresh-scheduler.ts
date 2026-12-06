@@ -29,6 +29,12 @@ export const REFRESH_CONCURRENCY = 6;
 // One upstream (Google News, the RSSHub pool, one API) gets at most this
 // many refreshes a tick; the rest are next in line a minute later.
 export const MAX_REFRESHES_PER_HOST_PER_TICK = 3;
+// Reddit is read through a volunteer-run archive that refuses requests
+// arriving together: one subreddit per tick, so the 23 of them take turns
+// (each about every 23 minutes, some 60 requests an hour).
+export const HOST_REFRESH_LIMITS: Readonly<Record<string, number>> = {
+	"native:reddit": 1,
+};
 // No refresh starts after this much of the tick has passed, so a tick full
 // of timeouts (8 s each) ends before the next cron fires.
 export const REFRESH_TICK_BUDGET_MS = 40_000;
@@ -68,6 +74,7 @@ async function refreshDueSources(
 			{
 				hostOf: (sourceId) =>
 					sourceRefreshHost(sourceId, getSourcePreset(sourceId)),
+				hostLimits: HOST_REFRESH_LIMITS,
 				maxPerHost: MAX_REFRESHES_PER_HOST_PER_TICK,
 			}
 		);

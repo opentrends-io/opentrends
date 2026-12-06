@@ -91,19 +91,168 @@ async function fetchRedditRssHub(
 	).fetch(ctx);
 }
 
+// When Reddit's JSON is refused: the archive first (it is the one that
+// answers from Cloudflare), then Reddit's Atom feed, then RSSHub.
 async function fetchRedditFallback(
 	ctx: FetchContext,
 	subreddit: string,
-	rssHubBaseUrls?: string[]
+	options: RedditAdapterOptions
 ): Promise<NewsItem[]> {
+	const attempts = [
+		() => fetchArcticShift(ctx, subreddit, options.archiveRetryDelayMs),
+		() => fetchRedditAtom(ctx, subreddit),
+	];
+	for (const attempt of attempts) {
+		try {
+			return await attempt();
+		} catch (error) {
+			if (ctx.signal.aborted) {
+				throw error;
+			}
+		}
+	}
+	return await fetchRedditRssHub(ctx, subreddit, options.rssHubBaseUrls);
+}
+
+// Arctic Shift (https://github.com/ArthurHeitmann/arctic_shift) is a
+// volunteer-run archive of Reddit that answers without an account. Reddit
+// itself refuses requests from Cloudflare's network, and so do the public
+// RSSHub instances, so this is what keeps the Reddit sources alive. It only
+// lists a subreddit's posts newest first, with a score that is updated for a
+// while after posting; the ranking below is Reddit's own "hot" formula over
+// the newest posts. No guarantee of service: when it fails, the feeds below
+// are still tried.
+const ARCTIC_SHIFT_SEARCH_URL =
+	"https://arctic-shift.photon-reddit.com/api/posts/search";
+// The fields it lets a request pick (is_self, stickied, permalink and
+// thumbnail are not among them).
+const ARCTIC_SHIFT_FIELDS =
+	"id,title,url,score,num_comments,created_utc,selftext";
+const ARCTIC_SHIFT_LIMIT = 100;
+// It answers 422 "slow down" (or 429) when several requests arrive at once.
+// The scheduler asks for one subreddit per tick; a topic page that wakes
+// several at once gets one more try each, a moment apart.
+const ARCTIC_SHIFT_BUSY_RE = /^HTTP (?:422|429) /;
+const ARCTIC_SHIFT_RETRY_DELAY_MS = 1200;
+// One order of magnitude of score is worth this many seconds of age.
+const HOT_SECONDS_PER_DECADE = 45_000;
+const REMOVED_TEXT_RE = /^\[(?:removed|deleted)\]$/i;
+const REDDIT_HOSTED_RE =
+	/^https?:\/\/(?:(?:www|old|new)\.)?(?:reddit\.com|redd\.it)\/|^https?:\/\/[iv]\.redd\.it\//i;
+
+interface ArcticShiftPost {
+	created_utc?: number;
+	id?: string;
+	num_comments?: number;
+	score?: number;
+	selftext?: string;
+	title?: string;
+	url?: string;
+}
+
+function hotScore(post: ArcticShiftPost): number {
+	return (
+		Math.log10(Math.max(post.score ?? 0, 1)) +
+		(post.created_utc ?? 0) / HOT_SECONDS_PER_DECADE
+	);
+}
+
+// Text posts, galleries and Reddit-hosted media link to the discussion; a
+// post that shares an outside page links to that page.
+function arcticShiftChild(
+	post: ArcticShiftPost,
+	subreddit: string
+): RedditChild {
+	const hosted = !post.url || REDDIT_HOSTED_RE.test(post.url);
+	return {
+		created_utc: post.created_utc,
+		id: post.id,
+		is_self: hosted,
+		num_comments: post.num_comments,
+		permalink: post.id
+			? `/r/${encodeURIComponent(subreddit)}/comments/${post.id}/`
+			: undefined,
+		score: post.score,
+		selftext: post.selftext,
+		title: post.title,
+		url: post.url,
+	};
+}
+
+function waitBeforeRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(resolve, delayMs * (1 + Math.random()));
+		signal.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(timer);
+				reject(signal.reason);
+			},
+			{ once: true }
+		);
+	});
+}
+
+async function requestArcticShift(
+	url: string,
+	signal: AbortSignal,
+	retryDelayMs: number
+): Promise<{ data?: ArcticShiftPost[] | null }> {
 	try {
-		return await fetchRedditAtom(ctx, subreddit);
+		return await fetchJson(url, { signal });
 	} catch (error) {
-		if (ctx.signal.aborted) {
+		const busy =
+			error instanceof Error && ARCTIC_SHIFT_BUSY_RE.test(error.message);
+		if (!busy || signal.aborted) {
 			throw error;
 		}
-		return await fetchRedditRssHub(ctx, subreddit, rssHubBaseUrls);
 	}
+	await waitBeforeRetry(retryDelayMs, signal);
+	return await fetchJson(url, { signal });
+}
+
+async function fetchArcticShift(
+	ctx: FetchContext,
+	subreddit: string,
+	retryDelayMs = ARCTIC_SHIFT_RETRY_DELAY_MS
+): Promise<NewsItem[]> {
+	const query = new URLSearchParams({
+		fields: ARCTIC_SHIFT_FIELDS,
+		limit: String(ARCTIC_SHIFT_LIMIT),
+		sort: "desc",
+		subreddit,
+	});
+	const body = await requestArcticShift(
+		`${ARCTIC_SHIFT_SEARCH_URL}?${query}`,
+		ctx.signal,
+		retryDelayMs
+	);
+	const fetchedAt = Date.now();
+	const posts = (body.data ?? [])
+		.filter(
+			(post) => post.id && !REMOVED_TEXT_RE.test((post.selftext ?? "").trim())
+		)
+		.sort(
+			(a, b) =>
+				hotScore(b) - hotScore(a) || (b.id ?? "").localeCompare(a.id ?? "")
+		);
+	const items: NewsItem[] = [];
+	for (const post of posts) {
+		const item = toNewsItem(
+			arcticShiftChild(post, subreddit),
+			items.length + 1,
+			subreddit,
+			ctx.sourceId,
+			fetchedAt
+		);
+		if (item) {
+			items.push(item);
+		}
+	}
+	if (items.length === 0) {
+		throw new Error(`Arctic Shift returned no posts for r/${subreddit}`);
+	}
+	return clampItems(items);
 }
 
 function resolveLink(post: RedditChild): string | undefined {
@@ -146,6 +295,8 @@ function toNewsItem(
 }
 
 interface RedditAdapterOptions {
+	/** Wait before the one retry of a busy archive; tests shorten it. */
+	archiveRetryDelayMs?: number;
 	rssHubBaseUrls?: string[];
 }
 
@@ -169,11 +320,7 @@ export function createRedditAdapter(
 				if (ctx.signal.aborted) {
 					throw error;
 				}
-				return await fetchRedditFallback(
-					ctx,
-					subreddit,
-					options.rssHubBaseUrls
-				);
+				return await fetchRedditFallback(ctx, subreddit, options);
 			}
 			const fetchedAt = Date.now();
 			const items: NewsItem[] = [];
