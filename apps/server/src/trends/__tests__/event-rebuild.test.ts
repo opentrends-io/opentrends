@@ -216,6 +216,47 @@ describe("event rebuild across topics", () => {
 		]);
 	});
 
+	it("keeps a company's post out of a story that never names the company", async () => {
+		addSource("langchain-blog");
+		addSource("openai-news");
+		// Close to the story by its words, but not the first-hand source of it.
+		addItem({
+			hoursAgo: 6,
+			itemId: "lc-1",
+			sourceId: "langchain-blog",
+			title: "Fine-tuning Zorblax on your own documents",
+		});
+		addItem({
+			hoursAgo: 5,
+			itemId: "oa-1",
+			sourceId: "openai-news",
+			title: "Introducing Zorblax, a new model for long documents",
+		});
+		addItem({
+			hoursAgo: 3,
+			itemId: "tc-1",
+			sourceId: "techcrunch",
+			title: "OpenAI launches Zorblax, a model for long documents",
+		});
+		addItem({
+			hoursAgo: 2,
+			itemId: "verge-1",
+			sourceId: "the-verge",
+			title: "OpenAI's Zorblax model reads very long documents",
+		});
+
+		expect(await rebuild()).toBe(true);
+
+		const stories = events().filter((row) => row.title.includes("Zorblax"));
+		expect(stories).toHaveLength(1);
+		expect(stories[0]?.source_count).toBe(3);
+		expect(sourcesOf(stories[0]?.event_id ?? "")).toEqual([
+			"openai-news",
+			"techcrunch",
+			"the-verge",
+		]);
+	});
+
 	it("reads a company's own posts for three days, the press for a week", async () => {
 		addSource("openai-news");
 		addItem({

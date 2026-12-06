@@ -22,6 +22,7 @@ import {
 	hashEmbeddingText,
 	hashText,
 } from "./event-embedding";
+import { separateUnrelatedFirstHand } from "./event-first-hand";
 import { keywordsForText } from "./event-merge-rules";
 import { isPromotionalItem } from "./event-promotions";
 import { isRoundupItem } from "./event-roundups";
@@ -454,7 +455,9 @@ export async function rebuildEvents(now = Date.now()): Promise<boolean> {
 	if (embedded.remainingCount > 0) {
 		return false;
 	}
-	const clusters = clusterEventCandidates(embedded.candidates)
+	const clusters = separateUnrelatedFirstHand(
+		clusterEventCandidates(embedded.candidates)
+	)
 		.filter((cluster) => cluster.items.some(({ item }) => item.inCurrentFeed))
 		.map(toEventCluster)
 		.filter(isFeedWorthyCluster);

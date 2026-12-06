@@ -8,6 +8,7 @@ import {
 	isEventEligibleSource,
 	isPressEventSource,
 } from "../config/sources";
+import { hasOrganisationNames } from "../services/event-first-hand";
 import {
 	independentSourceCount,
 	sourceFamilyId,
@@ -111,8 +112,9 @@ describe("event source families", () => {
 			expect({
 				id,
 				known: Boolean(preset),
+				named: hasOrganisationNames(id),
 				ownSite: query.includes("site:"),
-			}).toEqual({ id, known: true, ownSite: true });
+			}).toEqual({ id, known: true, named: true, ownSite: true });
 		}
 	});
 
