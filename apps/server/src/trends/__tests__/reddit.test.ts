@@ -122,6 +122,9 @@ describe("redditAdapter", () => {
 			if (url.endsWith("raw_json=1")) {
 				return Promise.resolve(new Response("blocked", { status: 403 }));
 			}
+			if (url.includes("arctic-shift")) {
+				return Promise.resolve(new Response("down", { status: 502 }));
+			}
 			return Promise.resolve(
 				new Response(
 					`<?xml version="1.0" encoding="UTF-8"?>
@@ -149,8 +152,9 @@ describe("redditAdapter", () => {
 			params: { subreddit: "MachineLearning" },
 		});
 
-		expect(requestedUrls).toHaveLength(2);
-		expect(requestedUrls[1]).toBe(
+		expect(requestedUrls).toHaveLength(3);
+		expect(requestedUrls[1]).toContain("arctic-shift.photon-reddit.com");
+		expect(requestedUrls[2]).toBe(
 			"https://www.reddit.com/r/MachineLearning/.rss"
 		);
 		expect(items).toHaveLength(1);
@@ -165,7 +169,7 @@ describe("redditAdapter", () => {
 		globalThis.fetch = ((input) => {
 			const url = String(input);
 			requestedUrls.push(url);
-			if (url.includes("reddit.com/r/")) {
+			if (url.includes("reddit.com/r/") || url.includes("arctic-shift")) {
 				return Promise.resolve(new Response("blocked", { status: 429 }));
 			}
 			return Promise.resolve(
@@ -201,5 +205,110 @@ describe("redditAdapter", () => {
 			sourceId: "reddit-localllama",
 			title: "RSSHub fallback post",
 		});
+	});
+
+	test("uses the Arctic Shift archive when Reddit refuses, ranked like Reddit's hot list", async () => {
+		const requestedUrls: string[] = [];
+		const now = 1_800_000_000;
+		globalThis.fetch = ((input) => {
+			const url = String(input);
+			requestedUrls.push(url);
+			if (url.includes("reddit.com/r/")) {
+				return Promise.resolve(new Response("blocked", { status: 403 }));
+			}
+			return Promise.resolve(
+				Response.json({
+					data: [
+						{
+							created_utc: now,
+							id: "new1",
+							num_comments: 0,
+							score: 1,
+							selftext: "Just posted, nobody has voted yet.",
+							title: "Brand new question",
+							url: "https://www.reddit.com/r/LocalLLaMA/comments/new1/brand_new_question/",
+						},
+						{
+							created_utc: now - 3600,
+							id: "gone",
+							score: 900,
+							selftext: "[removed]",
+							title: "Removed by a moderator",
+							url: "https://www.reddit.com/r/LocalLLaMA/comments/gone/removed/",
+						},
+						{
+							created_utc: now - 6 * 3600,
+							id: "hot1",
+							num_comments: 51,
+							score: 400,
+							selftext: "",
+							title: "A lab released a new open model",
+							url: "https://huggingface.co/lab/model",
+						},
+						{
+							created_utc: now - 2 * 3600,
+							id: "img1",
+							score: 30,
+							selftext: "",
+							title: "My rig",
+							url: "https://i.redd.it/abc123.jpeg",
+						},
+					],
+				})
+			);
+		}) as unknown as typeof fetch;
+
+		const items = await redditAdapter.fetch({
+			sourceId: "reddit-localllama",
+			signal: new AbortController().signal,
+			params: { subreddit: "LocalLLaMA" },
+		});
+
+		expect(requestedUrls).toHaveLength(2);
+		const archive = new URL(requestedUrls[1] ?? "");
+		expect(archive.hostname).toBe("arctic-shift.photon-reddit.com");
+		expect(archive.searchParams.get("subreddit")).toBe("LocalLLaMA");
+		expect(archive.searchParams.get("sort")).toBe("desc");
+		// 400 points six hours ago beats 30 points two hours ago and a new post.
+		expect(items.map((item) => item.id)).toEqual([
+			"reddit-LocalLLaMA-hot1",
+			"reddit-LocalLLaMA-img1",
+			"reddit-LocalLLaMA-new1",
+		]);
+		expect(items.map((item) => item.rank)).toEqual([1, 2, 3]);
+		expect(items[0]).toMatchObject({
+			hotValue: 400,
+			publishedAt: (now - 6 * 3600) * 1000,
+			url: "https://huggingface.co/lab/model",
+		});
+		// Reddit-hosted media and text posts link to the discussion.
+		expect(items[1]?.url).toBe(
+			"https://www.reddit.com/r/LocalLLaMA/comments/img1/"
+		);
+		expect(items[2]?.url).toBe(
+			"https://www.reddit.com/r/LocalLLaMA/comments/new1/"
+		);
+	});
+
+	test("an empty archive answer moves on to the next fallback", async () => {
+		const requestedUrls: string[] = [];
+		globalThis.fetch = ((input) => {
+			const url = String(input);
+			requestedUrls.push(url);
+			if (url.includes("arctic-shift")) {
+				return Promise.resolve(Response.json({ data: [] }));
+			}
+			return Promise.resolve(new Response("blocked", { status: 403 }));
+		}) as unknown as typeof fetch;
+
+		await expect(
+			createRedditAdapter({ rssHubBaseUrls: ["https://rsshub.test"] }).fetch({
+				sourceId: "reddit-localllama",
+				signal: new AbortController().signal,
+				params: { subreddit: "LocalLLaMA" },
+			})
+		).rejects.toThrow();
+		expect(requestedUrls.some((url) => url.endsWith("/.rss"))).toBe(true);
+		expect(requestedUrls.some((url) => url.includes("rsshub.test"))).toBe(true);
 	});
 });
