@@ -19,7 +19,7 @@ export function CitationDescription({
 }) {
 	const t = useT();
 	const locale = useLocale();
-	const meta = citationDetails(citation, metadata?.get(citation.url));
+	const meta = citationDetails(citation, metadata?.get(citation.url), locale);
 	const date = meta.publishedAt ? new Date(meta.publishedAt) : null;
 	const published = date && Number.isFinite(date.getTime()) ? date : null;
 	return (
@@ -47,8 +47,11 @@ export function CitationDescription({
 				{meta.title ?? t("summary.titleUnavailable")}
 			</span>
 			{meta.description && metadata ? (
-				<span className="my-1 line-clamp-3 block whitespace-normal break-words text-[var(--text-secondary)] text-xs">
-					{meta.description}
+				<span className="my-1 block text-[var(--text-secondary)] text-xs">
+					<span className="block">{t("display.description")}</span>
+					<span className="line-clamp-3 whitespace-normal break-words">
+						{meta.description}
+					</span>
 				</span>
 			) : null}
 			{meta.aggregator ? (

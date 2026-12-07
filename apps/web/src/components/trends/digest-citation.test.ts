@@ -80,3 +80,25 @@ test("counts publishers even when two articles came through one aggregator feed"
 		items: 3,
 	});
 });
+
+test("uses the whole source headline if a Chinese translation retains untranslated prose", () => {
+	const original = {
+		source: "Reuters",
+		title: "Nvidia faces scrutiny",
+		url: "https://reuters.com/a",
+	};
+	expect(
+		citationDetails(
+			{ ...original, localizedTitle: "英伟达面临 scrutiny" },
+			undefined,
+			"zh"
+		)
+	).toMatchObject({ title: original.title, original: true });
+	expect(
+		citationDetails(
+			{ ...original, localizedTitle: "NVIDIA 面临调查" },
+			undefined,
+			"zh-Hant"
+		)
+	).toMatchObject({ title: "NVIDIA 面临调查", original: false });
+});

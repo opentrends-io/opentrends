@@ -70,6 +70,24 @@ test.describe("summary recovery", () => {
 		});
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.clock.runFor(32);
+		await body.locator("[data-streamdown=link]").first().click();
+		const sourcePopup = page.locator("[data-citation-popover-popup]");
+		const summaryLabel = sourcePopup.getByText("摘要", { exact: true });
+		await expect(summaryLabel).toBeVisible();
+		expect(
+			await summaryLabel.evaluate((node) => {
+				const rect = node.getBoundingClientRect();
+				return [rect.left + 1, rect.right - 1].every((x) =>
+					node.contains(
+						document.elementFromPoint(x, rect.top + rect.height / 2)
+					)
+				);
+			})
+		).toBe(true);
+		await sourcePopup.screenshot({
+			path: testInfo.outputPath("citation-mobile.png"),
+		});
+		await page.keyboard.press("Escape");
 		await expect(page.locator("main")).toHaveCount(1);
 		const controls = await page.locator("fieldset").boundingBox();
 		const notice = await page.getByRole("status").boundingBox();
