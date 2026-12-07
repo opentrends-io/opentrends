@@ -1,6 +1,7 @@
 import { getSourcePreset, isPressEventSource } from "../config/sources";
 import { isLowValuePromotionText } from "./event-promotions";
 import { independentSourceCount, sourceFamilyId } from "./event-source-family";
+import { cleanEventSummary } from "./event-text";
 
 const HOT_NUMBER_RE = /(\d+(?:\.\d+)?)/;
 const VERSION_TITLE_RE = /^v?\d+(?:\.\d+){1,3}(?:\b|$)/i;
@@ -427,7 +428,7 @@ export function isFeedWorthyCluster(cluster: EventCluster): boolean {
 
 export function summarizeCluster(cluster: EventCluster): string | null {
 	const descriptions = [cluster.primary, ...cluster.items]
-		.map((item) => item.description?.trim())
+		.map((item) => cleanEventSummary(item.description))
 		.filter((value): value is string => Boolean(value));
 	return descriptions[0]?.slice(0, 280) ?? null;
 }

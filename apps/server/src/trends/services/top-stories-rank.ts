@@ -1,8 +1,10 @@
 import { isOfficialSourceId } from "../config/source-roles";
 import { getSourcePreset } from "../config/sources";
+import { eventReportMatcher } from "./event-headline";
 import { eventHeat, publisherName } from "./event-heat";
 import { isServicePieceTitle } from "./event-service-pieces";
 import { sourceFamilyId } from "./event-source-family";
+import { cleanEventSummary } from "./event-text";
 
 // The pure half of the top-stories briefing: merge events that are clearly
 // the same story, rank them by a formula a reader can check, and shape each
@@ -241,8 +243,33 @@ function storyUrls(candidate: StoryCandidate): Set<string> {
 // they share an article URL, or their headlines are near-identical within
 // two days. Anything looser is left to the pipeline.
 export function mergeDuplicateStories(
-	candidates: readonly StoryCandidate[]
+	stored: readonly StoryCandidate[]
 ): StoryCandidate[][] {
+	// Older D1 memberships can outlive their rebuild window. A rejected
+	// headline must not supply an outlet, a duplicate-merge URL or rank heat.
+	const candidates = stored.map((candidate) => {
+		const reports = candidate.reports.filter(
+			eventReportMatcher(candidate.title, candidate.primaryUrl)
+		);
+		if (reports.length === candidate.reports.length) {
+			return candidate;
+		}
+		return {
+			...candidate,
+			reports,
+			firstSeenAt: new Date(
+				reports.length
+					? Math.min(...reports.map((r) => r.publishedAt))
+					: candidate.firstSeenAt.getTime()
+			),
+			lastSeenAt: new Date(
+				reports.length
+					? Math.max(...reports.map((r) => r.publishedAt))
+					: candidate.lastSeenAt.getTime()
+			),
+		};
+	});
+
 	const parent = candidates.map((_, index) => index);
 	const find = (index: number): number => {
 		let root = index;
@@ -557,7 +584,7 @@ export function detectLanguage(text: string): "en" | "ru" | "zh" {
 
 /** The first sentence, or the first 220 characters, on one line. */
 export function oneLine(text: string | null | undefined): string | null {
-	const flat = text?.replace(WHITESPACE_RE, " ").trim();
+	const flat = cleanEventSummary(text)?.replace(WHITESPACE_RE, " ").trim();
 	if (!flat) {
 		return null;
 	}

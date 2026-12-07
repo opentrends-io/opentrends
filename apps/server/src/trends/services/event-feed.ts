@@ -1,7 +1,6 @@
 import type { TranslationStatus } from "@opentrends/api/translation-contract";
 import { db, schema } from "@opentrends/db";
 import { and, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
-
 import { getSourcePreset } from "../config/sources";
 import { getTopicPreset } from "../config/topics";
 import { EVENT_TIME_WINDOW_MS } from "./event-clustering";
@@ -11,6 +10,7 @@ import {
 	getEventEmbeddingModel,
 } from "./event-embedding";
 import { isEvergreenText } from "./event-evergreen";
+import { eventReportMatcher } from "./event-headline";
 import { EVENT_SIMILARITY_THRESHOLD } from "./event-merge-rules";
 import { isLowValuePromotionText } from "./event-promotions";
 import { EVENT_LOOKBACK_MS } from "./event-rebuild";
@@ -23,6 +23,7 @@ import {
 } from "./event-scoring";
 import { independentSourceCount, sourceFamilyId } from "./event-source-family";
 import { primarySourceIsEventSource } from "./event-source-filter";
+import { cleanEventSummary } from "./event-text";
 import { EVENT_ITEM_LIMIT } from "./event-work-budget";
 import {
 	refreshExpiredTopicSourcesInBackground,
@@ -254,11 +255,13 @@ export function toFeedItem(
 		topicId: row.topicId,
 		topicIds,
 		title: row.title,
-		summary: row.summary ?? undefined,
+		summary: cleanEventSummary(row.summary),
 		imageUrl: imageUrl ?? undefined,
 		score: row.score,
 		sources,
-		sourceCount: row.sourceCount,
+		sourceCount:
+			new Set(sources.map((source) => sourceFamilyId(source.sourceId))).size ||
+			1,
 		firstSeenAt: row.firstSeenAt.toISOString(),
 		lastSeenAt: row.lastSeenAt.toISOString(),
 		primarySource:
@@ -433,18 +436,34 @@ export async function readEventCoverImages(
 }
 
 export async function readEventFeedSources(
-	eventIds: string[]
+	events: readonly Pick<EventFeedRow, "eventId" | "title" | "url">[]
 ): Promise<Map<string, EventFeedItem["sources"]>> {
-	if (eventIds.length === 0) {
+	if (events.length === 0) {
 		return new Map();
 	}
+	const keep = new Map(
+		events.map((event) => [
+			event.eventId,
+			eventReportMatcher(event.title, event.url),
+		])
+	);
+	const eventIds = [...keep.keys()];
 	const rows = await db
 		.select({
 			eventId: trendEventSourceItem.eventId,
 			sourceId: trendEventSourceItem.sourceId,
 			isPrimary: trendEventSourceItem.isPrimary,
+			title: sourceItem.title,
+			url: sourceItem.url,
 		})
 		.from(trendEventSourceItem)
+		.innerJoin(
+			sourceItem,
+			and(
+				eq(sourceItem.sourceId, trendEventSourceItem.sourceId),
+				eq(sourceItem.itemId, trendEventSourceItem.itemId)
+			)
+		)
 		.where(inArray(trendEventSourceItem.eventId, eventIds))
 		.orderBy(
 			desc(trendEventSourceItem.isPrimary),
@@ -454,7 +473,7 @@ export async function readEventFeedSources(
 	const seenByEvent = new Map<string, Set<string>>();
 	for (const row of rows) {
 		const seen = seenByEvent.get(row.eventId) ?? new Set<string>();
-		if (seen.has(row.sourceId)) {
+		if (!keep.get(row.eventId)?.(row) || seen.has(row.sourceId)) {
 			continue;
 		}
 		seen.add(row.sourceId);
@@ -510,7 +529,7 @@ export async function getEventFeed(
 	const [topicIdsByEvent, coverImages, sourcesByEvent] = await Promise.all([
 		readEventTopicIds(eventIds),
 		readEventCoverImages(eventIds),
-		readEventFeedSources(eventIds),
+		readEventFeedSources(pageRows),
 	]);
 	for (const row of pageRows) {
 		row.topicIds = topicIdsByEvent.get(row.eventId) ?? [row.topicId];
@@ -571,10 +590,10 @@ export async function localizeEventFeedItems(
 				...(item.original
 					? {
 							title: item.title,
-							summary: item.description,
+							summary: cleanEventSummary(item.description),
 							original: {
 								title: item.original.title,
-								summary: item.original.description,
+								summary: cleanEventSummary(item.original.description),
 							},
 						}
 					: {}),
@@ -629,7 +648,7 @@ export async function getEventDetail(
 	if (!event) {
 		return null;
 	}
-	const items = await db
+	const storedItems = await db
 		.select({
 			sourceId: trendEventSourceItem.sourceId,
 			itemId: trendEventSourceItem.itemId,
@@ -668,6 +687,8 @@ export async function getEventDetail(
 		.where(eq(trendEventSourceItem.eventId, eventId))
 		.orderBy(desc(trendEventSourceItem.isPrimary), desc(sourceItem.publishedAt))
 		.limit(EVENT_DETAIL_SOURCE_LIMIT);
+	const primaryUrl = storedItems.find((item) => item.isPrimary)?.url;
+	const items = storedItems.filter(eventReportMatcher(event.title, primaryUrl));
 	const uniqueSourceCount = new Set(
 		items.map((item) => sourceFamilyId(item.sourceId))
 	).size;
@@ -726,13 +747,15 @@ export async function getEventDetail(
 		title: primaryTranslation?.original
 			? primaryTranslation.title
 			: event.title,
-		summary: primaryTranslation?.original
-			? primaryTranslation.description
-			: (event.summary ?? undefined),
+		summary: cleanEventSummary(
+			primaryTranslation?.original
+				? primaryTranslation.description
+				: event.summary
+		),
 		original: primaryTranslation?.original
 			? {
 					title: primaryTranslation.original.title,
-					summary: primaryTranslation.original.description,
+					summary: cleanEventSummary(primaryTranslation.original.description),
 				}
 			: undefined,
 		score: event.score,
@@ -789,9 +812,11 @@ export async function getEventDetail(
 			title: translatedItems[index]?.original
 				? (translatedItems[index]?.title ?? item.title)
 				: item.title,
-			description: translatedItems[index]?.original
-				? translatedItems[index]?.description
-				: (item.description ?? undefined),
+			description: cleanEventSummary(
+				translatedItems[index]?.original
+					? translatedItems[index]?.description
+					: item.description
+			),
 			url: item.url,
 			imageUrl: item.imageUrl ?? undefined,
 			contentFetchedAt: item.contentFetchedAt?.toISOString(),

@@ -1,5 +1,6 @@
 // Lays out the daily share card (1080×1440) as a satori element tree. Pure:
 // the same tree is rendered on the Worker and by the local sample script.
+
 import qrcode from "qrcode-generator";
 import type { DailyShareStory, ShareLanguage } from "./share-daily-stories";
 
@@ -194,7 +195,7 @@ export function shareCardCopy(options: {
 				topic === "featured"
 					? `今日精选 ${count} 条`
 					: `今日 ${label ?? topic} 热点 ${count} 条`,
-			subheading: "每条标出一手信源，以及另有几家报道",
+			subheading: "每条标出报道来源和跟进媒体数量",
 		};
 	}
 	return {
@@ -205,8 +206,7 @@ export function shareCardCopy(options: {
 			topic === "featured"
 				? `Top stories today · ${count}`
 				: `${label ?? topic} news today · ${count} stories`,
-		subheading:
-			"Each with its first-hand source and how many outlets report it",
+		subheading: "Reporting outlets and coverage for each story",
 	};
 }
 
@@ -232,12 +232,12 @@ const FOOTER_COPY: Record<
 	en: {
 		brandHint: "Search “OpenTrends” for all stories",
 		scanHint: "Scan for all stories and sources",
-		slogan: "First-hand sources. Each story once.",
+		slogan: "Read the sources on OpenTrends",
 	},
 	zh: {
 		brandHint: "搜「OpenTrends」看全部",
 		scanHint: "扫码看全部新闻和原文",
-		slogan: "只看一手信源，同一件事只看一次",
+		slogan: "到 OpenTrends 查看报道原文",
 	},
 };
 
@@ -319,6 +319,66 @@ const SOURCE_NAME_MAX_WIDTH = TEXT_WIDTH - 320;
 // Measured widths ignore kerning; keep a little slack at the right edge.
 const FIT_SLACK = 6;
 
+const BREAKABLE_SPACE = /\s+/u;
+
+// Two measured lines; the last line may elide whole words. In particular
+// a currency amount, percentage or model number is never split in half.
+export function fitHeadlineLines(
+	text: string,
+	width: number,
+	fit: (value: string, width: number) => string
+): string[] {
+	const words = text.trim().split(BREAKABLE_SPACE);
+	const lines: string[] = [];
+	let line = "";
+	for (const word of words) {
+		const joined = line ? `${line} ${word}` : word;
+		if (fit(joined, width) === joined) {
+			line = joined;
+			continue;
+		}
+		if (lines.length === 0 && line && fit(word, width) === word) {
+			lines.push(line);
+			line = word;
+			continue;
+		}
+		const kept = line.split(" ");
+		while (
+			kept.length &&
+			fit(`${kept.join(" ")}…`, width) !== `${kept.join(" ")}…`
+		) {
+			kept.pop();
+		}
+		return [...lines, `${kept.join(" ")}…`];
+	}
+	return [...lines, line];
+}
+
+function headlineLayout(title: string, lang: ShareLanguage, fit: FitText) {
+	const width = TEXT_WIDTH - FIT_SLACK;
+	if (lang === "zh" || fit(title, width, TITLE_SIZE, TITLE_WEIGHT) === title) {
+		return {
+			size: TITLE_SIZE,
+			lines: [fit(title, width, TITLE_SIZE, TITLE_WEIGHT)],
+		};
+	}
+	for (const size of [29, 26]) {
+		const lines = fitHeadlineLines(title, width, (value, w) =>
+			fit(value, w, size, TITLE_WEIGHT)
+		);
+		if (lines.join(" ") === title) {
+			return { size, lines };
+		}
+	}
+	const size = 23;
+	return {
+		size,
+		lines: fitHeadlineLines(title, width, (value, w) =>
+			fit(value, w, size, TITLE_WEIGHT)
+		),
+	};
+}
+
 function storyRow(
 	story: DailyShareStory,
 	index: number,
@@ -328,6 +388,13 @@ function storyRow(
 	height: number
 ): CardNode {
 	const others = otherOutletsLabel(story.sourceCount, lang);
+	const firstDate =
+		story.followUp && story.firstSeenAt
+			? story.firstSeenAt.slice(0, 10)
+			: undefined;
+	const firstLabel = lang === "zh" ? "首见" : "First seen";
+	const dateLabel = firstDate ? ` · ${firstLabel} ${firstDate} UTC` : "";
+	const titleLayout = headlineLayout(story.title, lang, fit);
 	const sourceLine: CardChild[] = [
 		el(
 			"span",
@@ -337,7 +404,12 @@ function storyRow(
 				whiteSpace: "nowrap",
 				flexShrink: 0,
 			},
-			fit(story.sourceName, SOURCE_NAME_MAX_WIDTH, 24, 500)
+			fit(
+				story.sourceName,
+				SOURCE_NAME_MAX_WIDTH - (firstDate ? 120 : 0),
+				22,
+				500
+			)
 		),
 	];
 	if (others) {
@@ -348,6 +420,11 @@ function storyRow(
 				{ color: COLORS.accent, fontWeight: 600, flexShrink: 0 },
 				others
 			)
+		);
+	}
+	if (dateLabel) {
+		sourceLine.push(
+			el("span", { color: COLORS.secondary, whiteSpace: "pre" }, dateLabel)
 		);
 	}
 	return el(
@@ -383,19 +460,21 @@ function storyRow(
 					overflow: "hidden",
 				},
 				[
-					el(
-						"div",
-						{
-							display: "block",
-							width: TEXT_WIDTH,
-							fontSize: TITLE_SIZE,
-							fontWeight: TITLE_WEIGHT,
-							lineHeight: 1.3,
-							color: COLORS.heading,
-							overflow: "hidden",
-							whiteSpace: "nowrap",
-						},
-						fit(story.title, TEXT_WIDTH - FIT_SLACK, TITLE_SIZE, TITLE_WEIGHT)
+					...titleLayout.lines.map((line) =>
+						el(
+							"div",
+							{
+								display: "block",
+								width: TEXT_WIDTH,
+								fontSize: titleLayout.size,
+								fontWeight: TITLE_WEIGHT,
+								lineHeight: 1.08,
+								color: COLORS.heading,
+								overflow: "hidden",
+								whiteSpace: "nowrap",
+							},
+							line
+						)
 					),
 					el(
 						"div",
@@ -403,9 +482,9 @@ function storyRow(
 							display: "flex",
 							flexDirection: "row",
 							width: TEXT_WIDTH,
-							marginTop: 4,
-							fontSize: 24,
-							lineHeight: 1.3,
+							marginTop: 1,
+							fontSize: 22,
+							lineHeight: 1.08,
 						},
 						sourceLine
 					),
@@ -629,7 +708,7 @@ export function shareCardText(input: ShareCardInput): string {
 	});
 	const footerCopy = FOOTER_COPY[input.lang];
 	const parts = [
-		"OpenTrends opentrends.io 0123456789…·+",
+		"OpenTrends opentrends.io 0123456789…·+ 首见 First seen UTC -",
 		copy.dateLabel,
 		copy.footnote,
 		copy.heading,

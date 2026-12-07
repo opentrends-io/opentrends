@@ -14,14 +14,18 @@ const HOUR_MS = 3_600_000;
 const NEAR_DUPLICATE_DICE = 0.6;
 
 export interface DailyShareStory {
+	/** Omitted by older saved editions. */
+	firstSeenAt?: string;
+	followUp?: boolean;
 	id: string;
 	/** Every distinct outlet that reported it, the primary one first. */
 	outlets: string[];
+	/** Timestamp of the primary report (first fetch if its source has no date). */
 	publishedAt: string;
 	score: number;
 	/** Number of distinct outlets, the primary one included. */
 	sourceCount: number;
-	/** The first-hand (primary) source's name, section suffix removed. */
+	/** The primary source's name, section suffix removed. */
 	sourceName: string;
 	sourceUrl?: string;
 	title: string;
