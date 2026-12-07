@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 
-import { SourceFavicon } from "@/components/trends/source-favicon";
 import { type Locale, localePathParam } from "@/lib/i18n";
 
 import {
@@ -158,11 +157,8 @@ export function CompanyPage({
 				</nav>
 
 				<header className="space-y-3">
-					<h1 className="flex items-start gap-2 break-words font-bold text-2xl text-[var(--text-heading)] leading-tight tracking-tight">
-						<span className="mt-1 shrink-0">
-							<SourceFavicon homeUrl={company.homeUrl} />
-						</span>
-						<span className="min-w-0">{text.h1}</span>
+					<h1 className="break-words font-bold text-2xl text-[var(--text-heading)] leading-tight tracking-tight">
+						{text.h1}
 					</h1>
 					<p className="text-[14px] text-[var(--text-primary)] leading-relaxed">
 						{company.about}
