@@ -4,6 +4,7 @@
 // fills `lastmod` from the API's source list; the offline script, which has
 // no live data, leaves it out rather than stamping every URL with "now".
 
+import { COMPANY_IDS } from "../components/companies/company-ids";
 import {
 	DEFAULT_SITE_LOCALE,
 	type IndexablePageType,
@@ -112,6 +113,22 @@ export function mainSitemapEntries(input: MainSitemapInput): SitemapEntry[] {
 			path: "/sources",
 			priority: 0.8,
 		},
+		// Company pages read the week's news; the API has no single date for
+		// them, so none is claimed.
+		{
+			changefreq: "daily",
+			pageType: "companies",
+			path: "/companies",
+			priority: 0.7,
+		},
+		...COMPANY_IDS.map(
+			(id): SitemapEntry => ({
+				changefreq: "hourly",
+				pageType: "company",
+				path: `/companies/${id}`,
+				priority: 0.8,
+			})
+		),
 		// The agents page is static copy; there is no honest date for it.
 		{
 			changefreq: "weekly",

@@ -46,6 +46,7 @@ interface Strings {
 	agents: string;
 	api: string;
 	archive: string;
+	companies: string;
 	explore: string;
 	guide: string;
 	languages: string;
@@ -60,6 +61,7 @@ const EN: Strings = {
 	agents: "For agents",
 	api: "JSON API",
 	archive: "Brief archive",
+	companies: "Company news",
 	guide: "Setup guide",
 	explore: "Explore",
 	languages: "Languages",
@@ -74,6 +76,7 @@ const ZH: Strings = {
 	agents: "Agent 接入",
 	api: "JSON 接口",
 	archive: "简报归档",
+	companies: "公司动态",
 	guide: "接入指南",
 	explore: "浏览",
 	languages: "语言",
@@ -88,6 +91,7 @@ const ZH_HANT: Strings = {
 	agents: "Agent 接入",
 	api: "JSON 介面",
 	archive: "簡報歸檔",
+	companies: "公司動態",
 	guide: "接入指南",
 	explore: "瀏覽",
 	languages: "語言",
@@ -128,6 +132,7 @@ export default function Footer() {
 	const exploreLinks = [
 		{ to: "/{-$locale}/events", label: t("nav.events") },
 		{ to: "/{-$locale}/sources", label: t("nav.sources") },
+		{ to: "/{-$locale}/companies", label: strings.companies },
 		{
 			to: "/{-$locale}/trends/$topic/archive",
 			params: { topic: "featured" },

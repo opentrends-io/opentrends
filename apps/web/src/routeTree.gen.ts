@@ -20,6 +20,7 @@ import { Route as Char123LocaleChar125SourcesRouteImport } from './routes/{-$loc
 import { Route as Char123LocaleChar125LoginRouteImport } from './routes/{-$locale}/login'
 import { Route as Char123LocaleChar125HistoryRouteImport } from './routes/{-$locale}/history'
 import { Route as Char123LocaleChar125DashboardRouteImport } from './routes/{-$locale}/dashboard'
+import { Route as Char123LocaleChar125CompaniesRouteImport } from './routes/{-$locale}/companies'
 import { Route as Char123LocaleChar125BriefingsRouteImport } from './routes/{-$locale}/briefings'
 import { Route as Char123LocaleChar125AgentsRouteImport } from './routes/{-$locale}/agents'
 import { Route as Char123LocaleChar125ViewsRouteImport } from './routes/{-$locale}/_views'
@@ -28,6 +29,7 @@ import { Route as Char123LocaleChar125SourcesIdRouteImport } from './routes/{-$l
 import { Route as Char123LocaleChar125SkillsOpentrendsRouteImport } from './routes/{-$locale}/skills.opentrends'
 import { Route as Char123LocaleChar125EventsFlowRouteImport } from './routes/{-$locale}/events_.flow'
 import { Route as Char123LocaleChar125EventsSlugRouteImport } from './routes/{-$locale}/events_.$slug'
+import { Route as Char123LocaleChar125CompaniesIdRouteImport } from './routes/{-$locale}/companies_.$id'
 import { Route as Char123LocaleChar125ViewsTrendsRouteImport } from './routes/{-$locale}/_views/trends'
 import { Route as Char123LocaleChar125ViewsFeedRouteImport } from './routes/{-$locale}/_views/feed'
 import { Route as Char123LocaleChar125ViewsEventsRouteImport } from './routes/{-$locale}/_views/events'
@@ -98,6 +100,12 @@ const Char123LocaleChar125DashboardRoute =
     path: '/{-$locale}/dashboard',
     getParentRoute: () => rootRouteImport,
   } as any)
+const Char123LocaleChar125CompaniesRoute =
+  Char123LocaleChar125CompaniesRouteImport.update({
+    id: '/{-$locale}/companies',
+    path: '/{-$locale}/companies',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const Char123LocaleChar125BriefingsRoute =
   Char123LocaleChar125BriefingsRouteImport.update({
     id: '/{-$locale}/briefings',
@@ -143,6 +151,12 @@ const Char123LocaleChar125EventsSlugRoute =
   Char123LocaleChar125EventsSlugRouteImport.update({
     id: '/{-$locale}/events_/$slug',
     path: '/{-$locale}/events/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char123LocaleChar125CompaniesIdRoute =
+  Char123LocaleChar125CompaniesIdRouteImport.update({
+    id: '/{-$locale}/companies_/$id',
+    path: '/{-$locale}/companies/$id',
     getParentRoute: () => rootRouteImport,
   } as any)
 const Char123LocaleChar125ViewsTrendsRoute =
@@ -211,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/{-$locale}': typeof Char123LocaleChar125ViewsRouteWithChildren
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
   '/{-$locale}/briefings': typeof Char123LocaleChar125BriefingsRoute
+  '/{-$locale}/companies': typeof Char123LocaleChar125CompaniesRoute
   '/{-$locale}/dashboard': typeof Char123LocaleChar125DashboardRoute
   '/{-$locale}/history': typeof Char123LocaleChar125HistoryRoute
   '/{-$locale}/login': typeof Char123LocaleChar125LoginRoute
@@ -220,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/events': typeof Char123LocaleChar125ViewsEventsRoute
   '/{-$locale}/feed': typeof Char123LocaleChar125ViewsFeedRoute
   '/{-$locale}/trends': typeof Char123LocaleChar125ViewsTrendsRouteWithChildren
+  '/{-$locale}/companies/$id': typeof Char123LocaleChar125CompaniesIdRoute
   '/{-$locale}/events/$slug': typeof Char123LocaleChar125EventsSlugRoute
   '/{-$locale}/events/flow': typeof Char123LocaleChar125EventsFlowRoute
   '/{-$locale}/skills/opentrends': typeof Char123LocaleChar125SkillsOpentrendsRoute
@@ -241,6 +257,7 @@ export interface FileRoutesByTo {
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
   '/{-$locale}/briefings': typeof Char123LocaleChar125BriefingsRoute
+  '/{-$locale}/companies': typeof Char123LocaleChar125CompaniesRoute
   '/{-$locale}/dashboard': typeof Char123LocaleChar125DashboardRoute
   '/{-$locale}/history': typeof Char123LocaleChar125HistoryRoute
   '/{-$locale}/login': typeof Char123LocaleChar125LoginRoute
@@ -248,6 +265,7 @@ export interface FileRoutesByTo {
   '/{-$locale}/calendar': typeof Char123LocaleChar125ViewsCalendarRoute
   '/{-$locale}/events': typeof Char123LocaleChar125ViewsEventsRoute
   '/{-$locale}/feed': typeof Char123LocaleChar125ViewsFeedRoute
+  '/{-$locale}/companies/$id': typeof Char123LocaleChar125CompaniesIdRoute
   '/{-$locale}/events/$slug': typeof Char123LocaleChar125EventsSlugRoute
   '/{-$locale}/events/flow': typeof Char123LocaleChar125EventsFlowRoute
   '/{-$locale}/skills/opentrends': typeof Char123LocaleChar125SkillsOpentrendsRoute
@@ -270,6 +288,7 @@ export interface FileRoutesById {
   '/{-$locale}/_views': typeof Char123LocaleChar125ViewsRouteWithChildren
   '/{-$locale}/agents': typeof Char123LocaleChar125AgentsRoute
   '/{-$locale}/briefings': typeof Char123LocaleChar125BriefingsRoute
+  '/{-$locale}/companies': typeof Char123LocaleChar125CompaniesRoute
   '/{-$locale}/dashboard': typeof Char123LocaleChar125DashboardRoute
   '/{-$locale}/history': typeof Char123LocaleChar125HistoryRoute
   '/{-$locale}/login': typeof Char123LocaleChar125LoginRoute
@@ -279,6 +298,7 @@ export interface FileRoutesById {
   '/{-$locale}/_views/events': typeof Char123LocaleChar125ViewsEventsRoute
   '/{-$locale}/_views/feed': typeof Char123LocaleChar125ViewsFeedRoute
   '/{-$locale}/_views/trends': typeof Char123LocaleChar125ViewsTrendsRouteWithChildren
+  '/{-$locale}/companies_/$id': typeof Char123LocaleChar125CompaniesIdRoute
   '/{-$locale}/events_/$slug': typeof Char123LocaleChar125EventsSlugRoute
   '/{-$locale}/events_/flow': typeof Char123LocaleChar125EventsFlowRoute
   '/{-$locale}/skills/opentrends': typeof Char123LocaleChar125SkillsOpentrendsRoute
@@ -302,6 +322,7 @@ export interface FileRouteTypes {
     | '/{-$locale}'
     | '/{-$locale}/agents'
     | '/{-$locale}/briefings'
+    | '/{-$locale}/companies'
     | '/{-$locale}/dashboard'
     | '/{-$locale}/history'
     | '/{-$locale}/login'
@@ -311,6 +332,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/events'
     | '/{-$locale}/feed'
     | '/{-$locale}/trends'
+    | '/{-$locale}/companies/$id'
     | '/{-$locale}/events/$slug'
     | '/{-$locale}/events/flow'
     | '/{-$locale}/skills/opentrends'
@@ -332,6 +354,7 @@ export interface FileRouteTypes {
     | '/{-$locale}'
     | '/{-$locale}/agents'
     | '/{-$locale}/briefings'
+    | '/{-$locale}/companies'
     | '/{-$locale}/dashboard'
     | '/{-$locale}/history'
     | '/{-$locale}/login'
@@ -339,6 +362,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/calendar'
     | '/{-$locale}/events'
     | '/{-$locale}/feed'
+    | '/{-$locale}/companies/$id'
     | '/{-$locale}/events/$slug'
     | '/{-$locale}/events/flow'
     | '/{-$locale}/skills/opentrends'
@@ -360,6 +384,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/_views'
     | '/{-$locale}/agents'
     | '/{-$locale}/briefings'
+    | '/{-$locale}/companies'
     | '/{-$locale}/dashboard'
     | '/{-$locale}/history'
     | '/{-$locale}/login'
@@ -369,6 +394,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/_views/events'
     | '/{-$locale}/_views/feed'
     | '/{-$locale}/_views/trends'
+    | '/{-$locale}/companies_/$id'
     | '/{-$locale}/events_/$slug'
     | '/{-$locale}/events_/flow'
     | '/{-$locale}/skills/opentrends'
@@ -391,11 +417,13 @@ export interface RootRouteChildren {
   Char123LocaleChar125ViewsRoute: typeof Char123LocaleChar125ViewsRouteWithChildren
   Char123LocaleChar125AgentsRoute: typeof Char123LocaleChar125AgentsRoute
   Char123LocaleChar125BriefingsRoute: typeof Char123LocaleChar125BriefingsRoute
+  Char123LocaleChar125CompaniesRoute: typeof Char123LocaleChar125CompaniesRoute
   Char123LocaleChar125DashboardRoute: typeof Char123LocaleChar125DashboardRoute
   Char123LocaleChar125HistoryRoute: typeof Char123LocaleChar125HistoryRoute
   Char123LocaleChar125LoginRoute: typeof Char123LocaleChar125LoginRoute
   Char123LocaleChar125SourcesRoute: typeof Char123LocaleChar125SourcesRoute
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
+  Char123LocaleChar125CompaniesIdRoute: typeof Char123LocaleChar125CompaniesIdRoute
   Char123LocaleChar125EventsSlugRoute: typeof Char123LocaleChar125EventsSlugRoute
   Char123LocaleChar125EventsFlowRoute: typeof Char123LocaleChar125EventsFlowRoute
   Char123LocaleChar125SkillsOpentrendsRoute: typeof Char123LocaleChar125SkillsOpentrendsRoute
@@ -484,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/{-$locale}/companies': {
+      id: '/{-$locale}/companies'
+      path: '/{-$locale}/companies'
+      fullPath: '/{-$locale}/companies'
+      preLoaderRoute: typeof Char123LocaleChar125CompaniesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/{-$locale}/briefings': {
       id: '/{-$locale}/briefings'
       path: '/{-$locale}/briefings'
@@ -538,6 +573,13 @@ declare module '@tanstack/react-router' {
       path: '/{-$locale}/events/$slug'
       fullPath: '/{-$locale}/events/$slug'
       preLoaderRoute: typeof Char123LocaleChar125EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/{-$locale}/companies_/$id': {
+      id: '/{-$locale}/companies_/$id'
+      path: '/{-$locale}/companies/$id'
+      fullPath: '/{-$locale}/companies/$id'
+      preLoaderRoute: typeof Char123LocaleChar125CompaniesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/{-$locale}/_views/trends': {
@@ -657,11 +699,13 @@ const rootRouteChildren: RootRouteChildren = {
   Char123LocaleChar125ViewsRoute: Char123LocaleChar125ViewsRouteWithChildren,
   Char123LocaleChar125AgentsRoute: Char123LocaleChar125AgentsRoute,
   Char123LocaleChar125BriefingsRoute: Char123LocaleChar125BriefingsRoute,
+  Char123LocaleChar125CompaniesRoute: Char123LocaleChar125CompaniesRoute,
   Char123LocaleChar125DashboardRoute: Char123LocaleChar125DashboardRoute,
   Char123LocaleChar125HistoryRoute: Char123LocaleChar125HistoryRoute,
   Char123LocaleChar125LoginRoute: Char123LocaleChar125LoginRoute,
   Char123LocaleChar125SourcesRoute: Char123LocaleChar125SourcesRoute,
   Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
+  Char123LocaleChar125CompaniesIdRoute: Char123LocaleChar125CompaniesIdRoute,
   Char123LocaleChar125EventsSlugRoute: Char123LocaleChar125EventsSlugRoute,
   Char123LocaleChar125EventsFlowRoute: Char123LocaleChar125EventsFlowRoute,
   Char123LocaleChar125SkillsOpentrendsRoute:

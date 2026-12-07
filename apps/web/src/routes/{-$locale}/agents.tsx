@@ -81,7 +81,7 @@ const TOPICS = [
 const MCP_TOOLS = [
 	[
 		"get_top_stories",
-		"topics?, window?, lang?, limit?, minSources?, firstHand?",
+		"topics?, window?, lang?, limit?, minSources?, firstHand?, company?",
 	],
 	["get_digest", "topic, window?, lang?"],
 	["search", "query, topic?, sourceIds?, match?, since?, until?"],
@@ -94,6 +94,7 @@ const MCP_TOOLS = [
 
 const ENDPOINTS = [
 	["/api/stories/top?topics=ai,programming&window=24h", "topStories"],
+	["/api/companies/{company}", "company"],
 	["/api/trends/{topic}/summary?format=json", "digest"],
 	["/api/trends/search?query=…", "search"],
 	["/api/trends/{topic}", "topic"],
@@ -192,7 +193,7 @@ const EN: Strings = {
 	],
 	mcpStepTools: [
 		"Check the tools",
-		"Once connected the agent should list these seven.",
+		"Once connected the agent should list these eight.",
 	],
 	mcpStepVerify: [
 		"Ask one question to verify",
@@ -219,6 +220,8 @@ const EN: Strings = {
 	apiEndpoints: {
 		topStories:
 			"Start here: the most important stories, merged across outlets and ranked",
+		company:
+			"One company's week: its stories, headlines and own posts (openai, nvidia…)",
 		search: "Keyword search by date range, source ids and whole words",
 		digest: "The digest as entries with reasons and citation links",
 		digestFeed: "The digest as RSS, one entry per edition",
@@ -273,7 +276,7 @@ const EN: Strings = {
 	mcpSuccess:
 		"The client shows a call to get_top_stories, and the answer lists ranked stories, each with its outlets and links.",
 	mcpTitle: "MCP",
-	mcpTools: "Once connected you should see these seven tools",
+	mcpTools: "Once connected you should see these eight tools",
 	mcpUrl: "Server URL",
 	mcpVerify:
 		"Call get_top_stories and give me the ten most important AI stories of the last 24 hours, with links.",
@@ -337,7 +340,7 @@ const ZH: Strings = {
 		"把这句话发给你的 Agent",
 		"它会把 server 写进自己的配置。不用安装，不用 key。",
 	],
-	mcpStepTools: ["看一眼工具", "接上后 Agent 应该列出这七个。"],
+	mcpStepTools: ["看一眼工具", "接上后 Agent 应该列出这八个。"],
 	mcpStepVerify: ["问一句验证", "真实调用一次，看得见结果。"],
 	rssDigestSuccess:
 		"阅读器里出现一条：今天的 10 条，每条带引用链接；摘要变了才会出新的一条。",
@@ -349,6 +352,7 @@ const ZH: Strings = {
 	apiStepResponse: ["读返回", "排好序的事件，每条带报道媒体和原文链接。"],
 	apiEndpoints: {
 		topStories: "从这里开始：跨媒体合并、排好序的重要事件",
+		company: "一家公司本周的要闻、报道和官方发布（openai、nvidia…）",
 		search: "按日期范围、来源 id 和整词搜索关键词",
 		digest: "摘要：结论、原因、引用链接",
 		digestFeed: "摘要的 RSS，每期一条",
@@ -402,7 +406,7 @@ const ZH: Strings = {
 	mcpSuccess:
 		"客户端显示调用了 get_top_stories，回答按重要性列出事件，每条带报道媒体和链接。",
 	mcpTitle: "MCP",
-	mcpTools: "连上后应看到这七个工具",
+	mcpTools: "连上后应看到这八个工具",
 	mcpUrl: "Server 地址",
 	mcpVerify:
 		"请调用 get_top_stories，用中文给我过去 24 小时最重要的 10 条 AI 事件，带链接。",
@@ -459,7 +463,7 @@ const ZH_HANT: Strings = {
 		"把這句話發給你的 Agent",
 		"它會把 server 寫進自己的設定。不用安裝，不用 key。",
 	],
-	mcpStepTools: ["看一眼工具", "接上後 Agent 應該列出這七個。"],
+	mcpStepTools: ["看一眼工具", "接上後 Agent 應該列出這八個。"],
 	mcpStepVerify: ["問一句驗證", "真實呼叫一次，看得見結果。"],
 	rssDigestSuccess:
 		"閱讀器裡出現一則：今天的 10 則，每則附引用連結；摘要變了才會出新的一則。",
@@ -471,6 +475,7 @@ const ZH_HANT: Strings = {
 	apiStepResponse: ["讀回傳", "排好序的事件，每則附報導媒體和原文連結。"],
 	apiEndpoints: {
 		topStories: "從這裡開始：跨媒體合併、排好序的重要事件",
+		company: "一家公司本週的要聞、報導和官方發布（openai、nvidia…）",
 		search: "依日期範圍、來源 id 和整詞搜尋關鍵字",
 		digest: "摘要：結論、原因、引用連結",
 		digestFeed: "摘要的 RSS，每期一則",
@@ -522,7 +527,7 @@ const ZH_HANT: Strings = {
 	mcpLocalTitle: "本機替代",
 	mcpSuccess:
 		"用戶端顯示呼叫了 get_top_stories，回答依重要性列出事件，每則附報導媒體和連結。",
-	mcpTools: "連上後應看到這七個工具",
+	mcpTools: "連上後應看到這八個工具",
 	mcpUrl: "Server 位址",
 	mcpVerify:
 		"請呼叫 get_top_stories，用中文給我過去 24 小時最重要的 10 則 AI 事件，附連結。",

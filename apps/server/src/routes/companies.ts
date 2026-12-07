@@ -42,6 +42,7 @@ export const companiesRoutes = new Hono()
 					id: company.id,
 					name: company.name,
 					nameZh: company.nameZh,
+					nameZhHant: company.nameZhHant,
 					homeUrl: company.homeUrl,
 					url: `https://opentrends.io/companies/${company.id}`,
 				})),

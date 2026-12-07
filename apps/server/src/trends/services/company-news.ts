@@ -50,6 +50,7 @@ export interface CompanyNews {
 		id: string;
 		name: string;
 		nameZh: string;
+		nameZhHant: string;
 		officialSources: Array<{ name: string; sourceId: string }>;
 	};
 	/** Forum and community posts (Hacker News, Reddit, V2EX...), newest first. */
@@ -62,7 +63,12 @@ export interface CompanyNews {
 	/** The company's own posts, newest first. */
 	officialPosts: CompanyHeadline[];
 	officialSince: string;
-	others: Array<{ id: string; name: string; nameZh: string }>;
+	others: Array<{
+		id: string;
+		name: string;
+		nameZh: string;
+		nameZhHant: string;
+	}>;
 	/** Different outlets across stories and headlines. */
 	outletCount: number;
 	/** Merged stories of the last 7 days that name the company, ranked. */
@@ -245,11 +251,15 @@ export async function getCompanyNews(
 	]);
 	return {
 		company: {
-			about: lang === "zh" ? company.about.zh : company.about.en,
+			about:
+				lang === "zh" || lang === "zh-Hant"
+					? company.about[lang]
+					: company.about.en,
 			homeUrl: company.homeUrl,
 			id: company.id,
 			name: company.name,
 			nameZh: company.nameZh,
+			nameZhHant: company.nameZhHant,
 			officialSources: company.officialSourceIds.map((sourceId) => ({
 				name: sourceName(sourceId),
 				sourceId,
@@ -263,7 +273,12 @@ export async function getCompanyNews(
 		officialPosts,
 		officialSince: new Date(officialSince * 1000).toISOString(),
 		others: COMPANIES.filter((other) => other.id !== company.id).map(
-			(other) => ({ id: other.id, name: other.name, nameZh: other.nameZh })
+			(other) => ({
+				id: other.id,
+				name: other.name,
+				nameZh: other.nameZh,
+				nameZhHant: other.nameZhHant,
+			})
 		),
 		outletCount: outlets.size,
 		stories: top.stories,
