@@ -89,6 +89,7 @@ const MCP_TOOLS = [
 	["get_topic", "topic, itemsPerSource?, maxAgeDays?, sourceIds?"],
 	["get_source", "sourceId, topic?, lang?"],
 	["list_sources", "topic?"],
+	["get_ai_events", "cities?, from?, days?, includeClosed?"],
 ] as const;
 
 const ENDPOINTS = [

@@ -7,6 +7,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { aiEventsRoutes } from "./routes/ai-events";
 import { archiveRoutes } from "./routes/archive";
 import { briefingRoutes } from "./routes/briefings";
 import { calendarRoutes } from "./routes/calendar";
@@ -153,6 +154,7 @@ app.use("/api/trends/*", async (c, next) => {
 app.route("/api/image", imageRoutes);
 app.route("/api/events", eventsRoutes);
 app.route("/api/stories", storiesRoutes);
+app.route("/api/ai-events", aiEventsRoutes);
 app.route("/api/internal/translation-health", translationHealthRoutes);
 app.route("/api/skills", skillsRoutes);
 app.route("/api/stats", statsRoutes);
