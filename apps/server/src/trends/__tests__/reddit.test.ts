@@ -172,8 +172,12 @@ describe("redditAdapter", () => {
 		globalThis.fetch = ((input) => {
 			const url = String(input);
 			requestedUrls.push(url);
-			if (url.includes("reddit.com/r/") || url.includes("arctic-shift")) {
+			if (url.includes("reddit.com/r/")) {
 				return Promise.resolve(new Response("blocked", { status: 429 }));
+			}
+			// The archive is down, not rate-limiting: the next feeds are tried.
+			if (url.includes("arctic-shift")) {
+				return Promise.resolve(new Response("unavailable", { status: 503 }));
 			}
 			return Promise.resolve(
 				new Response(

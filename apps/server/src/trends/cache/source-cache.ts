@@ -540,6 +540,8 @@ export async function writeSnapshotError(params: {
 	fetchedAt: number;
 	staleTtlMs: number;
 	previous: SourceSnapshot | null;
+	/** An upstream that asked to be asked later: retry then, not after the backoff. */
+	retryAfterMs?: number;
 }): Promise<void> {
 	const { sourceId, errorMessage, fetchedAt, staleTtlMs, previous } = params;
 	const fetchedAtDate = new Date(fetchedAt);
@@ -554,7 +556,9 @@ export async function writeSnapshotError(params: {
 		Math.max(stored[0]?.errorCount ?? 0, previous?.errorCount ?? 0) + 1;
 	const status: SourceStatus =
 		previous && previous.items.length > 0 ? "stale" : "error";
-	const expiresAt = new Date(fetchedAt + sourceErrorBackoffMs(errorCount));
+	const expiresAt = new Date(
+		fetchedAt + (params.retryAfterMs ?? sourceErrorBackoffMs(errorCount))
+	);
 	const staleUntil = new Date(fetchedAt + staleTtlMs);
 
 	await db

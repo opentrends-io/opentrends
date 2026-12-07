@@ -8,6 +8,7 @@ import {
 	isValidUrl,
 	normalizeText,
 } from "../shared";
+import { UpstreamBusyError } from "../upstream-busy";
 
 interface RedditListing {
 	data?: {
@@ -95,7 +96,10 @@ async function fetchRedditRssHub(
 // When Reddit's JSON is refused: the archive first (it is the one that
 // answers from Cloudflare), then Reddit's Atom feed, then RSSHub. When all
 // three fail the error names each reason: the last one alone (RSSHub is
-// always refused) would hide why the archive did not answer.
+// always refused) would hide why the archive did not answer. An archive that
+// is rate-limiting ends the attempt at once: the other two refuse
+// Cloudflare, so they would only use up the refresh's time, and the source
+// is asked again in a few minutes rather than after the long backoff.
 async function fetchRedditFallback(
 	ctx: FetchContext,
 	subreddit: string,
@@ -121,6 +125,12 @@ async function fetchRedditFallback(
 				);
 			}
 			const reason = error instanceof Error ? error.message : String(error);
+			if (name === "archive" && ARCTIC_SHIFT_BUSY_RE.test(reason)) {
+				throw new UpstreamBusyError(
+					`Reddit r/${subreddit}: the archive is rate-limiting (${reason.slice(0, FAILURE_REASON_MAX_CHARS)}); asking again in ${ARCHIVE_BUSY_RETRY_MS / 60_000} minutes`,
+					ARCHIVE_BUSY_RETRY_MS
+				);
+			}
 			failures.push(`${name}: ${reason.slice(0, FAILURE_REASON_MAX_CHARS)}`);
 		}
 	}
@@ -147,6 +157,10 @@ const ARCTIC_SHIFT_LIMIT = 100;
 // several at once gets one more try each, a moment apart.
 const ARCTIC_SHIFT_BUSY_RE = /^HTTP (?:422|429) /;
 const ARCTIC_SHIFT_RETRY_DELAY_MS = 1200;
+// Still busy after that: the next try is a few minutes away. Its limits reset
+// every minute, but the addresses Cloudflare's Workers share may be using
+// them up for a while.
+const ARCHIVE_BUSY_RETRY_MS = 5 * 60_000;
 // One order of magnitude of score is worth this many seconds of age.
 const HOT_SECONDS_PER_DECADE = 45_000;
 const REMOVED_TEXT_RE = /^\[(?:removed|deleted)\]$/i;
