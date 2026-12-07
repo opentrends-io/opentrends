@@ -30,8 +30,9 @@ export const REFRESH_CONCURRENCY = 6;
 // many refreshes a tick; the rest are next in line a minute later.
 export const MAX_REFRESHES_PER_HOST_PER_TICK = 3;
 // Reddit is read through a volunteer-run archive that refuses requests
-// arriving together: one subreddit per tick, so the 23 of them take turns
-// (each about every 23 minutes, some 60 requests an hour).
+// arriving together: one subreddit per tick, and only here (pages a reader
+// opens leave Reddit alone). Each subreddit is fresh for an hour, so the 23
+// of them make some 23 requests an hour.
 export const HOST_REFRESH_LIMITS: Readonly<Record<string, number>> = {
 	"native:reddit": 1,
 };

@@ -24,6 +24,7 @@ import type {
 import { refreshSource } from "./refresh-source";
 import {
 	prioritizeExpiredSourceIds,
+	refreshedOnlyOnSchedule,
 	selectDueSourceIds,
 } from "./source-refresh-priority";
 import {
@@ -449,12 +450,14 @@ function refreshSourceIdsInBackground(
 	waitUntil: TrendsPageCacheOptions["waitUntil"],
 	label: string
 ): void {
-	if (sourceIds.length === 0) {
+	const uniqueSourceIds = [...new Set(sourceIds)].filter(
+		(sourceId) => !refreshedOnlyOnSchedule(sourceId, getSourcePreset(sourceId))
+	);
+	if (uniqueSourceIds.length === 0) {
 		return;
 	}
 
 	const refresh = (async () => {
-		const uniqueSourceIds = [...new Set(sourceIds)];
 		const refreshStates = await readSourceRefreshStates(uniqueSourceIds);
 		const dueSourceIds = selectDueSourceIds(
 			uniqueSourceIds,

@@ -1,4 +1,5 @@
 import { getAdapterForPreset } from "../adapters";
+import { UpstreamBusyError } from "../adapters/upstream-busy";
 import {
 	readSnapshot,
 	writeSnapshotError,
@@ -8,6 +9,7 @@ import { acquireRefreshLock, releaseRefreshLock } from "../cache/source-lock";
 import {
 	REFRESH_LOCK_GRACE_MS,
 	refreshPolicies,
+	sourceSoftTtlMs,
 } from "../config/refresh-policies";
 import { getSourcePreset } from "../config/sources";
 import type { SourceId, SourceSnapshot } from "../types";
@@ -36,6 +38,7 @@ export async function refreshSource(
 	}
 
 	const policy = refreshPolicies[preset.refresh];
+	const softTtlMs = sourceSoftTtlMs(preset);
 	const acquired = await acquireRefreshLock(
 		sourceId,
 		policy.timeoutMs + REFRESH_LOCK_GRACE_MS
@@ -63,7 +66,7 @@ export async function refreshSource(
 			sourceId,
 			items,
 			fetchedAt,
-			softTtlMs: policy.softTtlMs,
+			softTtlMs,
 			staleTtlMs: policy.staleTtlMs,
 		});
 		const itemsToProcess = [...delta.newItems, ...delta.changedItems];
@@ -90,7 +93,7 @@ export async function refreshSource(
 				sourceId,
 				items,
 				fetchedAt,
-				expiresAt: fetchedAt + policy.softTtlMs,
+				expiresAt: fetchedAt + softTtlMs,
 				staleUntil: fetchedAt + policy.staleTtlMs,
 				status: "ok",
 				errorCount: 0,
@@ -106,6 +109,10 @@ export async function refreshSource(
 			fetchedAt,
 			staleTtlMs: policy.staleTtlMs,
 			previous,
+			retryAfterMs:
+				rawError instanceof UpstreamBusyError
+					? rawError.retryAfterMs
+					: undefined,
 		});
 		return { kind: "error", error };
 	} finally {

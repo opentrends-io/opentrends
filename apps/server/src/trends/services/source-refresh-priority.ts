@@ -100,6 +100,19 @@ export function selectDueSourceIds(
 	return selected;
 }
 
+// Upstreams only the scheduled refresh asks, one source a minute (see
+// HOST_REFRESH_LIMITS in refresh-scheduler.ts). A page a reader opens
+// refreshes the other sources it shows, all at once, which is what these
+// upstreams refuse.
+const SCHEDULED_ONLY_HOSTS = new Set(["native:reddit"]);
+
+export function refreshedOnlyOnSchedule(
+	sourceId: SourceId,
+	preset: SourcePreset | undefined
+): boolean {
+	return SCHEDULED_ONLY_HOSTS.has(sourceRefreshHost(sourceId, preset));
+}
+
 // The upstream a source's refresh actually talks to, for per-host limits.
 export function sourceRefreshHost(
 	sourceId: SourceId,
