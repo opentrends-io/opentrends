@@ -38,7 +38,7 @@ function localizeCurrentPath(
 		localizedPath = basePath === "/" ? `/${locale}` : `/${locale}${basePath}`;
 	}
 
-	return `${localizedPath}${search ? `?${search}` : ""}${hash ? `#${hash}` : ""}`;
+	return `${localizedPath}${search}${hash ? `#${hash}` : ""}`;
 }
 
 export default function LanguageToggle() {
