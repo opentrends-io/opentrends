@@ -5,6 +5,7 @@ export interface FeedCitationMeta {
 	description?: string;
 	homeUrl?: string;
 	original?: boolean;
+	originalTitle?: string;
 	publishedAt?: string;
 	sourceId: string;
 	sourceTitle: string;
@@ -53,7 +54,22 @@ export function readCitationMap(values: unknown): CitationMap {
 	return map;
 }
 
-export function citationDetails(citation: Citation, card?: FeedCitationMeta) {
+const HAN = /\p{Script=Han}/u;
+const ENGLISH_WORDS = /\b[a-z]{4,}\b/g;
+
+function hasUntranslatedProse(localized: string, original: string) {
+	if (!HAN.test(localized)) {
+		return true;
+	}
+	const sourceWords = new Set(original.match(ENGLISH_WORDS));
+	return localized.match(ENGLISH_WORDS)?.some((word) => sourceWords.has(word));
+}
+
+export function citationDetails(
+	citation: Citation,
+	card?: FeedCitationMeta,
+	locale?: string
+) {
 	const host = URL.canParse(citation.url) ? new URL(citation.url).hostname : "";
 	const aggregator = host === "news.google.com";
 	const match =
@@ -63,16 +79,24 @@ export function citationDetails(citation: Citation, card?: FeedCitationMeta) {
 			citation.source === card.sourceTitle ||
 			citation.sourceId === card.sourceId);
 	const feed = match ? card : undefined;
-	const title =
+	const translatedTitle =
 		citation.localizedTitle ??
-		(feed?.original === false ? feed.title : undefined) ??
-		citation.title ??
-		feed?.title;
+		(feed?.original === false ? feed.title : undefined);
+	const originalTitle = citation.title ?? feed?.originalTitle ?? feed?.title;
+	const useTranslation = Boolean(
+		translatedTitle &&
+			!(
+				locale?.startsWith("zh") &&
+				originalTitle &&
+				hasUntranslatedProse(translatedTitle, originalTitle)
+			)
+	);
+	const title = useTranslation ? translatedTitle : originalTitle;
 	return {
 		aggregator,
 		description: aggregator ? undefined : feed?.description,
 		homeUrl: feed?.homeUrl ?? (aggregator ? undefined : citation.url),
-		original: !(citation.localizedTitle || (feed && !feed.original)),
+		original: !useTranslation,
 		publishedAt: citation.publishedAt ?? feed?.publishedAt,
 		sourceTitle: citation.source ?? feed?.sourceTitle ?? host,
 		title,

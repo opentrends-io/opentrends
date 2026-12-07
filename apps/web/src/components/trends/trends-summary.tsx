@@ -367,6 +367,7 @@ function feedCitationMeta(
 	return {
 		title: translated ? item.title : (item.original?.title ?? item.title),
 		original: !translated,
+		originalTitle: item.original?.title,
 		sourceId: source.sourceId,
 		sourceTitle: source.title,
 		homeUrl: source.homeUrl,

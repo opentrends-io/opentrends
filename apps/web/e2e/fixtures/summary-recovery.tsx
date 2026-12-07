@@ -51,6 +51,7 @@ const originalPage: TrendsPageData = {
 							id: "1",
 							sourceId: "hackernews",
 							title: "测试报道",
+							description: "这是一段报道摘要。",
 							url: "https://example.test/article",
 							fetchedAt: 0,
 						},
