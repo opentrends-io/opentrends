@@ -132,6 +132,15 @@ describe("which stories may get a page", () => {
 			"weak_title"
 		);
 	});
+
+	it("skips stories headed by a list or how-to (2026-12-07 plan)", () => {
+		expect(
+			storyIneligibility(
+				story({ title: "5 cool apps you should try out on your iPhone Duo" }),
+				NOW
+			)
+		).toBe("service_piece");
+	});
 });
 
 describe("near-duplicate stories", () => {

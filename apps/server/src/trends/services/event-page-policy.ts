@@ -11,6 +11,7 @@ import {
 } from "./event-page-model";
 import { isLowValuePromotionText } from "./event-promotions";
 import { sourceSignalTier } from "./event-scoring";
+import { isServicePieceTitle } from "./event-service-pieces";
 import { sourceFamilyId } from "./event-source-family";
 
 // The publishing policy for story pages: which merged stories get a public
@@ -115,6 +116,7 @@ export type IneligibleReason =
 	| "duplicate"
 	| "no_trusted_source"
 	| "promotional"
+	| "service_piece"
 	| "too_few_publishers"
 	| "too_new"
 	| "too_old"
@@ -151,6 +153,11 @@ export function storyIneligibility(
 	}
 	if (isLowValuePromotionText(title)) {
 		return "promotional";
+	}
+	// "5 cool apps you should try out on your iPhone Duo" heads a cluster of
+	// app lists: there is no event to write a page about.
+	if (isServicePieceTitle(title)) {
+		return "service_piece";
 	}
 	return null;
 }

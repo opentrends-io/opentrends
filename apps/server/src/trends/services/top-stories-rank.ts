@@ -1,7 +1,7 @@
 import { isOfficialSourceId } from "../config/source-roles";
 import { getSourcePreset } from "../config/sources";
 import { eventHeat, publisherName } from "./event-heat";
-import { isServicePieceTitle } from "./event-service-pieces";
+import { isGuideTitle, isServicePieceTitle } from "./event-service-pieces";
 import { sourceFamilyId } from "./event-source-family";
 
 // The pure half of the top-stories briefing: merge events that are clearly
@@ -55,7 +55,7 @@ const OUTLET_LIMIT = 10;
 const SUMMARY_MAX_CHARS = 220;
 
 export const STORY_RANKING_FORMULA =
-	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window × 0.5 if only one publisher reported it × 0.3 if that one report is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
+	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window × 0.5 if at most one publisher reported it with something other than a list, how-to, review or buying guide × 0.3 if, in that case, the story's headline is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
 
 const TRACKING_PARAM_RE =
 	/^(?:utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$|ref_src$)/i;
@@ -416,7 +416,19 @@ export function rankStoryGroups(
 			PUBLISHER_WEIGHT * freshness +
 			(firstHand ? FIRST_HAND_WEIGHT : 0) +
 			PIPELINE_WEIGHT * pipeline;
-		const singlePublisher = publishers.length <= 1;
+		// A publisher whose only reports are lists, how-tos or reviews ran a
+		// service piece on the subject, not the story: "5 cool apps you should
+		// try on your iPhone Duo" and "8 more iPhone Duo apps…" are one view.
+		const newsPublishers = eventHeat(
+			reports
+				.filter((report) => !isGuideTitle(report.title))
+				.map((report) => ({
+					sourceId: report.sourceId,
+					time: report.publishedAt,
+				})),
+			now
+		).publishers.length;
+		const singlePublisher = newsPublishers <= 1;
 		const servicePiece = singlePublisher && isServicePieceTitle(lead.title);
 		const factor =
 			(followUp ? FOLLOW_UP_FACTOR : 1) *

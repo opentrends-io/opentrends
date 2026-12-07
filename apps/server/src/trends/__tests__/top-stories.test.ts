@@ -198,6 +198,46 @@ describe("ranking", () => {
 		expect(story?.servicePiece).toBe(false);
 	});
 
+	it("does not count outlets that only ran a list on the subject (2026-12-07)", () => {
+		// Production: two app lists and one column clustered as a
+		// three-publisher story headed by Engadget's list, ranked fifth.
+		const lists = candidate(
+			"iphone-duo-apps",
+			"5 cool apps you should try out on your iPhone Duo",
+			[
+				["engadget", 6],
+				["techcrunch", 30],
+				["gizmodo", 20],
+			]
+		);
+		const titles = [
+			"5 cool apps you should try out on your iPhone Duo",
+			"8 more iPhone Duo apps that put its foldable screen to good use",
+			"The iPhone Duo Is Achieving What Android Foldables Couldn’t for a Decade",
+		];
+		lists.reports = lists.reports.map((report, index) => ({
+			...report,
+			title: titles[index] ?? report.title,
+		}));
+		const ranked = rank([
+			lists,
+			candidate("news", "Micron exits mobile NAND storage business", [
+				["toms-hardware", 20],
+			]),
+		]);
+		const story = ranked.find(
+			(entry) => entry.lead.eventId === "iphone-duo-apps"
+		);
+		// Still three outlets in the answer, but only Gizmodo reported
+		// anything, and the headline is a list.
+		expect(story?.publisherCount).toBe(3);
+		expect(story?.servicePiece).toBe(true);
+		expect(ranked.map((entry) => entry.lead.eventId)).toEqual([
+			"news",
+			"iphone-duo-apps",
+		]);
+	});
+
 	it("drops stories with no report inside the window", () => {
 		expect(rank([candidate("old", "Old", [["wired", 40]])])).toEqual([]);
 	});

@@ -85,6 +85,40 @@ describe("event page generation", () => {
 		]);
 	});
 
+	it("removes report numbers in brackets and timeline entries no report backs (2026-12-07 drafts)", () => {
+		const content = toContent(
+			{
+				...EDITION,
+				divergence:
+					"三份报告（2、3、4）均确认此事。Engadget（1）称这是部分限制，TechCrunch (3) 补充了细节。",
+				summary: "The rule takes effect in (2026) under section (12a).",
+				timeline: [
+					{ date: "2026-11-25", reports: [1], text: "Breach found" },
+					{
+						date: "2026-11-26",
+						reports: [],
+						text: "Access closed the next day",
+					},
+				],
+			},
+			reports
+		);
+		expect(content.divergence).toBe(
+			"三份报告均确认此事。Engadget称这是部分限制，TechCrunch 补充了细节。"
+		);
+		expect(content.summary).toBe(
+			"The rule takes effect in (2026) under section (12a)."
+		);
+		expect(content.timeline.map((entry) => entry.date)).toEqual(["2026-11-25"]);
+	});
+
+	it("asks for a Chinese headline, dated and answerable content", () => {
+		const { system } = buildPrompt("doordash data breach", reports, () => "X");
+		expect(system).toContain("zh title is a natural Chinese headline");
+		expect(system).toContain("Never work out a date");
+		expect(system).toContain("ask only questions the reports answer");
+	});
+
 	it("numbers the reports and names their publishers", () => {
 		const { prompt, system } = buildPrompt("suno lawsuit", reports, (id) =>
 			id === "the-verge" ? "The Verge" : "TechCrunch"

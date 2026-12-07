@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { isServicePieceTitle } from "../services/event-service-pieces";
+import {
+	isGuideTitle,
+	isServicePieceTitle,
+} from "../services/event-service-pieces";
 
 // Headlines from production on 2026-12-06.
 const SERVICE_PIECES = [
@@ -37,6 +40,14 @@ const SERVICE_PIECES = [
 	"本周看什么 | 最近值得一看的 9 部作品",
 	"新玩意 257｜少数派的编辑们最近买了啥？",
 	"Oura Ring 5 体验：一枚替代不了手表的戒指",
+	// 2026-12-07.
+	"10 of the coolest Meta Quest apps that could change how you use the headset",
+	"10 of the coolest Chinese gadgets you won't find in the US",
+	"Five of the best sports books of 2026",
+	"How Google Maps uses AI to forecast traffic",
+	"Stop accidentally triggering Siri by changing these accessibility settings",
+	"Don't throw out your old PC power supply — do this instead",
+	"Don’t Forget to Type These Magic Words if You’re Buying Gifts on Amazon",
 ];
 
 const NEWS = [
@@ -58,6 +69,21 @@ const NEWS = [
 	"又一年 App Store Awards 年度应用揭晓，我们和获奖开发者聊了聊",
 	"国务院发布人工智能应用指南",
 	"某实验室公布新模型评测结果",
+	// 2026-12-07.
+	"Stop Trying to Make TrumpCare Happen",
+	"Stop Motion and Modern 3D Printing",
+	"Yo, one of the most pointless apps ever, is back",
+	"Three of the largest banks fined over AI lending models",
+	"How Russia's election hackers turned to open-source models",
+];
+
+// Explainers and questions written about a real event still count as
+// reporting it when other outlets ran the story too.
+const ABOUT_THE_NEWS = [
+	"Why OpenAI and Anthropic's cryptography statement matters",
+	"What is post-quantum cryptography?",
+	"Is YouTube's AI music rule enforceable?",
+	"How Google Maps uses AI to forecast traffic",
 ];
 
 describe("service pieces", () => {
@@ -69,6 +95,20 @@ describe("service pieces", () => {
 
 	it("leaves news headlines alone", () => {
 		expect(NEWS.filter((title) => isServicePieceTitle(title))).toEqual([]);
+	});
+
+	it("tells lists, how-tos and reviews from explainers about the news", () => {
+		expect(
+			[
+				"5 cool apps you should try out on your iPhone Duo",
+				"8 more iPhone Duo apps that put its foldable screen to good use",
+				"10 of the coolest Meta Quest apps that could change how you use the headset",
+				"Stop accidentally triggering Siri by changing these accessibility settings",
+				"Corsair TC80 Gaming Chair Review: A balance of affordability and comfort",
+			].filter((title) => !isGuideTitle(title))
+		).toEqual([]);
+		expect(ABOUT_THE_NEWS.filter((title) => isGuideTitle(title))).toEqual([]);
+		expect(NEWS.filter((title) => isGuideTitle(title))).toEqual([]);
 	});
 
 	it("reads titles as the feed sent them, entities included", () => {
