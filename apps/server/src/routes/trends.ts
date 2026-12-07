@@ -424,7 +424,15 @@ export const trendsRoutes = new Hono()
 				"Content-Type": "text/plain; charset=utf-8",
 				"Cache-Control": "no-store",
 				"X-Trends-Citations": encodeURIComponent(
-					JSON.stringify(prepared.citations.slice(0, HEADER_CITATION_LIMIT))
+					JSON.stringify(
+						prepared.citations
+							.slice(0, HEADER_CITATION_LIMIT)
+							.map((citation) =>
+								prepared.origin === "generated"
+									? { n: citation.n, url: citation.url, topic: citation.topic }
+									: citation
+							)
+					)
 				),
 				...summaryProvenanceHeaders(prepared),
 				// Allow the cross-origin web client (different localhost port) to

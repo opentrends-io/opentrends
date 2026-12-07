@@ -1,7 +1,6 @@
-export interface Citation {
-	topic?: string;
-	url: string;
-}
+import type { ArchivedDigestCitation } from "./types";
+
+export type Citation = Omit<ArchivedDigestCitation, "n">;
 export type CitationMap = ReadonlyMap<number, Citation>;
 
 const LIST_LINE_RE = /^\s*\d+[.)]\s+/;

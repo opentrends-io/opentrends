@@ -319,6 +319,40 @@ export function arrangeCitedItems(
 	return result;
 }
 
+// Additional chips corroborate the first report. A model can cite any valid
+// number in the prompt, and an event hint can join unrelated items. Require
+// both the shared story and some independent title evidence for an extra chip.
+export function corroboratingCitations(cited: readonly CitedItem[]) {
+	const byNumber = new Map(cited.map((entry) => [entry.n, entry]));
+	const informative = informativeTokens(cited);
+	return (primary: number, extra: number): boolean => {
+		if (primary === extra) {
+			return true;
+		}
+		const lead = byNumber.get(primary);
+		const other = byNumber.get(extra);
+		if (
+			!(lead && other && lead.story) ||
+			lead.story.lead !== other.story?.lead
+		) {
+			return false;
+		}
+		const leadTokens = informative.get(lead);
+		const otherTokens = informative.get(other);
+		if (
+			leadTokens &&
+			otherTokens &&
+			[...leadTokens].some((token) => otherTokens.has(token))
+		) {
+			return true;
+		}
+		return titlesReportSameStory(
+			titleTokens(lead.item.title),
+			titleTokens(other.item.title)
+		);
+	};
+}
+
 // --- After generation: did the model spread its picks? ---
 
 const ENTRY_RE = /^\s*\d+[.)]\s+(.*)$/;
