@@ -13,6 +13,7 @@ import {
 import type { TopStory } from "./top-stories";
 
 export interface DailyShareSource {
+	otherLanguageStories?: DailyShareStory[];
 	stories: DailyShareStory[];
 	/** Some titles are not translated yet; the list should be rebuilt soon. */
 	translationsPending: boolean;
@@ -77,13 +78,17 @@ export async function loadDailyShareStories(options: {
 		topics: [options.topic],
 	});
 	const stories: DailyShareStory[] = [];
+	const otherLanguageStories: DailyShareStory[] = [];
+	const otherLang = options.lang === "en" ? "zh" : "en";
 	let translationsPending = false;
 	for (const candidate of top.stories) {
 		const mapped = toDailyShareStory(candidate, options.lang);
-		if (!mapped) {
+		const other = toDailyShareStory(candidate, otherLang);
+		if (!(mapped && other)) {
 			continue;
 		}
 		stories.push(mapped.story);
+		otherLanguageStories.push(other.story);
 		translationsPending ||= !mapped.translated;
 	}
 	if (translationsPending) {
@@ -98,5 +103,5 @@ export async function loadDailyShareStories(options: {
 		}).catch(() => undefined);
 		options.waitUntil?.(queued);
 	}
-	return { stories, translationsPending };
+	return { stories, otherLanguageStories, translationsPending };
 }

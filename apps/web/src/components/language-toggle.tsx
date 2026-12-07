@@ -32,6 +32,12 @@ function localizeCurrentPath(
 		firstSegment !== undefined &&
 		(LOCALES as readonly string[]).includes(firstSegment);
 	const basePath = hasLocalePrefix ? rest || "/" : pathname || "/";
+	// The frozen board is bilingual. Other locales have a topic digest on the same date.
+	if (basePath.startsWith("/daily/") && locale !== "en" && locale !== "zh") {
+		const [, , topic, day] = basePath.split("/");
+		const suffix = day && day !== "today" ? `/${day}` : "";
+		return `/${locale}/trends/${topic}${suffix}`;
+	}
 	let localizedPath = basePath;
 
 	if (locale !== DEFAULT_LOCALE) {

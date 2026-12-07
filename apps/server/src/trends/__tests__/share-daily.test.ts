@@ -378,7 +378,7 @@ describe("share routes", () => {
 			otherOutletsLabel: "+1 outlet",
 			rank: 2,
 		});
-		expect(body.heading).toBe("AI news today · 10 stories");
+		expect(body.heading).toBe("AI · Today’s top 10");
 		expect(new URL(body.images.qr ?? "").searchParams.get("date")).toBe(
 			"2026-12-05"
 		);
@@ -457,4 +457,47 @@ test("an image and QR keep the exact edition after the list refreshes", async ()
 			)
 		).status
 	).toBe(404);
+});
+
+test("a pinned QR retains its edition on a language switch before anyone visits the other language", async () => {
+	const english = stories(10);
+	const chinese = english.map((s) => ({ ...s, title: `中文 ${s.id}` }));
+	const d = deps({
+		load: () =>
+			Promise.resolve({
+				stories: english,
+				otherLanguageStories: chinese,
+				translationsPending: false,
+			}),
+	});
+	const date = "2026-12-05";
+	const topic = "ai";
+	const built = await resolveDailySnapshot({ topic, date, lang: "en" }, d);
+	if (built.kind !== "ok") {
+		throw new Error("missing English edition");
+	}
+	const zh = await resolveDailySnapshot(
+		{ topic, date, lang: "zh", edition: built.snapshot.id },
+		d
+	);
+	expect(zh.kind).toBe("ok");
+	if (zh.kind === "ok") {
+		expect(zh.snapshot.stories).toEqual(chinese);
+	}
+	expect(d.calls.load).toBe(1);
+	const fresh = await resolveDailySnapshot(
+		{ topic, date, lang: "zh" },
+		deps({
+			load: () =>
+				Promise.resolve({
+					stories: chinese,
+					otherLanguageStories: english,
+					translationsPending: false,
+				}),
+		})
+	);
+	if (fresh.kind !== "ok") {
+		throw new Error("missing Chinese edition");
+	}
+	expect(fresh.snapshot.id).toBe(built.snapshot.id);
 });

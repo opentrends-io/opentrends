@@ -14,7 +14,7 @@ const NUMBER_WIDTH = 60;
 const TEXT_WIDTH = CONTENT_WIDTH - NUMBER_WIDTH;
 
 /** Bump when the card's look changes, so stored PNGs are drawn again. */
-export const SHARE_CARD_LAYOUT_VERSION = 2;
+export const SHARE_CARD_LAYOUT_VERSION = 3;
 
 export type ShareVariant = "brand" | "qr" | "url";
 export const SHARE_VARIANTS: readonly ShareVariant[] = ["qr", "url", "brand"];
@@ -145,6 +145,11 @@ export function shareLandingUrl(options: {
 
 const TOPIC_LABELS: Record<string, Record<ShareLanguage, string>> = {
 	ai: { en: "AI", zh: "AI" },
+	featured: { en: "Featured", zh: "精选" },
+	programming: { en: "Programming", zh: "编程" },
+	biotech: { en: "Biotech", zh: "生物科技" },
+	embodied: { en: "Robotics", zh: "具身智能" },
+	cn: { en: "Chinese", zh: "中文" },
 	hardware: { en: "Hardware", zh: "硬件" },
 	tech: { en: "Tech", zh: "科技" },
 };
@@ -191,10 +196,7 @@ export function shareCardCopy(options: {
 		return {
 			dateLabel: `${day.getUTCFullYear()}年${day.getUTCMonth() + 1}月${day.getUTCDate()}日 ${ZH_WEEKDAYS[day.getUTCDay()]}`,
 			footnote: "标题可能经 AI 翻译，以原文为准 · 不含原文图片",
-			heading:
-				topic === "featured"
-					? `今日精选 ${count} 条`
-					: `今日 ${label ?? topic} 热点 ${count} 条`,
+			heading: `${label ?? topic} · 今日 ${count} 条`,
 			subheading: "每条标出报道来源和跟进媒体数量",
 		};
 	}
@@ -202,10 +204,7 @@ export function shareCardCopy(options: {
 		dateLabel: `${EN_WEEKDAYS[day.getUTCDay()]}, ${EN_MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}, ${day.getUTCFullYear()}`,
 		footnote:
 			"Titles may be machine-translated · the original articles are authoritative",
-		heading:
-			topic === "featured"
-				? `Top stories today · ${count}`
-				: `${label ?? topic} news today · ${count} stories`,
+		heading: `${label ?? topic} · Today’s top ${count}`,
 		subheading: "Reporting outlets and coverage for each story",
 	};
 }

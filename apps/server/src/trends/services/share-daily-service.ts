@@ -29,6 +29,7 @@ export interface DailyShareSnapshot {
 	/** Hash of the list: names the PNGs rendered from it. */
 	id: string;
 	lang: ShareLanguage;
+	otherLanguageStories?: DailyShareStory[];
 	schemaVersion: number;
 	stories: DailyShareStory[];
 	topic: string;
@@ -73,7 +74,17 @@ export function imageKey(
 	return `share:daily:v${SNAPSHOT_SCHEMA_VERSION}:png${SHARE_CARD_LAYOUT_VERSION}:${snapshot.topic}:${snapshot.lang}:${snapshot.date}:${snapshot.id}:${variant}:${sourcePart}`;
 }
 
-async function hashStories(stories: DailyShareStory[]): Promise<string> {
+async function hashStories(
+	source: DailyShareSource,
+	lang: ShareLanguage
+): Promise<string> {
+	let stories: DailyShareStory[][] | DailyShareStory[] = source.stories;
+	if (source.otherLanguageStories) {
+		stories =
+			lang === "en"
+				? [source.stories, source.otherLanguageStories]
+				: [source.otherLanguageStories, source.stories];
+	}
 	const digest = await crypto.subtle.digest(
 		"SHA-256",
 		new TextEncoder().encode(JSON.stringify(stories))
@@ -97,6 +108,36 @@ function isFresh(snapshot: DailyShareSnapshot, now: Date): boolean {
 	);
 }
 
+async function readPinnedEdition(
+	params: { topic: string; lang: ShareLanguage; date: string },
+	edition: string,
+	store: DailyShareStore
+): Promise<DailySnapshotResult> {
+	const key = snapshotKey(params.topic, params.lang, params.date);
+	const pinned = await store.getSnapshot(`${key}:${edition}`);
+	if (pinned?.id === edition) {
+		return { kind: "ok", snapshot: pinned };
+	}
+	const otherKey = snapshotKey(
+		params.topic,
+		params.lang === "en" ? "zh" : "en",
+		params.date
+	);
+	const other = await store.getSnapshot(`${otherKey}:${edition}`);
+	if (other?.id === edition && other.otherLanguageStories) {
+		return {
+			kind: "ok",
+			snapshot: {
+				...other,
+				lang: params.lang,
+				stories: other.otherLanguageStories,
+				otherLanguageStories: other.stories,
+			},
+		};
+	}
+	return { kind: "not_found" };
+}
+
 /**
  * The list for a day. Today's is rebuilt when stale; an earlier day's is
  * whatever was last built that day (or not_found). A rebuild that finds
@@ -114,24 +155,22 @@ export async function resolveDailySnapshot(
 	const now = deps.now();
 	const key = snapshotKey(params.topic, params.lang, params.date);
 	if (params.edition) {
-		const pinned = await deps.store.getSnapshot(`${key}:${params.edition}`);
-		if (pinned?.id === params.edition) {
-			return { kind: "ok", snapshot: pinned };
-		}
-		return { kind: "not_found" };
+		return readPinnedEdition(params, params.edition, deps.store);
 	}
 	const existing = await deps.store.getSnapshot(key);
+	const isCurrentDay = params.date === shareDateFor(now);
+	const reuse = existing && (!isCurrentDay || isFresh(existing, now));
 	if (existing && !existing.versioned) {
 		await deps.store.putSnapshot(`${key}:${existing.id}`, existing);
-		await deps.store.putSnapshot(key, { ...existing, versioned: true });
+		if (reuse) {
+			await deps.store.putSnapshot(key, { ...existing, versioned: true });
+		}
 	}
-	if (params.date !== shareDateFor(now)) {
-		return existing
-			? { kind: "ok", snapshot: existing }
-			: { kind: "not_found" };
-	}
-	if (existing && isFresh(existing, now)) {
+	if (reuse) {
 		return { kind: "ok", snapshot: existing };
+	}
+	if (!isCurrentDay) {
+		return { kind: "not_found" };
 	}
 	let source: DailyShareSource;
 	try {
@@ -151,7 +190,8 @@ export async function resolveDailySnapshot(
 	const snapshot: DailyShareSnapshot = {
 		builtAt: now.getTime(),
 		date: params.date,
-		id: await hashStories(source.stories),
+		id: await hashStories(source, params.lang),
+		otherLanguageStories: source.otherLanguageStories,
 		lang: params.lang,
 		schemaVersion: SNAPSHOT_SCHEMA_VERSION,
 		stories: source.stories,
