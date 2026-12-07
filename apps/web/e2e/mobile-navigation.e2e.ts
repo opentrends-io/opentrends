@@ -26,10 +26,17 @@ test.describe("mobile topic and story navigation", () => {
 			const language = page.getByRole("button", { name: "切换语言" });
 			await expect(language).toBeInViewport({ ratio: 1 });
 			await language.click();
-			await expect(
-				page.getByRole("menuitem", { name: "English" })
-			).toBeVisible();
-			await page.keyboard.press("Escape");
+			await page
+				.getByRole("menuitem", { name: "English" })
+				.click({ timeout: 5000 });
+			await expect(page).toHaveURL(`/trends/${topic}`);
+			await expect(page.locator("html")).toHaveAttribute("lang", "en");
+			await page.getByRole("button", { name: "Change language" }).click();
+			await page
+				.getByRole("menuitem", { name: "中文", exact: true })
+				.click({ timeout: 5000 });
+			await expect(page).toHaveURL(`/zh/trends/${topic}`);
+			await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
 
 			await expect(page.getByText("引用自", { exact: true })).toBeInViewport();
 			await expect(

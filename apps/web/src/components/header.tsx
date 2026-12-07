@@ -258,7 +258,7 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 		locale === "zh" || locale === "zh-Hant" ? AI_EVENTS_URL : undefined;
 
 	return (
-		<header className="sticky top-0 z-[80] min-w-0 overflow-hidden border-[var(--border-default)] border-b bg-[var(--surface-sidebar)] shadow-[0_1px_0_rgba(0,0,0,0.02)]">
+		<header className="sticky top-0 z-[45] min-w-0 overflow-hidden border-[var(--border-default)] border-b bg-[var(--surface-sidebar)] shadow-[0_1px_0_rgba(0,0,0,0.02)]">
 			<div className="flex min-h-10 min-w-0 flex-col gap-2 px-3 py-2 sm:px-4 md:h-10 md:flex-row md:items-center md:justify-between md:gap-3 md:py-0">
 				<div className="order-1 flex items-center justify-between gap-1.5 sm:gap-3 md:order-2 md:ml-auto md:shrink-0">
 					<Link
