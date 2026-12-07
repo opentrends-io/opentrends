@@ -63,18 +63,19 @@ function PrivacyPage() {
 					sign-in data or use it for advertising.
 				</p>
 				<p>
-					We use Google Analytics 4 and Ahrefs Analytics for site statistics.
-					Our GA4 loader does not run when it detects a DNT/GPC signal or a
-					previously recorded denial. This statement does not claim the same
-					behavior for Ahrefs or infrastructure logs.
+					We use Google Analytics 4 and Ahrefs Analytics for site statistics. We
+					check DNT, GPC and stored tracking choices before loading either
+					service. A denial or unreadable choice keeps both services off for
+					that page load. Infrastructure logs are handled separately.
 				</p>
 				<p>
 					Through GA4 we record which pages are opened, how long they stay in
 					view, how far they are scrolled, which controls are used (for example
 					a layout switch, a summary&apos;s share button or the language menu),
-					and which links to other sites are followed, recorded by the
-					link&apos;s address without its query. We do not record what you type,
-					your searches, form contents or your account details.
+					and which external domains are opened. We count sign-in outcomes by
+					provider, image-copy outcomes and search result count ranges. We do
+					not record what you type, your searches, form contents or your account
+					details.
 				</p>
 				<h3 className="font-semibold">Retention and your choices</h3>
 				<p>
@@ -124,14 +125,13 @@ function PrivacyPage() {
 					Google 登录数据，也不会将其用于广告。
 				</p>
 				<p>
-					网站使用 Google Analytics 4 和 Ahrefs Analytics 统计访问。站点自己的
-					GA4 加载器检测到 DNT/GPC
-					信号或已记录的拒绝选择时不会运行；这一说明不代表 Ahrefs
-					或基础设施日志具有完全相同的行为。
+					网站使用 Google Analytics 4 和 Ahrefs Analytics
+					统计访问。加载两项服务前都会检查 DNT、GPC
+					和已保存的选择。检测到拒绝信号或无法读取选择时，本次页面访问会关闭两项统计。基础设施日志另行处理。
 				</p>
 				<p>
 					通过
-					GA4，我们记录打开了哪些页面、页面停留多久、滚动到多深、用了哪些控件（例如切换布局、摘要的分享按钮、语言菜单），以及点开了哪些指向其他网站的链接（只记链接地址，不含问号后的参数）。我们不记录你输入的文字、搜索内容、表单内容或账户信息。
+					GA4，我们记录打开了哪些页面、页面停留多久、滚动到多深、用了哪些控件（例如切换布局、摘要的分享按钮、语言菜单），以及打开了哪些外部域名。我们按登录方式统计登录结果，也统计分享图片复制结果、搜索结果数量区间。我们不记录你输入的文字、搜索内容、表单内容或账户信息。
 				</p>
 				<h3 className="font-semibold">保留与选择</h3>
 				<p>

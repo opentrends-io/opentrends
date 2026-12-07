@@ -7,6 +7,7 @@ export default defineConfig({
 		"translation-refresh.e2e.ts",
 		"flow-layout.e2e.ts",
 		"event-preview.e2e.ts",
+		"analytics.e2e.ts",
 	],
 	timeout: 35_000,
 	retries: 0,
@@ -20,7 +21,7 @@ export default defineConfig({
 	},
 	webServer: {
 		command:
-			"bun run paraglide && VITE_SERVER_URL=http://127.0.0.1:4178 bun x vite --config e2e/summary-recovery.vite.ts",
+			"bun run paraglide && VITE_SITE_URL=http://opentrends.test:4178 VITE_GA_MEASUREMENT_ID=G-TEST VITE_AHREFS_ANALYTICS_KEY=fixture VITE_SERVER_URL=http://127.0.0.1:4178 bun x vite --config e2e/summary-recovery.vite.ts",
 		cwd: new URL("..", import.meta.url).pathname,
 		url: "http://127.0.0.1:4178/e2e/fixtures/summary-recovery.html",
 		reuseExistingServer: false,

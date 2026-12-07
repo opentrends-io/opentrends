@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
-import { analyticsHosts, gaLoaderConfig } from "./analytics";
+import {
+	analyticsHosts,
+	analyticsMode,
+	gaLoaderConfig,
+} from "./analytics-config";
 
 describe("analyticsHosts", () => {
 	it("allows the site's host and its www", () => {
@@ -34,4 +38,20 @@ describe("gaLoaderConfig", () => {
 			maxCommands: 400,
 		});
 	});
+});
+
+it("preview and loopback remain local-only even if they are the configured site", () => {
+	for (const host of [
+		"localhost",
+		"127.0.0.1",
+		"opentrends-web-preview.opentrends.workers.dev",
+	]) {
+		expect(analyticsMode(host, `https://${host}`)).toBe("preview");
+	}
+	expect(analyticsMode("malicious.example", "https://opentrends.io")).toBe(
+		"off"
+	);
+	expect(analyticsMode("www.selfhosted.test", "https://selfhosted.test")).toBe(
+		"site"
+	);
 });

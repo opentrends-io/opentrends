@@ -91,12 +91,7 @@ export function LayoutSettingsMenuContent({
 						value={settings.layout}
 					>
 						{LAYOUTS.map((layout) => (
-							<DropdownMenuRadioItem
-								data-analytics="change_layout"
-								data-analytics-choice={layout.value}
-								key={layout.value}
-								value={layout.value}
-							>
+							<DropdownMenuRadioItem key={layout.value} value={layout.value}>
 								{t(layout.labelKey)}
 							</DropdownMenuRadioItem>
 						))}
@@ -146,12 +141,7 @@ export function DisplaySettingsMenuContent({
 						value={settings.layout}
 					>
 						{LAYOUTS.map((layout) => (
-							<DropdownMenuRadioItem
-								data-analytics="change_layout"
-								data-analytics-choice={layout.value}
-								key={layout.value}
-								value={layout.value}
-							>
+							<DropdownMenuRadioItem key={layout.value} value={layout.value}>
 								{t(layout.labelKey)}
 							</DropdownMenuRadioItem>
 						))}

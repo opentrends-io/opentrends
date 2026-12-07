@@ -269,7 +269,10 @@ export function LandingBrief({
 	strings: LandingStrings;
 }) {
 	return (
-		<section className="border-[var(--border-default)] border-t bg-[var(--surface-sidebar)] pt-10 pb-16 sm:pt-12 sm:pb-24">
+		<section
+			className="border-[var(--border-default)] border-t bg-[var(--surface-sidebar)] pt-10 pb-16 sm:pt-12 sm:pb-24"
+			data-analytics-area="brief"
+		>
 			<div className={CONTAINER_CLASS}>
 				<div className="flex flex-wrap items-end justify-between gap-6">
 					<SectionHeader

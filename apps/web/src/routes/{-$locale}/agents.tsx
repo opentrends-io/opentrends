@@ -639,7 +639,13 @@ function Snippet({
 				<button
 					className="inline-flex items-center gap-1.5 rounded bg-[var(--accent-blue)] px-2.5 py-1 font-medium text-[11px] text-white transition-opacity hover:opacity-90"
 					data-analytics="copy_snippet"
-					data-analytics-choice={label}
+					data-analytics-choice={
+						{
+							[strings.mcpUrl]: "mcp_url",
+							[strings.rssItems]: "rss_items",
+							[strings.rssDigest]: "rss_digest",
+						}[label] ?? label
+					}
 					onClick={copy}
 					type="button"
 				>

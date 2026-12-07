@@ -154,6 +154,7 @@ function DailyBoard() {
 				{data && (
 					<button
 						className="border px-3 py-1"
+						data-analytics="open_share"
 						onClick={() => setSharing(true)}
 						type="button"
 					>

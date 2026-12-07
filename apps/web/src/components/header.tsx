@@ -18,9 +18,8 @@ import {
 	useSearch,
 } from "@tanstack/react-router";
 import { History, LogOut, Star, UserRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
 import {
 	segmentActiveClassName,
 	segmentClassName,
@@ -32,6 +31,7 @@ import {
 	type GitHubRepositoryStats,
 	getGithubRepositoryStats,
 } from "@/functions/get-github-repository-stats";
+import { loginFinished, track } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { localePathParam, useLocale, useT } from "@/lib/i18n";
 
@@ -77,6 +77,23 @@ function AccountMenu() {
 	const session = authClient.useSession();
 	const [signInOpen, setSignInOpen] = useState(false);
 
+	const signedIn = Boolean(session.data?.user);
+	useEffect(() => {
+		if (!signedIn || session.isPending) {
+			return;
+		}
+		const provider = (["google", "github"] as const).find(
+			(value) => location.hash === `#ot-login-${value}`
+		);
+		if (provider) {
+			loginFinished(true, provider);
+			history.replaceState(
+				history.state,
+				"",
+				location.pathname + location.search
+			);
+		}
+	}, [signedIn, session.isPending]);
 	if (session.isPending) {
 		return (
 			<span
@@ -151,6 +168,8 @@ function AccountMenu() {
 						const result = await authClient.signOut();
 						if (result.error) {
 							toast.error(result.error.message);
+						} else {
+							track("logout");
 						}
 					}}
 				>

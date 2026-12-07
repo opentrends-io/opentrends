@@ -10,6 +10,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { track } from "@/lib/analytics";
 
 // The streaming Markdown renderer is a large chunk and only a digest being
 // generated live needs it; finished digests are laid out by hand.
@@ -152,6 +153,7 @@ function DigestLineBody({
 			{sourceUrl ? (
 				<a
 					className="font-semibold hover:underline"
+					data-analytics-area="citation"
 					href={sourceUrl}
 					rel="noopener noreferrer"
 					target="_blank"
@@ -168,6 +170,7 @@ function DigestLineBody({
 					<button
 						aria-haspopup="dialog"
 						data-analytics="open_citation"
+						data-analytics-area="citation"
 						data-streamdown="link"
 						key={n}
 						onClick={(event) => onOpen(event.currentTarget)}
@@ -767,7 +770,12 @@ function SummaryRecoveryNotice({
 		>
 			<span>{label}</span>
 			{retrying ? null : (
-				<button className={segmentClassName} onClick={onRetry} type="button">
+				<button
+					className={segmentClassName}
+					data-analytics="summary_retry"
+					onClick={onRetry}
+					type="button"
+				>
 					{t("feed.retry")}
 				</button>
 			)}
@@ -893,6 +901,7 @@ export function TrendsSummary({
 		[status, text]
 	);
 
+	const reported = useRef(new Set<string>());
 	// The semantic identity, not freshly allocated page/source arrays, owns the
 	// request lifecycle. Background page refreshes must not reset its retry budget.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: memoKey covers topic, locale, window, sources and keywords; retryNonce is explicit user retry
@@ -902,6 +911,15 @@ export function TrendsSummary({
 				return;
 			}
 
+			function report(
+				outcome: "pending" | "ready" | "empty" | "failed" | "stale"
+			) {
+				const key = [locale, topicId, summaryWindow, outcome].join(":");
+				if (!reported.current.has(key)) {
+					reported.current.add(key);
+					track("summary_result", outcome, { summary_window: summaryWindow });
+				}
+			}
 			const controller = new AbortController();
 			let cancelled = false;
 			setRetrying(false);
@@ -926,6 +944,9 @@ export function TrendsSummary({
 			const holdMemo = Boolean(memo);
 			let hold = holdMemo;
 			if (memo) {
+				if (memo.text.trim()) {
+					report("ready");
+				}
 				setText(memo.text);
 				setCitations(memo.citations);
 				setError(null);
@@ -984,6 +1005,7 @@ export function TrendsSummary({
 						}
 					},
 					onEmpty: () => {
+						report("empty");
 						setRetrying(false);
 						DIGEST_MEMO.delete(memoKey);
 						setText("");
@@ -991,6 +1013,9 @@ export function TrendsSummary({
 						setStatus("empty");
 					},
 					onRetry: () => {
+						if (!memo) {
+							report("pending");
+						}
 						setRetrying(true);
 						setStatus(memo ? "done" : "pending");
 						if (!memo) {
@@ -999,6 +1024,7 @@ export function TrendsSummary({
 						}
 					},
 					onDone: () => {
+						report(latestText.trim() || memo?.text.trim() ? "ready" : "empty");
 						setRetrying(false);
 						setError(null);
 						setStatus("done");
@@ -1015,6 +1041,7 @@ export function TrendsSummary({
 						}
 					},
 					onError: (message) => {
+						report(memo?.text.trim() ? "stale" : "failed");
 						setRetrying(false);
 						setStatus(memo ? "done" : "error");
 						if (!memo) {

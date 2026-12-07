@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { track } from "@/lib/analytics";
 
 export type DisplayLayout = "sourceGrid" | "sourceSections" | "flow";
 
@@ -199,5 +200,8 @@ export function setDisplayLayout(
 			summaryCollapsed: current.summaryCollapsed,
 		})
 	);
+	if (current.layout !== layout) {
+		track("change_layout", layout, { link_area: "main" });
+	}
 	window.dispatchEvent(new Event(CHANGE_EVENT));
 }
