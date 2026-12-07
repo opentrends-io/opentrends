@@ -15,7 +15,7 @@ import {
 	type EventPageSource,
 	sourcesFromItems,
 } from "./event-page-model";
-import { llmModel, llmProviderOptions } from "./llm";
+import { eventPageModelId, llmModel, llmProviderOptions } from "./llm";
 
 // Builds a draft revision of an event page: gathers every report of the
 // story from the current events, reads what article text is available, and
@@ -414,7 +414,7 @@ async function askForPage(
 			const result = await generateText({
 				abortSignal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
 				maxOutputTokens: PAGE_MAX_OUTPUT_TOKENS,
-				model: llmModel("summary"),
+				model: llmModel("summary", eventPageModelId()),
 				prompt: request,
 				providerOptions: llmProviderOptions(),
 				system,

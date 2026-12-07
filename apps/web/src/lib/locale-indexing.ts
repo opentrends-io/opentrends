@@ -37,6 +37,8 @@ export const DEFAULT_SITE_LOCALE: SiteLocale = "en";
 export type IndexablePageType =
 	| "home"
 	| "agents"
+	| "companies"
+	| "company"
 	| "sources"
 	| "source"
 	| "topic"
@@ -50,6 +52,8 @@ export const INDEXABLE_LOCALES: Readonly<
 > = {
 	home: HANDWRITTEN_LOCALES,
 	agents: HANDWRITTEN_LOCALES,
+	companies: HANDWRITTEN_LOCALES,
+	company: HANDWRITTEN_LOCALES,
 	sources: HANDWRITTEN_LOCALES,
 	source: HANDWRITTEN_LOCALES,
 	topic: HANDWRITTEN_LOCALES,
@@ -72,6 +76,7 @@ export function isIndexableLocale(
 	return (INDEXABLE_LOCALES[pageType] as readonly string[]).includes(locale);
 }
 
+const COMPANY_PATH_RE = /^\/companies\/[^/]+$/;
 const SOURCE_PATH_RE = /^\/sources\/[^/]+$/;
 const TOPIC_PATH_RE = /^\/trends\/[^/]+$/;
 const TOPIC_ARCHIVE_PATH_RE = /^\/trends\/[^/]+\/archive$/;
@@ -90,6 +95,12 @@ export function pageTypeOfPath(path: string): IndexablePageType | undefined {
 	}
 	if (normalized === "/sources") {
 		return "sources";
+	}
+	if (normalized === "/companies") {
+		return "companies";
+	}
+	if (COMPANY_PATH_RE.test(normalized)) {
+		return "company";
 	}
 	if (SOURCE_PATH_RE.test(normalized)) {
 		return "source";

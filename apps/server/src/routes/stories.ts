@@ -1,5 +1,6 @@
 import { type Context, Hono } from "hono";
 
+import { COMPANY_IDS } from "../trends/config/companies";
 import { topicPresets } from "../trends/config/topics";
 import {
 	dailyRankingCacheControl,
@@ -40,6 +41,7 @@ export function parseTopStoriesQuery(query: Record<string, string>) {
 		"limit",
 		"minSources",
 		"firstHand",
+		"company",
 	]);
 	// "_" cache-busters pass; anything else unknown is probably a typo such
 	// as topic= for topics=, which would otherwise be silently ignored.
@@ -50,7 +52,7 @@ export function parseTopStoriesQuery(query: Record<string, string>) {
 		throw new InvalidParameterError(
 			unknown[0] ?? "",
 			query[unknown[0] ?? ""] ?? "",
-			`Unknown parameter ${unknown.join(", ")}. Use topics, window, lang, limit, minSources and firstHand.`
+			`Unknown parameter ${unknown.join(", ")}. Use topics, window, lang, limit, minSources, firstHand and company.`
 		);
 	}
 	return {
@@ -78,6 +80,8 @@ export function parseTopStoriesQuery(query: Record<string, string>) {
 				"true",
 				"false",
 			]) === "true",
+		// Only stories that name this company or its main products.
+		company: parseOptionalEnumParam("company", query.company, COMPANY_IDS),
 	};
 }
 
@@ -87,6 +91,7 @@ type TopStoriesQuery = ReturnType<typeof parseTopStoriesQuery>;
 function canonicalCacheKey(c: Context, query: TopStoriesQuery): Request {
 	const url = new URL(c.req.url);
 	const search = new URLSearchParams({
+		company: query.company ?? "",
 		firstHand: String(query.firstHand),
 		lang: query.lang,
 		limit: String(query.limit),

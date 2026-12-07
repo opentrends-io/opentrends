@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { runWithServerEnv } from "@opentrends/env/server";
 
 import { parseTopStoriesQuery, storiesRoutes } from "../../routes/stories";
+import { getCompany, namesCompany } from "../config/companies";
+import { getCompanyNews } from "../services/company-news";
 import { getEventDetail, getEventFeed } from "../services/event-feed";
-import { getTopStories } from "../services/top-stories";
+import { getTopStories, storyNamesCompany } from "../services/top-stories";
 import {
 	collapseThreads,
 	isRedirectUrl,
@@ -615,6 +617,62 @@ describe("getTopStories against the stored events", () => {
 		for (const story of programming.stories) {
 			expect(story.topics).toContain("programming");
 		}
+	});
+});
+
+describe("one company's stories", () => {
+	it("keeps only stories that name the company", async () => {
+		const nvidia = getCompany("nvidia");
+		if (!nvidia) {
+			throw new Error("nvidia missing");
+		}
+		const naming = new Set(
+			events
+				.filter((event) => storyNamesCompany(toCandidate(event), nvidia))
+				.map((event) => event.eventId)
+		);
+		const result = await withDatabase(() =>
+			getTopStories({
+				company: "nvidia",
+				lang: "en",
+				limit: 50,
+				now: NOW,
+				window: "7d",
+			})
+		);
+		expect(result.company).toBe("nvidia");
+		expect(result.stories.length).toBeGreaterThanOrEqual(3);
+		for (const story of result.stories) {
+			expect(naming.has(story.id)).toBe(true);
+		}
+		expect(
+			result.stories.some(
+				(story) =>
+					story.id === "event-64a974b8" ||
+					story.mergedIds?.includes("event-64a974b8")
+			)
+		).toBe(true);
+	});
+
+	it("builds the company page from stories, other headlines and its own posts", async () => {
+		const openai = getCompany("openai");
+		if (!openai) {
+			throw new Error("openai missing");
+		}
+		const news = await withDatabase(() => getCompanyNews(openai, "en", NOW));
+		expect(news.company.name).toBe("OpenAI");
+		expect(news.stories.length).toBeGreaterThan(0);
+		expect(news.others.map((other) => other.id)).not.toContain("openai");
+		const storyUrls = new Set(
+			news.stories.flatMap((story) => story.outlets.map((outlet) => outlet.url))
+		);
+		for (const item of news.headlines) {
+			expect(namesCompany(openai, item.title)).toBe(true);
+			expect(storyUrls.has(item.url)).toBe(false);
+			expect(item.role).not.toBe("hot");
+		}
+		expect(news.outletCount).toBeGreaterThan(0);
+		expect(JSON.stringify(news).length).toBeLessThan(80_000);
 	});
 });
 

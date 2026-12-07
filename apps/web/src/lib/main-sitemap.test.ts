@@ -40,8 +40,9 @@ describe("main sitemap", () => {
 		expect(all).toContain(`${SITE}/trends/ai/archive`);
 		expect(all.some((url) => url.includes("/de-DE"))).toBe(false);
 		expect(all.some((url) => url.includes("/pt-BR"))).toBe(false);
-		// home, sources, agents, 2 topics, 2 archives, 3 sources = 10 × 3.
-		expect(all).toHaveLength(30);
+		// home, sources, agents, companies, 8 companies, 2 topics, 2 archives,
+		// 3 sources = 19 × 3.
+		expect(all).toHaveLength(57);
 	});
 
 	it("lists every source, including ones no topic carries", () => {

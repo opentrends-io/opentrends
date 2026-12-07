@@ -25,6 +25,7 @@ ranked most important first. Use them in the order given.
 | `limit`      | 1–50                                              | 10             |
 | `minSources` | 1–10; `2` = only stories several publishers report | 1             |
 | `firstHand`  | `true` = only stories a company or lab's own channel reported | `false` |
+| `company`    | `openai anthropic nvidia google meta xai deepseek apple`: only stories naming it | all |
 
 Each story: `rank`, `id`, `score`, `title` and one-line `summary` in `lang`
 (`titleLang` says which language you got), `titleEn`/`summaryEn` and
@@ -55,6 +56,12 @@ not clustered, so add a `search` when the reader cares about them.
 
 ## Other tasks
 
+- One company's news (OpenAI, Anthropic, Nvidia, Google, Meta, xAI,
+  DeepSeek, Apple): `GET /api/companies/openai?lang=en` — the week's
+  merged `stories` that name it, the newest press `headlines` not in those
+  stories, `discussions` (Hacker News, Reddit…), the company's own
+  `officialPosts` (30 days) and `company.about`. `GET /api/companies` lists
+  the ids. For the stories alone, `GET /api/stories/top?company=openai&window=7d`.
 - Company or keyword, last days:
   `GET /api/trends/search?query=Anthropic OR Claude&topic=ai&since=2026-12-02&until=2026-12-05`
   — newest first, original language, `since` inclusive, `until` exclusive,

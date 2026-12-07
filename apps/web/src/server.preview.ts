@@ -1,9 +1,11 @@
-// Preview deploy entry (untracked): the production server entry, plus a
-// same-origin proxy for /api and /mcp so the browser never crosses to the
-// API's origin (its CORS allows only the production site).
+// Preview deploy entry (used by the local wrangler.preview.jsonc, which is
+// not in the repository): the production server entry, plus a same-origin
+// proxy for /api and /mcp to the Preview API. The proxy goes through the
+// API service binding because workers.dev Workers cannot fetch each other
+// over the network, and the browser stays on one origin.
 import app from "./server";
 
-const API_ORIGIN = "https://api.opentrends.io";
+const API_ORIGIN = "https://opentrends-api-preview.opentrends.workers.dev";
 
 function isApiPath(pathname: string): boolean {
 	return pathname.startsWith("/api/") || pathname === "/mcp";
@@ -17,18 +19,24 @@ async function noindex(response: Promise<Response>): Promise<Response> {
 	return copy;
 }
 
+interface PreviewEnv {
+	API: { fetch(request: Request): Promise<Response> };
+}
+
 export default {
-	fetch(request: Request): Promise<Response> {
+	fetch(request: Request, env: PreviewEnv): Promise<Response> {
 		const url = new URL(request.url);
 		if (isApiPath(url.pathname)) {
 			const headers = new Headers(request.headers);
 			headers.set("User-Agent", "opentrends-web-preview");
-			return fetch(`${API_ORIGIN}${url.pathname}${url.search}`, {
-				body: request.body,
-				headers,
-				method: request.method,
-				redirect: "manual",
-			});
+			return env.API.fetch(
+				new Request(`${API_ORIGIN}${url.pathname}${url.search}`, {
+					body: request.body,
+					headers,
+					method: request.method,
+					redirect: "manual",
+				})
+			);
 		}
 		return noindex(Promise.resolve(app.fetch(request)));
 	},

@@ -20,6 +20,7 @@ import type {
 	ArchivedDigestData,
 	ArchivedDigestEntry,
 } from "@/components/trends/types";
+import { archiveDayTitle } from "@/lib/archive-day-title";
 import { archiveDayEditions, isArchiveIndex } from "@/lib/archive-sitemap";
 import {
 	isLocale,
@@ -190,6 +191,15 @@ export const Route = createFileRoute("/{-$locale}/trends/$topic/$day")({
 		const entries = loaderData?.digest?.entries ?? [];
 		const summary = describe(entries);
 		const title = strings.title(label, params.day);
+		// The search title leads with the day's top story; the page heading
+		// stays the plain digest name.
+		const seoTitle =
+			archiveDayTitle({
+				day: params.day,
+				language: locale === "zh" || locale === "zh-Hant" ? locale : "en",
+				lead: entries[0]?.takeaway,
+				topicLabel: label,
+			}) ?? title;
 		const head = buildSeo({
 			// A day may exist in one language and not another: only the
 			// editions that exist are named.
@@ -199,7 +209,7 @@ export const Route = createFileRoute("/{-$locale}/trends/$topic/$day")({
 			description: summary || strings.description(label, params.day),
 			locale,
 			path: `/trends/${params.topic}/${params.day}`,
-			title,
+			title: seoTitle,
 			type: "article",
 		});
 		const url = (path: string) =>

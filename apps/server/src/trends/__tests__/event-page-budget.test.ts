@@ -45,6 +45,21 @@ describe("story page model budget", () => {
 		expect(
 			pageBudgetPolicy({ ...PRODUCTION, TRANSLATION_PRICE_MODEL: "other" })
 		).toBeNull();
+		// Pages written with their own model are not charged at another
+		// model's price.
+		expect(
+			pageBudgetPolicy({
+				...PRODUCTION,
+				LLM_EVENT_PAGE_MODEL: "Pro/moonshotai/Kimi-K2.6",
+			})
+		).toBeNull();
+		expect(
+			pageBudgetPolicy({
+				...PRODUCTION,
+				LLM_EVENT_PAGE_MODEL: "Pro/moonshotai/Kimi-K2.6",
+				TRANSLATION_PRICE_MODEL: "Pro/moonshotai/Kimi-K2.6",
+			})?.model
+		).toBe("Pro/moonshotai/Kimi-K2.6");
 		expect(
 			pageBudgetPolicy({ ...PRODUCTION, TRANSLATION_DAILY_BUDGET_CNY: 0 })
 		).toBeNull();

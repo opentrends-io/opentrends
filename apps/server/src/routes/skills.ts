@@ -2,8 +2,8 @@ import { Hono } from "hono";
 
 export const OPENTRENDS_SKILL_MANIFEST = {
 	name: "opentrends",
-	version: "2026.12.07.1",
-	updatedAt: "2026-12-07T06:00:00Z",
+	version: "2026.12.07.2",
+	updatedAt: "2026-12-07T08:00:00Z",
 	baseUrl: "https://api.opentrends.io",
 	installUrl: "https://opentrends.io/agents",
 	skillUrl: "https://opentrends.io/skills/opentrends/SKILL.md",
@@ -20,6 +20,8 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 	endpoints: {
 		topStories: "/api/stories/top",
 		aiEvents: "/api/ai-events",
+		companies: "/api/companies",
+		company: "/api/companies/:company",
 		search: "/api/trends/search",
 		articleById: "/api/trends/article",
 		article: "/api/trends/:topic/sources/:sourceId/article",
@@ -63,6 +65,7 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 				"limit",
 				"minSources",
 				"firstHand",
+				"company",
 			],
 			topics: "comma list of topic ids; default all",
 			window: ["6h", "12h", "24h", "36h", "48h", "72h", "7d"],
@@ -71,6 +74,8 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 			minSources: "1..10",
 			firstHand:
 				"true = only stories that a company or lab's own channel reported; default false",
+			company:
+				"openai | anthropic | nvidia | google | meta | xai | deepseek | apple: only stories that name the company or its main products; use window=7d for its week",
 			ranking:
 				"Published in the response's ranking field: publishers reporting inside the window, weighted by freshness (half-life 24 h), plus a first-party bonus; stories first reported before the window are halved, stories only one publisher reported are halved (lists, how-tos and reviews do not count as reporting it), and such stories whose headline is a how-to, explainer, list or review come last",
 			coverage:
@@ -85,6 +90,21 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 				"true = also events whose registration is full, closed, cancelled or past its deadline; default false",
 			coverage:
 				"Offline and online AI events in China (not news) from aievents.yytyyf.com; titles in Chinese; confirm on the organiser's page (sources)",
+		},
+		company: {
+			parameters: ["lang"],
+			companies: [
+				"openai",
+				"anthropic",
+				"nvidia",
+				"google",
+				"meta",
+				"xai",
+				"deepseek",
+				"apple",
+			],
+			coverage:
+				"One company's week: ranked stories that name it (as topStories with company and window=7d), the latest press headlines about it from every source (original titles), community discussions, and its own posts of the last 30 days",
 		},
 		events: {
 			sort: ["score", "time"],

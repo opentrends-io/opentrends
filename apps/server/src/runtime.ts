@@ -32,6 +32,7 @@ export interface WorkerBindings {
 	LLM_API_KEY?: string;
 	LLM_BASE_URL: string;
 	LLM_ENABLE_THINKING?: "true" | "false";
+	LLM_EVENT_PAGE_MODEL?: string;
 	LLM_MODEL: string;
 	LLM_TRANSLATION_MODEL?: string;
 	NODE_ENV: "development" | "production" | "test";

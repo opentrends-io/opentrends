@@ -53,6 +53,9 @@ const serverEnvSchema = z
 		LLM_BASE_URL: z.url().default("https://dashboard.thorbase.com/v1"),
 		LLM_MODEL: z.string().min(1).default("deepseek/deepseek-v4-pro"),
 		LLM_TRANSLATION_MODEL: z.string().min(1).optional(),
+		// Story pages are few and long; they can use a stronger model than
+		// the digest. Falls back to LLM_MODEL.
+		LLM_EVENT_PAGE_MODEL: z.string().min(1).optional(),
 		TRANSLATION_JOBS_ENABLED: z.enum(["true", "false"]).default("false"),
 		TRANSLATION_SCHEDULER_ENABLED: z.enum(["true", "false"]).default("false"),
 		TRANSLATION_ONLY_SCHEDULED: z.enum(["true", "false"]).default("false"),
