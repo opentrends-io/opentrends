@@ -11,6 +11,7 @@ import {
 } from "./event-page-model";
 import { isLowValuePromotionText } from "./event-promotions";
 import { sourceSignalTier } from "./event-scoring";
+import { isServicePieceTitle } from "./event-service-pieces";
 import { sourceFamilyId } from "./event-source-family";
 
 // The publishing policy for story pages: which merged stories get a public
@@ -115,6 +116,7 @@ export type IneligibleReason =
 	| "duplicate"
 	| "no_trusted_source"
 	| "promotional"
+	| "service_piece"
 	| "too_few_publishers"
 	| "too_new"
 	| "too_old"
@@ -151,6 +153,11 @@ export function storyIneligibility(
 	}
 	if (isLowValuePromotionText(title)) {
 		return "promotional";
+	}
+	// "5 cool apps you should try out on your iPhone Duo" heads a cluster of
+	// app lists: there is no event to write a page about.
+	if (isServicePieceTitle(title)) {
+		return "service_piece";
 	}
 	return null;
 }
@@ -469,7 +476,7 @@ const SUMMARY_RANGE: Record<EventPageLang, { max: number; min: number }> = {
 	zh: { max: 800, min: 200 },
 };
 const BOILERPLATE_RE =
-	/\b(?:as an ai|as a language model|i(?:'m| am) sorry|i cannot|i can['’]t (?:help|provide|assist)|i(?:'m| am) unable to|the provided reports|the reports provided|based on the (?:provided )?reports|this prompt|lorem ipsum|target phrase)\b|(?:作为(?:一个)?(?:AI|人工智能|语言模型)|我无法|抱歉，|很抱歉|根据(?:所)?提供的(?:报道|资料)|目标短语)/i;
+	/\b(?:as an ai(?: (?:language )?model| assistant)?(?=,)|as a language model|i(?:'m| am) sorry|i cannot|i can['’]t (?:help|provide|assist)|i(?:'m| am) unable to|the provided reports|the reports provided|based on the (?:provided )?reports|this prompt|lorem ipsum|target phrase)\b|(?:作为(?:一个)?(?:AI|人工智能|语言模型)|我无法|抱歉，|很抱歉|根据(?:所)?提供的(?:报道|资料)|目标短语)/i;
 const HAN_RE = /\p{Script=Han}/gu;
 const LATIN_RE = /\p{Script=Latin}/gu;
 // English prose may quote a Chinese name; more than this share of Han

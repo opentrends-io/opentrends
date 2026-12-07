@@ -132,6 +132,15 @@ describe("which stories may get a page", () => {
 			"weak_title"
 		);
 	});
+
+	it("skips stories headed by a list or how-to (2026-12-07 plan)", () => {
+		expect(
+			storyIneligibility(
+				story({ title: "5 cool apps you should try out on your iPhone Duo" }),
+				NOW
+			)
+		).toBe("service_piece");
+	});
 });
 
 describe("near-duplicate stories", () => {
@@ -441,6 +450,21 @@ describe("the quality gate", () => {
 		expect(gate.publishable).toBe(false);
 		expect(gate.errors).toContain("en_boilerplate");
 		expect(gate.langs).toEqual([]);
+	});
+
+	it("reads 'as an AI-enabled hack' as prose, not a refusal", () => {
+		for (const [summary, refused] of [
+			[`Engadget described it as an AI-enabled hack. ${WORDS(200)}`, false],
+			[`Analysts see it as an AI arms race. ${WORDS(200)}`, false],
+			[`As an AI, I can summarise this. ${WORDS(200)}`, true],
+			[`As an AI language model, here it is. ${WORDS(200)}`, true],
+		] as const) {
+			const gate = qualityGate(
+				revision({ content: { en: en({ summary }), zh: zh() } }),
+				"openai revenue"
+			);
+			expect(gate.errors.includes("en_boilerplate")).toBe(refused);
+		}
 	});
 
 	it("refuses a summary that is too thin or too long", () => {

@@ -29,6 +29,9 @@ const EXCERPT_CHARS = 1200;
 // production model writes roughly 20-40 tokens a second.
 const GENERATION_TIMEOUT_MS = 360_000;
 export const PAGE_MAX_OUTPUT_TOKENS = 12_000;
+// A page restates reports; at the provider's default temperature the model
+// filled gaps with dates and claims no report made.
+const PAGE_TEMPERATURE = 0.3;
 
 export interface Report {
 	description?: string;
@@ -118,11 +121,17 @@ export function parseGeneratedPage(
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}/;
 const CITATION_MARK_RE = /\s*\[\d+(?:\s*,\s*\d+)*\]/g;
+// "Engadget（1）", "三份报告（2、3、4）", "TechCrunch (3)": report numbers in
+// brackets. One- or two-digit numbers only, so "(2026)" stays.
+const REPORT_NUMBER_RE = /\s*[（(]\s*\d{1,2}(?:\s*[、,，]\s*\d{1,2})*\s*[）)]/g;
 
 // Report numbers belong in the timeline's reports array; any the model left
 // in the prose are removed.
-function prose(text: string): string {
-	return text.replace(CITATION_MARK_RE, "").trim();
+export function prose(text: string): string {
+	return text
+		.replace(CITATION_MARK_RE, "")
+		.replace(REPORT_NUMBER_RE, "")
+		.trim();
 }
 
 // The model's edition with report numbers turned into the reports' URLs;
@@ -156,6 +165,9 @@ export function toContent(
 				],
 				text: prose(entry.text),
 			}))
+			// An entry no report backs carries a date the model worked out
+			// itself; it is dropped rather than published.
+			.filter((entry) => entry.sourceUrls.length > 0)
 			.sort((a, b) => a.date.localeCompare(b.date)),
 		title: edition.title.trim(),
 	};
@@ -169,11 +181,14 @@ export function buildPrompt(
 	const system = [
 		"You write event pages for OpenTrends, a site that follows how several publishers report the same story.",
 		"Use only facts stated in the numbered reports. Never invent names, numbers, dates, quotes or outcomes; if the reports do not say something, do not say it. Where reports disagree or one adds a detail the others lack, say so and name the publisher.",
-		"Cite reports only through the reports array of each timeline entry; never write [1] or report numbers in the prose. Do not mention the reports, excerpts, summaries, this prompt or timestamps finer than a day; write about the story itself. Write for readers who searched the target phrase: answer what happened, where it stands, and what is still unknown.",
+		"Cite reports only through the reports array of each timeline entry; never write [1], (1), （2、3）, 'report 2' or any other report number in the prose, and never count the reports ('three reports confirm'): name the publisher instead. Do not mention the reports, excerpts, summaries, this prompt or timestamps finer than a day; write about the story itself. Write for readers who searched the target phrase: answer what happened, where it stands, and what is still unknown.",
+		"Dates: every timeline entry cites at least one report, and its date is one that report states for the event or, failing that, the report's own publication date. Never work out a date the reports do not give ('the next day', 'immediately after').",
+		"FAQ: ask only questions the reports answer. If no report says whether something happened, do not ask about it.",
 		"Length follows the material: use the upper end of each range only when the reports support it. A short page is better than a padded one; never repeat yourself or fill space.",
 		"Return two editions with the same facts: en in English, zh in Simplified Chinese (keep product, company and person names in their usual form).",
 		`Answer with one JSON object and nothing else, in this shape: ${JSON_SHAPE}`,
-		"Lengths: title under 65 characters and starting with the target phrase (natural capitalisation) followed by a colon and the current state; headline one sentence; description one sentence under 160 characters; summary 200-320 words (zh: 350-550 characters); timeline 3-8 entries of 30-55 words each (zh: 50-90 characters), dated YYYY-MM-DD from the reports; divergence 180-260 words (zh: 300-450 characters) comparing how the publishers told the story and what each stressed or added; faq 4-5 questions phrased the way people search, answers 70-110 words each (zh: 120-180 characters).",
+		"Titles: the en title is under 65 characters and starts with the target phrase (natural capitalisation) followed by a colon and the current state. The zh title is a natural Chinese headline under 30 characters that names the same company, product or person; do not copy the English phrase word for word or glue it to Chinese text.",
+		"Lengths: headline one sentence; description one sentence under 160 characters; summary 200-320 words (zh: 350-550 characters); timeline 3-8 entries of 30-55 words each (zh: 50-90 characters), dated YYYY-MM-DD from the reports; divergence 180-260 words (zh: 300-450 characters) comparing how the publishers told the story and what each stressed or added; faq 4-5 questions phrased the way people search, answers 70-110 words each (zh: 120-180 characters).",
 	].join("\n");
 	const target = keyword.trim()
 		? `Target phrase: ${keyword}`
@@ -403,6 +418,7 @@ async function askForPage(
 				prompt: request,
 				providerOptions: llmProviderOptions(),
 				system,
+				temperature: PAGE_TEMPERATURE,
 			});
 			text = result.text;
 			if (meter && reservation) {
