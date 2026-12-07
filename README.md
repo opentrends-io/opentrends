@@ -97,6 +97,7 @@ Optional trend and summary settings include:
 - `LLM_API_KEY`
 - `LLM_MODEL`
 - `LLM_TRANSLATION_MODEL`
+- `LLM_EVENT_PAGE_MODEL` (story pages; defaults to `LLM_MODEL`)
 - `LLM_ENABLE_THINKING`
 - `TRENDS_REFRESH_SCHEDULER`
 - `GA4_PROPERTY_ID`, `GA4_SERVICE_ACCOUNT_JSON` (secret), `STATS_API_KEY`

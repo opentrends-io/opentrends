@@ -19,6 +19,20 @@ test("an old Kimi environment cannot silently replace the approved summary model
 	).toThrow("LLM_MODEL");
 });
 
+test("only story pages use Kimi in production; the digest model is unchanged", () => {
+	expect(productionModelBindings.LLM_EVENT_PAGE_MODEL).toBe(
+		"Pro/moonshotai/Kimi-K2.6"
+	);
+	expect(productionModelBindings.LLM_MODEL).toBe(
+		"Qwen/Qwen3-30B-A3B-Instruct-2507"
+	);
+	expect(() =>
+		resolveModelBindings("production", {
+			LLM_EVENT_PAGE_MODEL: "Qwen/Qwen3-30B-A3B-Instruct-2507",
+		})
+	).toThrow("LLM_EVENT_PAGE_MODEL");
+});
+
 test("other deployments retain their explicitly configured provider and model", () => {
 	expect(
 		resolveModelBindings("preview", {

@@ -1,7 +1,11 @@
 // Approved on 2026-11-05 after the September summary evaluation. Production
 // model changes belong in reviewable source, not an untracked .env file.
+// LLM_EVENT_PAGE_MODEL approved by the owner on 2026-12-07: story pages
+// written with Qwen3-30B failed review, the same pages with Kimi-K2.6 on
+// Preview passed. Digest, briefing and translation stay on Qwen3-30B.
 export const productionModelBindings = {
 	LLM_BASE_URL: "https://api.siliconflow.cn/v1",
+	LLM_EVENT_PAGE_MODEL: "Pro/moonshotai/Kimi-K2.6",
 	LLM_MODEL: "Qwen/Qwen3-30B-A3B-Instruct-2507",
 	LLM_TRANSLATION_MODEL: "Qwen/Qwen3-30B-A3B-Instruct-2507",
 } as const;
@@ -27,6 +31,9 @@ export function resolveModelBindings(
 		LLM_MODEL: configured.LLM_MODEL ?? "deepseek/deepseek-v4-pro",
 		...(configured.LLM_TRANSLATION_MODEL
 			? { LLM_TRANSLATION_MODEL: configured.LLM_TRANSLATION_MODEL }
+			: {}),
+		...(configured.LLM_EVENT_PAGE_MODEL
+			? { LLM_EVENT_PAGE_MODEL: configured.LLM_EVENT_PAGE_MODEL }
 			: {}),
 	};
 }

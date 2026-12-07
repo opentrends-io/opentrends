@@ -11,6 +11,12 @@ export function translationModelId(): string {
 	return env.LLM_TRANSLATION_MODEL ?? env.LLM_MODEL;
 }
 
+// Story pages are a few long articles a day that must stay with their
+// reports, so they can use a stronger model than the digest.
+export function eventPageModelId(): string {
+	return env.LLM_EVENT_PAGE_MODEL ?? env.LLM_MODEL;
+}
+
 export function llmModel(
 	operation: "summary" | "translation",
 	modelId: string = env.LLM_MODEL

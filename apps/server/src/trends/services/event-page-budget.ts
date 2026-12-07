@@ -26,6 +26,7 @@ export interface PageBudgetPolicy {
 
 interface BudgetEnv {
 	LLM_API_KEY?: string;
+	LLM_EVENT_PAGE_MODEL?: string;
 	LLM_MODEL: string;
 	TRANSLATION_DAILY_BUDGET_CNY: number;
 	TRANSLATION_DAILY_CALL_LIMIT: number;
@@ -38,11 +39,12 @@ interface BudgetEnv {
 // with, and there is a daily budget: without a price nothing can be charged,
 // and an uncharged call would bypass the budget.
 export function pageBudgetPolicy(env: BudgetEnv): PageBudgetPolicy | null {
+	const model = env.LLM_EVENT_PAGE_MODEL ?? env.LLM_MODEL;
 	const input = env.TRANSLATION_INPUT_CNY_PER_MILLION;
 	const output = env.TRANSLATION_OUTPUT_CNY_PER_MILLION;
 	if (
 		!(env.LLM_API_KEY && input && output) ||
-		env.TRANSLATION_PRICE_MODEL !== env.LLM_MODEL ||
+		env.TRANSLATION_PRICE_MODEL !== model ||
 		env.TRANSLATION_DAILY_BUDGET_CNY <= 0
 	) {
 		return null;
@@ -51,7 +53,7 @@ export function pageBudgetPolicy(env: BudgetEnv): PageBudgetPolicy | null {
 		dailyCalls: env.TRANSLATION_DAILY_CALL_LIMIT,
 		dailyMicros: Math.floor(env.TRANSLATION_DAILY_BUDGET_CNY * 1_000_000),
 		inputCnyPerMillion: input,
-		model: env.LLM_MODEL,
+		model,
 		outputCnyPerMillion: output,
 		reserveMicros: Math.ceil(
 			PAGE_INPUT_RESERVATION_TOKENS * input +

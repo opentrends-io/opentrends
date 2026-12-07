@@ -294,8 +294,8 @@ const EN: Strings = {
 	rssTitle: "RSS",
 	rssTopic: "Topic",
 	seoDescription:
-		"Use OpenTrends from your agent: skill, MCP server, RSS and a JSON digest API.",
-	seoTitle: "OpenTrends for agents",
+		"Free AI and tech news API and MCP server for agents, no key needed: ranked stories merged across outlets, company news, keyword search and daily digests.",
+	seoTitle: "AI News API & MCP Server for Agents",
 	skillIntro:
 		"Install once, then ask in plain language. For Claude Code, Codex, Gemini CLI and other tools that support agent skills.",
 	skillSteps: [
@@ -423,8 +423,8 @@ const ZH: Strings = {
 	rssTitle: "RSS",
 	rssTopic: "主题",
 	seoDescription:
-		"在 Agent 里使用 OpenTrends：Skill、MCP server、RSS 和 JSON 摘要 API。",
-	seoTitle: "在 Agent 里使用 OpenTrends",
+		"免费、无需 key 的 AI 与科技新闻 API 和 MCP 服务：跨媒体合并排序的要闻、公司新闻、关键词搜索和每日摘要，Agent 直接可用。",
+	seoTitle: "给 Agent 用的 AI 新闻 API 和 MCP 服务",
 	skillIntro:
 		"装一次，之后直接用中文问。适合 Claude Code、Codex、Gemini CLI 这类支持 Agent Skills 的工具。",
 	skillSteps: [
@@ -542,8 +542,8 @@ const ZH_HANT: Strings = {
 	rssSuccess: "閱讀器裡出現該主題的最新條目，或一則「今天的 10 則」。",
 	rssTopic: "主題",
 	seoDescription:
-		"在 Agent 裡使用 OpenTrends：Skill、MCP server、RSS 和 JSON 摘要 API。",
-	seoTitle: "在 Agent 裡使用 OpenTrends",
+		"免費、無需 key 的 AI 與科技新聞 API 和 MCP 服務：跨媒體合併排序的要聞、公司新聞、關鍵字搜尋和每日摘要，Agent 直接可用。",
+	seoTitle: "給 Agent 用的 AI 新聞 API 和 MCP 服務",
 	skillIntro:
 		"裝一次，之後直接用中文問。適合 Claude Code、Codex、Gemini CLI 這類支援 Agent Skills 的工具。",
 	skillSteps: [
