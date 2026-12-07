@@ -6,7 +6,8 @@ import {
 	DialogTitle,
 } from "@opentrends/ui/components/dialog";
 import { Check, Copy, Download } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
 
 import {
 	type Locale,
@@ -177,18 +178,23 @@ export function SummaryShareDialog({
 		]
 	);
 
+	const copying = useRef(false);
 	const handleCopy = async () => {
-		if (state.status !== "ready") {
+		if (state.status !== "ready" || copying.current) {
 			return;
 		}
 		try {
+			copying.current = true;
 			await navigator.clipboard.write([
 				new ClipboardItem({ "image/png": state.blob }),
 			]);
+			track("share_result", "image_copied");
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MS);
 		} catch {
-			/* Clipboard access was denied; the download button still works. */
+			track("share_result", "failed");
+		} finally {
+			copying.current = false;
 		}
 	};
 

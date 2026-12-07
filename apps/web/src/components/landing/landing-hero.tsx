@@ -43,6 +43,8 @@ function ContinueReading({
 	return (
 		<Link
 			className={TEXT_LINK_CLASS}
+			data-analytics="landing_click"
+			data-analytics-choice="returning"
 			params={{ locale: localeParam, topic: "featured" }}
 			to="/{-$locale}/trends/$topic"
 		>
@@ -171,7 +173,7 @@ export function LandingHero({
 	strings: LandingStrings;
 }) {
 	return (
-		<section className="bg-[var(--surface-app)]">
+		<section className="bg-[var(--surface-app)]" data-analytics-area="hero">
 			<div className={`${CONTAINER_CLASS} pt-12 pb-8 sm:pt-14`}>
 				<p className="text-[12px] text-[var(--text-muted)]">
 					{strings.eyebrow}

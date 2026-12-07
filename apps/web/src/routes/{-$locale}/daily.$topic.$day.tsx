@@ -2,9 +2,10 @@
 import { env } from "@opentrends/env/web";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { readApiJsonForSsr } from "@/components/trends/load-trends-ssr";
 import { SummaryShareDialog } from "@/components/trends/summary-share-dialog";
+import { track } from "@/lib/analytics";
 import { resolveLocale, useT } from "@/lib/i18n";
 import { buildSeo } from "@/lib/seo";
 import { isSeoTopicId } from "@/lib/topic-seo";
@@ -135,6 +136,15 @@ function DailyBoard() {
 		boardQuery(topic, day, lang, edition).options
 	);
 	const [sharing, setSharing] = useState(false);
+	// A first-paint activation is already reflected in the native disclosure.
+	// Consume it once, whether the ref attaches first or the toggle arrives first.
+	const adoptShare = useCallback((details: HTMLDetailsElement | null) => {
+		if (details?.open) {
+			details.open = false;
+			setSharing(true);
+			track("open_share", undefined, { link_area: "header" });
+		}
+	}, []);
 	const t = useT();
 	return (
 		<main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
@@ -152,13 +162,24 @@ function DailyBoard() {
 					<time dateTime={day}>{data?.dateLabel ?? day}</time>
 				</div>
 				{data && (
-					<button
-						className="border px-3 py-1"
-						onClick={() => setSharing(true)}
-						type="button"
+					<details
+						className="relative"
+						onToggle={(event) => adoptShare(event.currentTarget)}
+						ref={adoptShare}
+						suppressHydrationWarning
 					>
-						{t("summary.share")}
-					</button>
+						<summary className="cursor-pointer list-none border px-3 py-1 [&::-webkit-details-marker]:hidden">
+							{t("summary.share")}
+						</summary>
+						<a
+							className="absolute end-0 z-10 mt-1 whitespace-nowrap border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-[var(--accent-blue)] underline"
+							href={data.images.qr}
+							rel="noopener noreferrer"
+							target="_blank"
+						>
+							{t("share.title")}
+						</a>
+					</details>
 				)}
 			</header>
 			{data && (

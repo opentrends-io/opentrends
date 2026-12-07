@@ -9,12 +9,11 @@ import {
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
 import { lazy, Suspense } from "react";
-
+import { Analytics } from "@/components/analytics";
 import {
 	GITHUB_REPOSITORY_URL,
 	type GitHubRepositoryStats,
 } from "@/functions/get-github-repository-stats";
-import { AHREFS_ANALYTICS, GA_LOADER } from "@/lib/analytics";
 import { HTML_LANG, isLocale, useLocale } from "@/lib/i18n";
 import { buildSeo } from "@/lib/seo";
 import type { orpc } from "@/utils/orpc";
@@ -98,25 +97,6 @@ function RootDocument() {
 					}}
 					type="application/ld+json"
 				/>
-				{GA_LOADER ? (
-					<script
-						data-events="on"
-						data-ga-id={GA_LOADER.id}
-						data-hosts={GA_LOADER.hosts}
-						data-max-commands={GA_LOADER.maxCommands}
-						data-paths="full"
-						data-site="opentrends"
-						defer
-						src="/dc-analytics.js"
-					/>
-				) : null}
-				{AHREFS_ANALYTICS ? (
-					<script
-						async
-						data-key={AHREFS_ANALYTICS.key}
-						src={AHREFS_ANALYTICS.src}
-					/>
-				) : null}
 			</head>
 			<body
 				className="bg-[var(--surface-app)] text-foreground"
@@ -129,6 +109,7 @@ function RootDocument() {
 					enableSystem
 				>
 					<div className="flex min-h-svh flex-col">
+						<Analytics />
 						<Header initialGithubStats={githubStats} />
 						<main className="flex min-w-0 flex-1 flex-col">
 							<Outlet />

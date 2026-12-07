@@ -27,6 +27,8 @@ export function ViewSwitch({ localeParam, topicId, view }: ViewSwitchProps) {
 					segmentClassName,
 					(view === "trends" || view === "feed") && segmentActiveClassName
 				)}
+				data-analytics="view_change"
+				data-analytics-choice="sources"
 				params={{ locale: localeParam, topic: topicId ?? "ai" }}
 				to="/{-$locale}/trends/$topic"
 			>
@@ -38,6 +40,8 @@ export function ViewSwitch({ localeParam, topicId, view }: ViewSwitchProps) {
 						segmentClassName,
 						view === "events" && segmentActiveClassName
 					)}
+					data-analytics="view_change"
+					data-analytics-choice="events"
 					params={{ locale: localeParam }}
 					search={topicId ? { topic: topicId } : {}}
 					to="/{-$locale}/events"
@@ -51,6 +55,8 @@ export function ViewSwitch({ localeParam, topicId, view }: ViewSwitchProps) {
 						segmentClassName,
 						view === "calendar" && segmentActiveClassName
 					)}
+					data-analytics="view_change"
+					data-analytics-choice="calendar"
 					params={{ locale: localeParam }}
 					search={{ topic: topicId ?? "ai" }}
 					to="/{-$locale}/calendar"

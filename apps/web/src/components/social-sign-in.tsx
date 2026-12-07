@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-
 import { GitHubMark, GoogleMark } from "@/components/brand-marks";
+import { loginFinished, loginStarted } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { localePathParam, useLocale, useT } from "@/lib/i18n";
 
@@ -59,12 +59,20 @@ export function SocialSignIn() {
 				window.location.origin,
 				localeParam
 			);
-			const result = await authClient.signIn.social({ provider, callbackURL });
+			const measuring = loginStarted(provider);
+			const result = await authClient.signIn.social({
+				provider,
+				callbackURL: measuring
+					? `${callbackURL}#ot-login-${provider}`
+					: callbackURL,
+			});
 			if (result.error) {
+				loginFinished(false, provider);
 				toast.error(result.error.message ?? t("sign.socialError"));
 				setPendingProvider(undefined);
 			}
 		} catch {
+			loginFinished(false, provider);
 			toast.error(t("sign.socialError"));
 			setPendingProvider(undefined);
 		}
