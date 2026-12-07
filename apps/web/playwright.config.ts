@@ -7,6 +7,7 @@ export default defineConfig({
 	testMatch: [
 		"**/*.@(spec|test).?(c|m)[jt]s?(x)",
 		"**/mobile-navigation.e2e.ts",
+		"**/daily-share.e2e.ts",
 	],
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
