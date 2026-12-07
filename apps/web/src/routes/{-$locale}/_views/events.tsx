@@ -18,11 +18,16 @@ import { buildSeo } from "@/lib/seo";
 const MIN_STORY_PAGES_FOR_INDEX = 3;
 
 interface EventsSearch {
+	story?: string;
 	topic?: string;
 }
 
 function validateEventsSearch(search: Record<string, unknown>): EventsSearch {
 	return {
+		story:
+			typeof search.story === "string" && search.story.length <= 128
+				? search.story
+				: undefined,
 		topic: typeof search.topic === "string" ? search.topic : undefined,
 	};
 }
@@ -74,5 +79,18 @@ export const Route = createFileRoute("/{-$locale}/_views/events")({
 
 function EventsComponent() {
 	const search = Route.useSearch();
-	return <EventFeedPage selectedTopic={search.topic} />;
+	const navigate = Route.useNavigate();
+	return (
+		<EventFeedPage
+			onSelectStory={(story) =>
+				navigate({
+					search: (prev) => ({ ...prev, story }),
+					resetScroll: false,
+					replace: !story,
+				})
+			}
+			selectedStory={search.story}
+			selectedTopic={search.topic}
+		/>
+	);
 }

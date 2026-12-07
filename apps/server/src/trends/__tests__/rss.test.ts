@@ -246,6 +246,7 @@ describe("createRssAdapter", () => {
     <item>
       <title>Kimi K3 arrives on Bedrock - Unite.AI</title>
       <link>https://news.google.com/rss/articles/a</link>
+      <source url="https://example.com">Example Publisher</source>
     </item>
     <item>
       <title> - Kimi API 开放平台</title>
@@ -269,6 +270,7 @@ describe("createRssAdapter", () => {
 			sourceId: "kimi",
 			signal: new AbortController().signal,
 		});
+		expect(items[0]?.publisher).toBe("Example Publisher");
 		expect(items.map((item) => item.title)).toEqual([
 			"Kimi K3 arrives on Bedrock",
 		]);

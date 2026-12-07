@@ -70,6 +70,24 @@ test.describe("summary recovery", () => {
 		});
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.clock.runFor(32);
+		await body.locator("[data-streamdown=link]").first().click();
+		const sourcePopup = page.locator("[data-citation-popover-popup]");
+		const summaryLabel = sourcePopup.getByText("摘要", { exact: true });
+		await expect(summaryLabel).toBeVisible();
+		expect(
+			await summaryLabel.evaluate((node) => {
+				const rect = node.getBoundingClientRect();
+				return [rect.left + 1, rect.right - 1].every((x) =>
+					node.contains(
+						document.elementFromPoint(x, rect.top + rect.height / 2)
+					)
+				);
+			})
+		).toBe(true);
+		await sourcePopup.screenshot({
+			path: testInfo.outputPath("citation-mobile.png"),
+		});
+		await page.keyboard.press("Escape");
 		await expect(page.locator("main")).toHaveCount(1);
 		const controls = await page.locator("fieldset").boundingBox();
 		const notice = await page.getByRole("status").boundingBox();
@@ -164,3 +182,68 @@ test.describe("summary recovery", () => {
 		expect(oldCalls).toBe(1);
 	});
 });
+
+const TODAY_TITLE = /今日|Today/;
+const TWO_SOURCES = /2\s*(sources|个来源)/;
+const THREE_SOURCES = /3\s*(sources|个来源)/;
+for (const lang of ["zh", "en"]) {
+	test(`published digest switches windows and shows saved evidence in ${lang}`, async ({
+		page,
+	}) => {
+		let releaseWeek: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => {
+			releaseWeek = resolve;
+		});
+		await page.route(summaryEndpoint, async (route) => {
+			const windowKey =
+				new URL(route.request().url()).searchParams.get("window") ?? "today";
+			const count = ["today", "week", "month"].indexOf(windowKey) + 1;
+			const citations = Array.from({ length: count }, (_, i) => ({
+				n: i + 1,
+				source: `Outlet ${i + 1}`,
+				title: `Source title ${i + 1}`,
+				publishedAt: "2026-12-04T01:23:00Z",
+				url: `https://outlet.example/${i + 1}`,
+			}));
+			if (windowKey === "week") {
+				await gate;
+			}
+			await route.fulfill({
+				status: 200,
+				headers: { "X-Trends-Summary-Origin": "cache" },
+				body: `${JSON.stringify({ citations })}\n1. **${windowKey} digest** — Evidence ${citations.map((c) => `[${c.n}]`).join("")}`,
+			});
+		});
+		await page.goto(`${fixture}?topic=ai&lang=${lang}`);
+		const body = page.getByTestId("trends-summary-body");
+		await expect(body).toContainText("today digest");
+		const header = page.locator("h1").locator("..");
+		await expect(page.locator("h1")).toContainText(
+			lang === "zh" ? "今日" : "Today"
+		);
+		await page.locator('[data-analytics-choice="week"]').click();
+		await expect(header).toContainText(
+			lang === "zh" ? "正在加载摘要" : "Loading digest"
+		);
+		await expect(page.locator("[aria-busy] li")).toHaveCount(0);
+		await expect(page.locator("h1")).not.toContainText(TODAY_TITLE);
+		releaseWeek?.();
+		await expect(body).toContainText("week digest");
+		await expect(header).toContainText(TWO_SOURCES);
+		const firstChip = body.locator("[data-streamdown=link]").first();
+		await firstChip.click();
+		const popover = page.locator("[data-citation-popover-popup]");
+		await expect(popover).toContainText("Source title 1");
+		await expect(popover.locator("..")).toHaveCSS("z-index", "81");
+		await expect(popover).toContainText("Outlet 1");
+		await expect(popover.locator("time")).toHaveAttribute(
+			"datetime",
+			"2026-12-04T01:23:00.000Z"
+		);
+		await page.keyboard.press("Escape");
+		await page.locator('[data-analytics-choice="month"]').click();
+		await expect(body).toContainText("month digest");
+		await expect(header).toContainText(THREE_SOURCES);
+		await expect(page.locator("h1")).not.toContainText(TODAY_TITLE);
+	});
+}

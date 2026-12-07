@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { runWithServerEnv } from "@opentrends/env/server";
 
 import { parseTopStoriesQuery, storiesRoutes } from "../../routes/stories";
-import { getEventFeed } from "../services/event-feed";
+import { getEventDetail, getEventFeed } from "../services/event-feed";
 import { getTopStories } from "../services/top-stories";
 import {
 	collapseThreads,
@@ -39,6 +39,7 @@ interface FixtureEvent {
 	url: string;
 }
 
+const WRONG_HUANG_OUTLETS = /cloudflare|uncrustables|clearance/;
 const NOW = Date.parse(fixture.capturedAt);
 const HOUR = 3_600_000;
 const events = fixture.events as FixtureEvent[];
@@ -345,6 +346,27 @@ describe("production snapshot (2026-12-05)", () => {
 		.map(toCandidate);
 	const ranked = rank(candidates);
 
+	it("excludes unrelated archived articles before counting publishers and matching duplicate URLs", () => {
+		const candidate = candidates.find((c) => c.eventId === "event-68b5f85a");
+		if (!candidate?.primaryUrl) {
+			throw new Error("missing production fixture");
+		}
+		const [story] = rank([candidate]);
+		expect(story?.outlets.map((o) => o.url)).toContain(candidate.primaryUrl);
+		expect(story?.outlets.some((o) => o.url.includes("trumps-hands-off"))).toBe(
+			true
+		);
+		expect(story?.outlets.some((o) => WRONG_HUANG_OUTLETS.test(o.url))).toBe(
+			false
+		);
+		expect(story?.publisherCount).toBe(story?.outlets.length);
+		expect(oneLine(candidate.summary)).toStartWith(
+			"President Donald Trump is sticking"
+		);
+		expect(oneLine("新品发布。#欢迎关注爱范儿官方微信公众号获取更多新闻")).toBe(
+			"新品发布。"
+		);
+	});
 	it("fixes what the blind tests found: order, staleness and duplicates", () => {
 		const top = ranked.slice(0, 10);
 		// Sorted by score, most important first.
@@ -532,6 +554,13 @@ describe("getTopStories against the stored events", () => {
 		expect(JSON.stringify(result).length).toBeLessThan(20_000);
 	});
 
+	it("uses the same accepted links in the event detail and the outlet count", async () => {
+		const detail = await withDatabase(() => getEventDetail("event-95aee5a1"));
+		expect(detail?.sourceItems.length).toBeGreaterThan(0);
+		expect(
+			detail?.sourceItems.every((report) => !report.title.includes("revenue"))
+		).toBe(true);
+	});
 	it("filters by publisher count and topic", async () => {
 		const several = await withDatabase(() =>
 			getTopStories({ lang: "en", minSources: 2, now: NOW, window: "7d" })

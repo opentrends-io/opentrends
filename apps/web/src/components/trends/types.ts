@@ -169,7 +169,13 @@ export interface EventDetailData {
 }
 
 export interface ArchivedDigestCitation {
+	fetchedAt?: string;
+	localizedTitle?: string;
 	n: number;
+	publishedAt?: string;
+	source?: string;
+	sourceId?: string;
+	title?: string;
 	topic?: string;
 	url: string;
 }

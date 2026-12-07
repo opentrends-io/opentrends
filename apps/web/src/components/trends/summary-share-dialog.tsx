@@ -17,12 +17,16 @@ import {
 } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/seo";
 
-import type { DigestEntry } from "./share-image";
+import type { DigestEntry, PosterVariant } from "./share-image";
 
 export type ShareWindow = "today" | "week" | "month";
 
 interface SummaryShareDialogProps {
+	date?: string;
+	editorial?: boolean;
 	entries: DigestEntry[];
+	imageUrls?: Record<PosterVariant, string>;
+	landingPath?: string;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 	summaryWindow: ShareWindow;
@@ -62,6 +66,10 @@ function canCopyImages(): boolean {
 
 export function SummaryShareDialog({
 	entries,
+	date,
+	imageUrls,
+	landingPath,
+	editorial,
 	onOpenChange,
 	open,
 	summaryWindow,
@@ -72,12 +80,16 @@ export function SummaryShareDialog({
 	const t = useT();
 	const [state, setState] = useState<ShareState>({ status: "rendering" });
 	const [copied, setCopied] = useState(false);
+	const [variant, setVariant] = useState<PosterVariant>("qr");
 
 	const topicKey = `topic.${topicId}` as TranslationKey;
 	const translatedTopic = t(topicKey);
 	const topicLabel =
 		translatedTopic === topicKey ? topicTitle : translatedTopic;
-	const heading = t(HEADING_KEYS[summaryWindow]);
+	const heading =
+		editorial && summaryWindow === "today"
+			? t("summary.aiDigest")
+			: t(HEADING_KEYS[summaryWindow]);
 	const scanHint = t("share.scanHint");
 	const slogan = t("share.slogan");
 
@@ -93,22 +105,42 @@ export function SummaryShareDialog({
 			let objectUrl: string | null = null;
 			setState({ status: "rendering" });
 
-			const pageUrl = buildShareUrl(topicId, locale);
-			import("./share-image")
-				.then(({ renderShareImage }) =>
-					renderShareImage({
-						dateLabel: new Intl.DateTimeFormat(locale, {
-							dateStyle: "long",
-						}).format(new Date()),
-						entries,
-						heading,
-						scanHint,
-						slogan,
-						topicLabel,
-						url: `${pageUrl}?utm_source=share_image&utm_medium=qr`,
-						urlLabel: SITE_LABEL,
+			const pageUrl = landingPath
+				? new URL(landingPath, SITE_URL || window.location.origin).href
+				: buildShareUrl(topicId, locale);
+			const controller = new AbortController();
+			const blobPromise = imageUrls
+				? fetch(imageUrls[variant], {
+						signal: controller.signal,
+						credentials: "omit",
+					}).then((response) => {
+						if (
+							!(
+								response.ok &&
+								response.headers.get("Content-Type")?.startsWith("image/png")
+							)
+						) {
+							throw new Error("Poster unavailable");
+						}
+						return response.blob();
 					})
-				)
+				: import("./share-image").then(({ renderShareImage }) =>
+						renderShareImage({
+							dateLabel: new Intl.DateTimeFormat(locale, {
+								dateStyle: "long",
+								timeZone: date ? "UTC" : "Asia/Shanghai",
+							}).format(date ? new Date(`${date}T12:00:00Z`) : new Date()),
+							entries,
+							heading,
+							scanHint,
+							slogan,
+							topicLabel,
+							url: `${pageUrl}?utm_source=share_image&utm_medium=qr`,
+							urlLabel: SITE_LABEL,
+							variant,
+						})
+					);
+			blobPromise
 				.then((blob) => {
 					if (cancelled) {
 						return;
@@ -124,12 +156,25 @@ export function SummaryShareDialog({
 
 			return () => {
 				cancelled = true;
+				controller.abort();
 				if (objectUrl) {
 					URL.revokeObjectURL(objectUrl);
 				}
 			};
 		},
-		[entries, heading, locale, scanHint, slogan, topicId, topicLabel]
+		[
+			date,
+			entries,
+			heading,
+			imageUrls,
+			landingPath,
+			locale,
+			scanHint,
+			slogan,
+			topicId,
+			topicLabel,
+			variant,
+		]
 	);
 
 	const handleCopy = async () => {
@@ -147,7 +192,7 @@ export function SummaryShareDialog({
 		}
 	};
 
-	const fileName = `opentrends-${topicId}-${new Date().toISOString().slice(0, 10)}.png`;
+	const fileName = `opentrends-${topicId}-${date ?? new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)}-${locale}-${variant}.png`;
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
@@ -155,6 +200,30 @@ export function SummaryShareDialog({
 				<DialogHeader>
 					<DialogTitle>{t("share.title")}</DialogTitle>
 				</DialogHeader>
+				<div className="flex flex-wrap gap-1 px-3 pt-2">
+					{(["qr", "url", "brand"] as const).map((option) => (
+						<Button
+							aria-pressed={variant === option}
+							key={option}
+							onClick={() => {
+								setCopied(false);
+								setVariant(option);
+							}}
+							size="sm"
+							variant={variant === option ? "default" : "outline"}
+						>
+							{t(
+								(
+									{
+										qr: "share.variantQr",
+										url: "share.variantUrl",
+										brand: "share.variantBrand",
+									} as const
+								)[option]
+							)}
+						</Button>
+					))}
+				</div>
 				<div
 					className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-sidebar)] p-3"
 					ref={previewRef}

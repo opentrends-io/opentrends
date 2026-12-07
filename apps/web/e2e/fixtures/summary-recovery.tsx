@@ -15,8 +15,9 @@ import type {
 } from "../../src/components/trends/types";
 import "../../src/index.css";
 
-const seeded =
-	new URLSearchParams(window.location.search).get("seed") !== "none";
+const fixtureParams = new URLSearchParams(window.location.search);
+const seeded = fixtureParams.get("seed") !== "none";
+const initialTopic = fixtureParams.get("topic") ?? "mine";
 const entries = Array.from({ length: 8 }, (_, index) => ({
 	n: index + 1,
 	takeaway: `已有摘要 ${index + 1}`,
@@ -50,6 +51,7 @@ const originalPage: TrendsPageData = {
 							id: "1",
 							sourceId: "hackernews",
 							title: "测试报道",
+							description: "这是一段报道摘要。",
 							url: "https://example.test/article",
 							fetchedAt: 0,
 						},
@@ -63,7 +65,7 @@ const originalPage: TrendsPageData = {
 function Fixture() {
 	const [collapsed, setCollapsed] = useState(false);
 	const [page, setPage] = useState(originalPage);
-	const [topic, setTopic] = useState("mine");
+	const [topic, setTopic] = useState(initialTopic);
 	return (
 		<main>
 			<nav aria-label="测试控制" className="flex gap-4 p-4">
@@ -79,7 +81,9 @@ function Fixture() {
 			</nav>
 			<TrendsSummary
 				collapsed={collapsed}
-				initialDigest={seeded && topic === "mine" ? initialDigest : undefined}
+				initialDigest={
+					seeded && topic === initialTopic ? initialDigest : undefined
+				}
 				onCollapsedChange={setCollapsed}
 				page={page}
 				topicId={topic}
@@ -96,7 +100,9 @@ const localeRoute = createRoute({
 });
 const router = createRouter({
 	routeTree: rootRoute.addChildren([localeRoute]),
-	history: createMemoryHistory({ initialEntries: ["/zh"] }),
+	history: createMemoryHistory({
+		initialEntries: [fixtureParams.get("lang") === "en" ? "/en" : "/zh"],
+	}),
 });
 const root = document.getElementById("root");
 if (!root) {

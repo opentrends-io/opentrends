@@ -199,9 +199,10 @@ describe("digest candidate layout", () => {
 			.filter((line) => line.startsWith("["));
 		expect(lines).toHaveLength(2);
 		expect(lines[0]).toStartWith("[1] [Anthropic Research, official]");
-		expect(lines[0]).toEndWith(
-			"{4 outlets; also [2] TechCrunch AI, [3] The Decoder}"
+		expect(lines[0]).toContain(
+			`also [2] TechCrunch AI: ${arranged[1]?.item.title}`
 		);
+		expect(lines[0]).toContain(`[3] The Decoder: ${arranged[2]?.item.title}`);
 		expect(lines[1]).toStartWith("[4] [The Verge AI]");
 	});
 
@@ -464,4 +465,41 @@ describe("story hint queries", () => {
 			expect(params).toBeLessThanOrEqual(90);
 		}
 	});
+});
+
+test("a valid Engadget number is not supporting evidence for the OpenAI network report", async () => {
+	setServerEnv();
+	const { corroboratingCitations } = await import(
+		"../services/digest-candidates"
+	);
+	const { enforceDigestCitations } = await import("../services/digest-json");
+	const entries = [
+		cite(
+			7,
+			"the-decoder",
+			"The Decoder",
+			"OpenAI breaks simulated networks with an unreleased model"
+		),
+		cite(
+			32,
+			"engadget",
+			"Engadget",
+			"YouTube cuts off AI music from subscription revenue"
+		),
+		cite(
+			9,
+			"reuters",
+			"Reuters",
+			"OpenAI tests simulated networks with a frontier model"
+		),
+	].map((e) => ({ ...e, story: { lead: 7, outlets: 3 } }));
+	const markdown =
+		"1. **OpenAI tests network security** [7][32][9]\n2. AI music revenue changes [32]\n3. Further reporting [9]";
+	expect(
+		enforceDigestCitations(
+			markdown,
+			entries.map((e) => ({ n: e.n, url: e.item.url })),
+			corroboratingCitations(entries)
+		)?.text
+	).toContain("network security** [7][9]\n");
 });

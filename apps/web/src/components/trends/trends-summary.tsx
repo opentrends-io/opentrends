@@ -26,13 +26,15 @@ import {
 	useLocale,
 	useT,
 } from "@/lib/i18n";
-import { topicSeo } from "@/lib/topic-seo";
+import { isSeoTopicId, topicSeo } from "@/lib/topic-seo";
 
+import { CitationLinkPopover } from "./citation-link-popover";
 import {
-	CitationLinkPopover,
-	type CitationMeta,
 	type CitationMetaMap,
-} from "./citation-link-popover";
+	citedCoverage,
+	type FeedCitationMeta,
+	readCitationMap,
+} from "./digest-citation";
 import {
 	countDigestLines,
 	DIGEST_FOLD,
@@ -45,13 +47,15 @@ import {
 } from "./digest-fold";
 import { FOLLOWED_TOPIC_ID } from "./followed-sources";
 import { parseDigest } from "./share-image";
-import { SourceLogoStack, type SourceLogoStackItem } from "./source-favicon";
+import { SourceLogoStack } from "./source-favicon";
 import { requestSummary } from "./summary-request";
 import { SummaryShareDialog } from "./summary-share-dialog";
 import { topicDigestHref } from "./topic-digest-href";
 import type {
 	ArchivedDigestEntry,
 	DigestJsonData,
+	NewsItem,
+	SourceCardData,
 	TrendsPageData,
 } from "./types";
 
@@ -95,7 +99,7 @@ const SUMMARY_WINDOW_LABELS = {
 	month: "summary.windowMonth",
 } as const;
 
-import type { Citation, CitationMap } from "./digest-fold";
+import type { CitationMap } from "./digest-fold";
 
 interface StreamHandlers {
 	isCancelled: () => boolean;
@@ -123,10 +127,12 @@ const LINE_LEAD_RE = /^\*\*(.+?)\*\*\s*(?:[—–-]+\s*)?(.*)$/;
 const BOLD_MARKS_RE = /\*\*/g;
 
 function DigestLineBody({
+	onOpen,
 	body,
 	citations,
 }: {
 	body: string;
+	onOpen: (anchor: HTMLElement) => void;
 	citations: CitationMap;
 }) {
 	const numbers = [...body.matchAll(CITATION_RE)].map((match) =>
@@ -136,18 +142,35 @@ function DigestLineBody({
 	const lead = LINE_LEAD_RE.exec(plain);
 	const takeaway = lead?.[1] ?? plain.replace(BOLD_MARKS_RE, "");
 	const reason = lead ? lead[2]?.trim() : "";
+	const sourceUrl = numbers
+		.map((n) => citations.get(n)?.url)
+		.find(
+			(url) => url && (url.startsWith("https://") || url.startsWith("http://"))
+		);
 	return (
 		<>
-			<span className="font-semibold">{takeaway}</span>
+			{sourceUrl ? (
+				<a
+					className="font-semibold hover:underline"
+					href={sourceUrl}
+					rel="noopener noreferrer"
+					target="_blank"
+				>
+					{takeaway}
+				</a>
+			) : (
+				<span className="font-semibold">{takeaway}</span>
+			)}
 			{reason ? ` — ${reason}` : null}{" "}
 			{numbers.map((n) => {
 				const url = citations.get(n)?.url;
 				return url ? (
 					<button
+						aria-haspopup="dialog"
 						data-analytics="open_citation"
 						data-streamdown="link"
 						key={n}
-						onClick={() => window.open(url, "_blank", "noopener")}
+						onClick={(event) => onOpen(event.currentTarget)}
 						type="button"
 					>
 						<sup>{n}</sup>
@@ -185,43 +208,7 @@ const DEFAULT_TAG_CLASS =
 function citationsFromEntries(
 	entries: readonly ArchivedDigestEntry[]
 ): CitationMap {
-	const map = new Map<number, Citation>();
-	for (const entry of entries) {
-		for (const citation of entry.citations) {
-			if (!map.has(citation.n)) {
-				map.set(
-					citation.n,
-					citation.topic
-						? { topic: citation.topic, url: citation.url }
-						: { url: citation.url }
-				);
-			}
-		}
-	}
-	return map;
-}
-
-function toCitationMap(parsed: unknown): CitationMap {
-	const map = new Map<number, Citation>();
-	if (!Array.isArray(parsed)) {
-		return map;
-	}
-	for (const entry of parsed) {
-		if (
-			entry &&
-			typeof entry === "object" &&
-			typeof (entry as { n?: unknown }).n === "number" &&
-			typeof (entry as { url?: unknown }).url === "string"
-		) {
-			const { n, topic, url } = entry as {
-				n: number;
-				topic?: unknown;
-				url: string;
-			};
-			map.set(n, typeof topic === "string" ? { topic, url } : { url });
-		}
-	}
-	return map;
+	return readCitationMap(entries.flatMap((entry) => entry.citations));
 }
 
 function parseCitationsHeader(value: string | null): CitationMap {
@@ -229,7 +216,7 @@ function parseCitationsHeader(value: string | null): CitationMap {
 		return new Map();
 	}
 	try {
-		return toCitationMap(JSON.parse(decodeURIComponent(value)));
+		return readCitationMap(JSON.parse(decodeURIComponent(value)));
 	} catch {
 		return new Map();
 	}
@@ -261,7 +248,7 @@ function splitCitationPreamble(buffer: string): SummaryBody | null {
 			citations?: unknown;
 		};
 		return {
-			citations: toCitationMap(parsed.citations),
+			citations: readCitationMap(parsed.citations),
 			text: body.slice(newline + 1),
 		};
 	} catch {
@@ -385,53 +372,40 @@ async function streamSummary(
 	}
 }
 
+function feedCitationMeta(
+	source: SourceCardData,
+	item: NewsItem
+): FeedCitationMeta {
+	const translated = Boolean(
+		item.original && item.translation?.state === "ready"
+	);
+	const date = item.publishedAt == null ? null : new Date(item.publishedAt);
+	return {
+		title: translated ? item.title : (item.original?.title ?? item.title),
+		original: !translated,
+		originalTitle: item.original?.title,
+		sourceId: source.sourceId,
+		sourceTitle: source.title,
+		homeUrl: source.homeUrl,
+		publishedAt:
+			date && Number.isFinite(date.getTime()) ? date.toISOString() : undefined,
+		description: item.description,
+	};
+}
+
 function buildMetadataMap(page: TrendsPageData): CitationMetaMap {
-	const map = new Map<string, CitationMeta>();
+	const map = new Map<string, FeedCitationMeta>();
 	for (const section of page.sections) {
 		for (const source of section.sources) {
 			for (const item of source.items) {
 				if (!item.url || map.has(item.url)) {
 					continue;
 				}
-				map.set(item.url, {
-					title: item.title,
-					description: item.description,
-					sourceTitle: source.title,
-					homeUrl: source.homeUrl,
-				});
+				map.set(item.url, feedCitationMeta(source, item));
 			}
 		}
 	}
 	return map;
-}
-
-interface SummaryStats {
-	items: number;
-	logoSources: SourceLogoStackItem[];
-	sources: number;
-}
-
-function computeSummaryStats(page: TrendsPageData): SummaryStats {
-	const sourceIds = new Set<string>();
-	const logoSources: SourceLogoStackItem[] = [];
-	let items = 0;
-	for (const section of page.sections) {
-		for (const source of section.sources) {
-			if (!sourceIds.has(source.sourceId)) {
-				sourceIds.add(source.sourceId);
-				logoSources.push({
-					homeUrl: source.homeUrl,
-					id: source.sourceId,
-					label: source.title,
-				});
-			}
-			// A server-rendered preview card counts its full queue.
-			items += source.itemsDeferred
-				? (source.itemCount ?? source.items.length)
-				: source.items.length;
-		}
-	}
-	return { sources: sourceIds.size, items, logoSources };
 }
 
 interface SummaryBodyProps {
@@ -478,6 +452,7 @@ function summaryNotice(
 // The finished digest, one entry per line. When folded, the lines past the
 // fold are still rendered, so they are in the HTML, but hidden.
 function DigestList({
+	onOpen,
 	citations,
 	contentKey,
 	folded,
@@ -487,6 +462,7 @@ function DigestList({
 	topicHref,
 }: {
 	citations: CitationMap;
+	onOpen: (anchor: HTMLElement) => void;
 	contentKey: string;
 	folded: boolean;
 	lines: DigestLine[];
@@ -515,7 +491,11 @@ function DigestList({
 									{t(`topic.${line.topic}` as TranslationKey)}
 								</a>
 							) : null}
-							<DigestLineBody body={line.body} citations={citations} />
+							<DigestLineBody
+								body={line.body}
+								citations={citations}
+								onOpen={onOpen}
+							/>
 						</span>
 					</li>
 				) : (
@@ -567,7 +547,7 @@ function SummaryBody({
 	// so the user can move the cursor between the two).
 	const [hoverState, setHoverState] = useState<{
 		anchor: HTMLElement;
-		url: string;
+		n: number;
 	} | null>(null);
 	const closeTimerRef = useRef<number | null>(null);
 	const measureRef = useCallback(
@@ -593,16 +573,8 @@ function SummaryBody({
 		}, 150);
 	}, [cancelClose]);
 
-	const handlePointerOver = useCallback(
-		(event: React.PointerEvent<HTMLDivElement>) => {
-			const target = event.target;
-			if (!(target instanceof Element)) {
-				return;
-			}
-			const button = target.closest<HTMLElement>('[data-streamdown="link"]');
-			if (!button) {
-				return;
-			}
+	const openCitation = useCallback(
+		(button: HTMLElement) => {
 			const n = Number.parseInt(button.textContent ?? "", 10);
 			if (!Number.isFinite(n)) {
 				return;
@@ -613,14 +585,21 @@ function SummaryBody({
 			}
 			cancelClose();
 			setHoverState((prev) =>
-				prev?.anchor === button && prev.url === url
-					? prev
-					: { anchor: button, url }
+				prev?.anchor === button && prev.n === n ? prev : { anchor: button, n }
 			);
 		},
 		[citations, cancelClose]
 	);
 
+	const handlePointerOver = (event: React.PointerEvent<HTMLDivElement>) => {
+		const button =
+			event.target instanceof Element
+				? event.target.closest<HTMLElement>('[data-streamdown="link"]')
+				: null;
+		if (button) {
+			openCitation(button);
+		}
+	};
 	const handlePointerOut = useCallback(
 		(event: React.PointerEvent<HTMLDivElement>) => {
 			const related = event.relatedTarget;
@@ -654,6 +633,7 @@ function SummaryBody({
 							contentKey={contentKey}
 							folded={folded}
 							lines={lines}
+							onOpen={openCitation}
 							showTopicTags={showTopicTags}
 							t={t}
 							topicHref={topicHref}
@@ -684,10 +664,11 @@ function SummaryBody({
 				{hoverState ? (
 					<CitationLinkPopover
 						anchor={hoverState.anchor}
+						citation={citations.get(hoverState.n)}
 						metadata={metadata}
+						onDismiss={() => setHoverState(null)}
 						onPointerEnter={cancelClose}
 						onPointerLeave={scheduleClose}
-						url={hoverState.url}
 					/>
 				) : null}
 			</div>
@@ -719,22 +700,19 @@ function DigestSkeleton({ rows }: { rows: number }) {
 		return null;
 	}
 	return (
-		<ol aria-busy className="space-y-1">
+		<div aria-hidden="true" className="space-y-1">
 			{Array.from({ length: rows }, (_, index) => (
-				<li
+				<div
 					className="flex h-[23px] items-center gap-2"
 					// biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
 					key={index}
 				>
-					<span className="w-4 text-right text-[13px] text-[var(--text-muted)] tabular-nums">
-						{index + 1}.
-					</span>
 					<span
 						className={`h-3 animate-pulse bg-[var(--state-hover-subtle)] ${SKELETON_WIDTHS[index % SKELETON_WIDTHS.length]}`}
 					/>
-				</li>
+				</div>
 			))}
-		</ol>
+		</div>
 	);
 }
 
@@ -797,6 +775,43 @@ function SummaryRecoveryNotice({
 	);
 }
 
+function hasPublicBoard(locale: Locale, topicId: string) {
+	return (locale === "en" || locale === "zh") && isSeoTopicId(topicId);
+}
+function DigestPeriod({
+	locale,
+	topicId,
+	summaryWindow,
+	t,
+}: {
+	locale: Locale;
+	topicId: string;
+	summaryWindow: SummaryWindow;
+	t: Translator;
+}) {
+	const hasDailyBoard = hasPublicBoard(locale, topicId);
+	return (
+		<>
+			{" "}
+			<span className="text-[12px] text-[var(--text-primary)]">
+				·{" "}
+				{t(
+					hasDailyBoard && summaryWindow === "today"
+						? "summary.aiDigest"
+						: WINDOW_HEADING_KEYS[summaryWindow]
+				)}
+			</span>
+			{hasDailyBoard && (
+				<a
+					className="text-[var(--accent-blue)] hover:underline"
+					href={`/${locale}/daily/${encodeURIComponent(topicId)}/today`}
+				>
+					{t("summary.dailyBoard")} →
+				</a>
+			)}
+		</>
+	);
+}
 export function TrendsSummary({
 	collapsed,
 	initialDigest,
@@ -823,7 +838,10 @@ export function TrendsSummary({
 	const [summaryWindow, setSummaryWindow] = useState<SummaryWindow>("today");
 	const [retryNonce, setRetryNonce] = useState(0);
 	const metadata = useMemo(() => buildMetadataMap(page), [page]);
-	const stats = useMemo(() => computeSummaryStats(page), [page]);
+	const stats = useMemo(
+		() => citedCoverage(text, citations, metadata),
+		[text, citations, metadata]
+	);
 	// The followed page carries the reader's list; the digest needs it too.
 	const followedIds = useMemo(
 		() =>
@@ -849,8 +867,11 @@ export function TrendsSummary({
 	// ("AI 资讯今日热点"), and the period.
 	const subject =
 		title ??
-		topicSeo(topicId, locale, translatedTopic)?.title ??
+		(summaryWindow === "today"
+			? topicSeo(topicId, locale, translatedTopic)?.title
+			: undefined) ??
 		(translatedTopic === topicKey ? page.title : translatedTopic);
+	const hasDailyBoard = hasPublicBoard(locale, topicId);
 	const showTopicTags = shouldShowDigestTopicTags(topicId);
 	const [shareOpen, setShareOpen] = useState(false);
 	// Five lines are a glance; the rest are a click away, and the choice
@@ -1020,7 +1041,7 @@ export function TrendsSummary({
 	if (status === "pending") {
 		activityLabel = t("summary.preparing");
 	} else if (status === "loading") {
-		activityLabel = t("summary.thinking");
+		activityLabel = t("summary.loading");
 	}
 
 	return (
@@ -1032,34 +1053,41 @@ export function TrendsSummary({
 		>
 			<div className="flex min-w-0 flex-1 items-start gap-3">
 				<div className="min-w-0 flex-1">
-					<div className="flex min-h-10 flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+					<div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[11px] text-[var(--text-secondary)] sm:gap-2 sm:py-0">
 						<TitleTag className="m-0 font-normal text-[12px] text-[var(--text-primary)]">
 							{subject}
 						</TitleTag>
-						<span className="text-[12px] text-[var(--text-primary)]">
-							· {t(WINDOW_HEADING_KEYS[summaryWindow])}
-						</span>
-						<span className="hidden sm:inline">·</span>
-						<span className="hidden min-w-0 flex-wrap items-center gap-1.5 tabular-nums sm:inline-flex">
-							<span>{t("summary.synthesizedFrom")}</span>
-							<span className="inline-flex items-center gap-1.5">
-								<span className="font-semibold text-[var(--text-primary)]">
-									{stats.sources}
+						<DigestPeriod
+							locale={locale}
+							summaryWindow={summaryWindow}
+							t={t}
+							topicId={topicId}
+						/>
+						{stats.items > 0 ? (
+							<>
+								<span className="hidden sm:inline">·</span>
+								<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5 tabular-nums max-sm:basis-full">
+									<span>{t("summary.citedFrom")}</span>
+									<span className="inline-flex items-center gap-1.5">
+										<span className="font-semibold text-[var(--text-primary)]">
+											{stats.sources}
+										</span>
+										<span>{t("summary.sources")}</span>
+										<SourceLogoStack
+											limit={5}
+											showRemaining={false}
+											size="sm"
+											sources={stats.logoSources}
+										/>
+									</span>
+									<span>·</span>
+									<span className="font-semibold text-[var(--text-primary)]">
+										{stats.items}
+									</span>
+									<span>{t("summary.items")}</span>
 								</span>
-								<span>{t("summary.sources")}</span>
-								<SourceLogoStack
-									limit={5}
-									showRemaining={false}
-									size="sm"
-									sources={stats.logoSources}
-								/>
-							</span>
-							<span>·</span>
-							<span className="font-semibold text-[var(--text-primary)]">
-								{stats.items}
-							</span>
-							<span>{t("summary.items")}</span>
-						</span>
+							</>
+						) : null}
 						{status === "loading" ||
 						status === "pending" ||
 						status === "streaming" ? (
@@ -1073,7 +1101,7 @@ export function TrendsSummary({
 						) : null}
 						<fieldset
 							aria-label={t("summary.windowLabel")}
-							className="ml-auto inline-flex items-center gap-0.5"
+							className="inline-flex items-center gap-0.5 max-sm:basis-full sm:ml-auto"
 						>
 							{SUMMARY_WINDOWS.map((option) => (
 								<button
@@ -1121,6 +1149,7 @@ export function TrendsSummary({
 					</div>
 					{shareOpen ? (
 						<SummaryShareDialog
+							editorial={hasDailyBoard}
 							entries={digestEntries}
 							onOpenChange={setShareOpen}
 							open={shareOpen}

@@ -1,6 +1,7 @@
 // Where the daily share list comes from: the ranked top-stories service, so
 // the image, its JSON twin and GET /api/stories/top show the same stories in
 // the same order.
+import { getBriefingStories } from "./daily-ranking";
 import { getEventFeed } from "./event-feed";
 import {
 	cleanShareText,
@@ -9,9 +10,10 @@ import {
 	outletName,
 	type ShareLanguage,
 } from "./share-daily-stories";
-import { getTopStories, type TopStory } from "./top-stories";
+import type { TopStory } from "./top-stories";
 
 export interface DailyShareSource {
+	otherLanguageStories?: DailyShareStory[];
 	stories: DailyShareStory[];
 	/** Some titles are not translated yet; the list should be rebuilt soon. */
 	translationsPending: boolean;
@@ -50,7 +52,9 @@ export function toDailyShareStory(
 		story: {
 			id: story.id,
 			outlets,
-			publishedAt: story.firstSeenAt,
+			publishedAt: story.primarySource.publishedAt,
+			firstSeenAt: story.firstSeenAt,
+			followUp: story.followUp,
 			score: story.score,
 			sourceCount: Math.max(story.sourceCount, outlets.length, 1),
 			sourceName,
@@ -67,20 +71,24 @@ export async function loadDailyShareStories(options: {
 	topic: string;
 	waitUntil?: (promise: Promise<unknown>) => void;
 }): Promise<DailyShareSource> {
-	const top = await getTopStories({
+	const top = await getBriefingStories({
 		lang: options.lang,
 		limit: DAILY_SHARE_MAX_STORIES,
 		now: options.now.getTime(),
 		topics: [options.topic],
 	});
 	const stories: DailyShareStory[] = [];
+	const otherLanguageStories: DailyShareStory[] = [];
+	const otherLang = options.lang === "en" ? "zh" : "en";
 	let translationsPending = false;
 	for (const candidate of top.stories) {
 		const mapped = toDailyShareStory(candidate, options.lang);
-		if (!mapped) {
+		const other = toDailyShareStory(candidate, otherLang);
+		if (!(mapped && other)) {
 			continue;
 		}
 		stories.push(mapped.story);
+		otherLanguageStories.push(other.story);
 		translationsPending ||= !mapped.translated;
 	}
 	if (translationsPending) {
@@ -95,5 +103,5 @@ export async function loadDailyShareStories(options: {
 		}).catch(() => undefined);
 		options.waitUntil?.(queued);
 	}
-	return { stories, translationsPending };
+	return { stories, otherLanguageStories, translationsPending };
 }

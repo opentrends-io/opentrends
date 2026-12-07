@@ -1,5 +1,6 @@
 // Lays out the daily share card (1080×1440) as a satori element tree. Pure:
 // the same tree is rendered on the Worker and by the local sample script.
+
 import qrcode from "qrcode-generator";
 import type { DailyShareStory, ShareLanguage } from "./share-daily-stories";
 
@@ -13,7 +14,7 @@ const NUMBER_WIDTH = 60;
 const TEXT_WIDTH = CONTENT_WIDTH - NUMBER_WIDTH;
 
 /** Bump when the card's look changes, so stored PNGs are drawn again. */
-export const SHARE_CARD_LAYOUT_VERSION = 1;
+export const SHARE_CARD_LAYOUT_VERSION = 3;
 
 export type ShareVariant = "brand" | "qr" | "url";
 export const SHARE_VARIANTS: readonly ShareVariant[] = ["qr", "url", "brand"];
@@ -119,15 +120,22 @@ export function shareSourceForRef(ref: string | undefined): string {
 /** The page a share image points to, tagged so GA4 can tell platforms apart. */
 export function shareLandingUrl(options: {
 	content: string;
+	date?: string;
+	edition?: string;
 	lang: ShareLanguage;
 	source: string;
 	topic: string;
 }): string {
 	const prefix = options.lang === "en" ? "" : `/${options.lang}`;
 	const url = new URL(
-		`${prefix}/trends/${encodeURIComponent(options.topic)}`,
+		options.date
+			? `/${options.lang}/daily/${encodeURIComponent(options.topic)}/${options.date}`
+			: `${prefix}/trends/${encodeURIComponent(options.topic)}`,
 		SHARE_SITE_URL
 	);
+	if (options.edition) {
+		url.searchParams.set("edition", options.edition);
+	}
 	url.searchParams.set("utm_source", options.source);
 	url.searchParams.set("utm_medium", "social");
 	url.searchParams.set("utm_campaign", "daily_digest");
@@ -137,6 +145,11 @@ export function shareLandingUrl(options: {
 
 const TOPIC_LABELS: Record<string, Record<ShareLanguage, string>> = {
 	ai: { en: "AI", zh: "AI" },
+	featured: { en: "Featured", zh: "精选" },
+	programming: { en: "Programming", zh: "编程" },
+	biotech: { en: "Biotech", zh: "生物科技" },
+	embodied: { en: "Robotics", zh: "具身智能" },
+	cn: { en: "Chinese", zh: "中文" },
 	hardware: { en: "Hardware", zh: "硬件" },
 	tech: { en: "Tech", zh: "科技" },
 };
@@ -183,23 +196,16 @@ export function shareCardCopy(options: {
 		return {
 			dateLabel: `${day.getUTCFullYear()}年${day.getUTCMonth() + 1}月${day.getUTCDate()}日 ${ZH_WEEKDAYS[day.getUTCDay()]}`,
 			footnote: "标题可能经 AI 翻译，以原文为准 · 不含原文图片",
-			heading:
-				topic === "featured"
-					? `今日精选 ${count} 条`
-					: `今日 ${label ?? topic} 热点 ${count} 条`,
-			subheading: "每条标出一手信源，以及另有几家报道",
+			heading: `${label ?? topic} · 今日 ${count} 条`,
+			subheading: "每条标出报道来源和跟进媒体数量",
 		};
 	}
 	return {
 		dateLabel: `${EN_WEEKDAYS[day.getUTCDay()]}, ${EN_MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}, ${day.getUTCFullYear()}`,
 		footnote:
 			"Titles may be machine-translated · the original articles are authoritative",
-		heading:
-			topic === "featured"
-				? `Top stories today · ${count}`
-				: `${label ?? topic} news today · ${count} stories`,
-		subheading:
-			"Each with its first-hand source and how many outlets report it",
+		heading: `${label ?? topic} · Today’s top ${count}`,
+		subheading: "Reporting outlets and coverage for each story",
 	};
 }
 
@@ -225,17 +231,18 @@ const FOOTER_COPY: Record<
 	en: {
 		brandHint: "Search “OpenTrends” for all stories",
 		scanHint: "Scan for all stories and sources",
-		slogan: "First-hand sources. Each story once.",
+		slogan: "Read the sources on OpenTrends",
 	},
 	zh: {
 		brandHint: "搜「OpenTrends」看全部",
 		scanHint: "扫码看全部新闻和原文",
-		slogan: "只看一手信源，同一件事只看一次",
+		slogan: "到 OpenTrends 查看报道原文",
 	},
 };
 
 export interface ShareCardInput {
 	date: string;
+	edition?: string;
 	lang: ShareLanguage;
 	/** utm_source for the QR code (qr variant only). */
 	source: string;
@@ -311,6 +318,66 @@ const SOURCE_NAME_MAX_WIDTH = TEXT_WIDTH - 320;
 // Measured widths ignore kerning; keep a little slack at the right edge.
 const FIT_SLACK = 6;
 
+const BREAKABLE_SPACE = /\s+/u;
+
+// Two measured lines; the last line may elide whole words. In particular
+// a currency amount, percentage or model number is never split in half.
+export function fitHeadlineLines(
+	text: string,
+	width: number,
+	fit: (value: string, width: number) => string
+): string[] {
+	const words = text.trim().split(BREAKABLE_SPACE);
+	const lines: string[] = [];
+	let line = "";
+	for (const word of words) {
+		const joined = line ? `${line} ${word}` : word;
+		if (fit(joined, width) === joined) {
+			line = joined;
+			continue;
+		}
+		if (lines.length === 0 && line && fit(word, width) === word) {
+			lines.push(line);
+			line = word;
+			continue;
+		}
+		const kept = line.split(" ");
+		while (
+			kept.length &&
+			fit(`${kept.join(" ")}…`, width) !== `${kept.join(" ")}…`
+		) {
+			kept.pop();
+		}
+		return [...lines, `${kept.join(" ")}…`];
+	}
+	return [...lines, line];
+}
+
+function headlineLayout(title: string, lang: ShareLanguage, fit: FitText) {
+	const width = TEXT_WIDTH - FIT_SLACK;
+	if (lang === "zh" || fit(title, width, TITLE_SIZE, TITLE_WEIGHT) === title) {
+		return {
+			size: TITLE_SIZE,
+			lines: [fit(title, width, TITLE_SIZE, TITLE_WEIGHT)],
+		};
+	}
+	for (const size of [29, 26]) {
+		const lines = fitHeadlineLines(title, width, (value, w) =>
+			fit(value, w, size, TITLE_WEIGHT)
+		);
+		if (lines.join(" ") === title) {
+			return { size, lines };
+		}
+	}
+	const size = 23;
+	return {
+		size,
+		lines: fitHeadlineLines(title, width, (value, w) =>
+			fit(value, w, size, TITLE_WEIGHT)
+		),
+	};
+}
+
 function storyRow(
 	story: DailyShareStory,
 	index: number,
@@ -320,6 +387,13 @@ function storyRow(
 	height: number
 ): CardNode {
 	const others = otherOutletsLabel(story.sourceCount, lang);
+	const firstDate =
+		story.followUp && story.firstSeenAt
+			? story.firstSeenAt.slice(0, 10)
+			: undefined;
+	const firstLabel = lang === "zh" ? "首见" : "First seen";
+	const dateLabel = firstDate ? ` · ${firstLabel} ${firstDate} UTC` : "";
+	const titleLayout = headlineLayout(story.title, lang, fit);
 	const sourceLine: CardChild[] = [
 		el(
 			"span",
@@ -329,7 +403,12 @@ function storyRow(
 				whiteSpace: "nowrap",
 				flexShrink: 0,
 			},
-			fit(story.sourceName, SOURCE_NAME_MAX_WIDTH, 24, 500)
+			fit(
+				story.sourceName,
+				SOURCE_NAME_MAX_WIDTH - (firstDate ? 120 : 0),
+				22,
+				500
+			)
 		),
 	];
 	if (others) {
@@ -340,6 +419,11 @@ function storyRow(
 				{ color: COLORS.accent, fontWeight: 600, flexShrink: 0 },
 				others
 			)
+		);
+	}
+	if (dateLabel) {
+		sourceLine.push(
+			el("span", { color: COLORS.secondary, whiteSpace: "pre" }, dateLabel)
 		);
 	}
 	return el(
@@ -375,19 +459,21 @@ function storyRow(
 					overflow: "hidden",
 				},
 				[
-					el(
-						"div",
-						{
-							display: "block",
-							width: TEXT_WIDTH,
-							fontSize: TITLE_SIZE,
-							fontWeight: TITLE_WEIGHT,
-							lineHeight: 1.3,
-							color: COLORS.heading,
-							overflow: "hidden",
-							whiteSpace: "nowrap",
-						},
-						fit(story.title, TEXT_WIDTH - FIT_SLACK, TITLE_SIZE, TITLE_WEIGHT)
+					...titleLayout.lines.map((line) =>
+						el(
+							"div",
+							{
+								display: "block",
+								width: TEXT_WIDTH,
+								fontSize: titleLayout.size,
+								fontWeight: TITLE_WEIGHT,
+								lineHeight: 1.08,
+								color: COLORS.heading,
+								overflow: "hidden",
+								whiteSpace: "nowrap",
+							},
+							line
+						)
 					),
 					el(
 						"div",
@@ -395,9 +481,9 @@ function storyRow(
 							display: "flex",
 							flexDirection: "row",
 							width: TEXT_WIDTH,
-							marginTop: 4,
-							fontSize: 24,
-							lineHeight: 1.3,
+							marginTop: 1,
+							fontSize: 22,
+							lineHeight: 1.08,
 						},
 						sourceLine
 					),
@@ -455,6 +541,8 @@ function footer(input: ShareCardInput): CardNode {
 	}
 	const target = shareLandingUrl({
 		content: "qr",
+		date: input.date,
+		edition: input.edition,
 		lang: input.lang,
 		source: input.source,
 		topic: input.topic,
@@ -619,7 +707,7 @@ export function shareCardText(input: ShareCardInput): string {
 	});
 	const footerCopy = FOOTER_COPY[input.lang];
 	const parts = [
-		"OpenTrends opentrends.io 0123456789…·+",
+		"OpenTrends opentrends.io 0123456789…·+ 首见 First seen UTC -",
 		copy.dateLabel,
 		copy.footnote,
 		copy.heading,

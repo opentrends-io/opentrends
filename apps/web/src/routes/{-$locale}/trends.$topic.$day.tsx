@@ -1,12 +1,17 @@
 /* biome-ignore lint/style/useFilenamingConvention: TanStack file-route naming requires $topic and $day segments. */
+
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArchivedBoardLink } from "@/components/trends/archived-board-link";
+import { CitationDescription } from "@/components/trends/citation-link-popover";
 
 import {
 	ArchivedDigestNotFoundError,
 	TrendsTopicNotFoundError,
 } from "@/components/trends/load-trends";
 import { readApiJsonForSsr } from "@/components/trends/load-trends-ssr";
+import { SummaryShareDialog } from "@/components/trends/summary-share-dialog";
 import {
 	archivedDigestQueryOptions,
 	digestDaysQueryOptions,
@@ -23,6 +28,7 @@ import {
 	resolveLocale,
 	type TranslationKey,
 	translate,
+	useT,
 } from "@/lib/i18n";
 import { buildSeo, localizedPath, SITE_URL } from "@/lib/seo";
 import { breadcrumbList, digestItemList } from "@/lib/structured-data";
@@ -34,7 +40,6 @@ import { isSeoTopicId } from "@/lib/topic-seo";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DESCRIPTION_LIMIT = 160;
-const WWW_PREFIX_RE = /^www\./;
 
 interface Strings {
 	archive: (topic: string) => string;
@@ -116,14 +121,6 @@ function describe(entries: readonly ArchivedDigestEntry[]): string {
 		text = next;
 	}
 	return text;
-}
-
-function hostOf(url: string): string {
-	try {
-		return new URL(url).hostname.replace(WWW_PREFIX_RE, "");
-	} catch {
-		return url;
-	}
 }
 
 export const Route = createFileRoute("/{-$locale}/trends/$topic/$day")({
@@ -295,26 +292,28 @@ function Entry({
 				) : null}
 			</p>
 			{entry.citations.length > 0 ? (
-				<p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-[var(--text-muted)]">
-					<span>{strings.sourcesOf}:</span>
+				<div className="mt-2 space-y-2 text-[12px] text-[var(--text-muted)]">
+					<span>{strings.sourcesOf}</span>
 					{entry.citations.map((citation) => (
 						<a
-							className="text-[var(--accent-blue)] hover:underline"
+							className="block text-[var(--text-primary)] hover:text-[var(--accent-blue)]"
 							href={citation.url}
 							key={`${citation.n}:${citation.url}`}
 							rel="noopener noreferrer"
 							target="_blank"
 						>
-							[{citation.n}] {hostOf(citation.url)}
+							<CitationDescription citation={citation} />
 						</a>
 					))}
-				</p>
+				</div>
 			) : null}
 		</li>
 	);
 }
 
 function ArchiveRoute() {
+	const [shareOpen, setShareOpen] = useState(false);
+	const t = useT();
 	const params = Route.useParams();
 	const locale = resolveLocale(params.locale);
 	const strings = getStrings(locale);
@@ -349,6 +348,33 @@ function ArchiveRoute() {
 					<h1 className="font-bold text-2xl text-[var(--text-heading)] tracking-tight">
 						{strings.title(label, params.day)}
 					</h1>
+					{entries.length > 0 && (
+						<button
+							className="border px-2 py-1 text-sm"
+							onClick={() => setShareOpen(true)}
+							type="button"
+						>
+							{t("summary.share")}
+						</button>
+					)}
+					<ArchivedBoardLink
+						day={params.day}
+						locale={locale}
+						topic={params.topic}
+					/>
+					{shareOpen && (
+						<SummaryShareDialog
+							date={params.day}
+							editorial
+							entries={entries}
+							landingPath={`/${locale}/trends/${encodeURIComponent(params.topic)}/${params.day}`}
+							onOpenChange={setShareOpen}
+							open
+							summaryWindow="today"
+							topicId={params.topic}
+							topicTitle={label}
+						/>
+					)}
 					{entries.length > 0 ? (
 						<p className="text-[13px] text-[var(--text-secondary)]">
 							{strings.intro(label, entries.length)}

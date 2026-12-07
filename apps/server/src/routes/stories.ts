@@ -1,8 +1,12 @@
 import { type Context, Hono } from "hono";
 
 import { topicPresets } from "../trends/config/topics";
+import {
+	dailyRankingCacheControl,
+	getBriefingStories,
+	isDailyRanking,
+} from "../trends/services/daily-ranking";
 import { EventEmbeddingNotConfiguredError } from "../trends/services/event-embedding";
-import { getTopStories } from "../trends/services/top-stories";
 import {
 	DEFAULT_STORY_LIMIT,
 	DEFAULT_STORY_WINDOW,
@@ -109,7 +113,9 @@ export const storiesRoutes = new Hono().get("/top", async (c) => {
 		}
 		throw error;
 	}
-	const cache = edgeCache();
+	const dailyRanking = isDailyRanking(query);
+	const now = Date.now();
+	const cache = dailyRanking ? undefined : edgeCache();
 	const key = canonicalCacheKey(c, query);
 	const cached = await cache?.match(key);
 	if (cached) {
@@ -118,8 +124,10 @@ export const storiesRoutes = new Hono().get("/top", async (c) => {
 		return response;
 	}
 	try {
-		const response = c.json(await getTopStories(query), 200, {
-			"Cache-Control": TOP_STORIES_CACHE_CONTROL,
+		const response = c.json(await getBriefingStories({ ...query, now }), 200, {
+			"Cache-Control": dailyRanking
+				? dailyRankingCacheControl(now)
+				: TOP_STORIES_CACHE_CONTROL,
 		});
 		if (cache) {
 			const stored = cache.put(key, response.clone());

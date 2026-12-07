@@ -22,6 +22,8 @@ import type { EventFeedData, EventFeedItem } from "./types";
 import { ViewSwitch } from "./view-switch";
 
 interface EventFeedPageProps {
+	onSelectStory?: (id?: string) => void;
+	selectedStory?: string;
 	selectedTopic?: string;
 }
 
@@ -62,11 +64,17 @@ function rethrowUnexpected(error: Error | null): void {
 // The events page answers one question: which stories are several
 // publishers reporting? Those lead, ranked by how much they are reported
 // right now; what only one publisher has covered follows as a folded list.
-export function EventFeedPage({ selectedTopic }: EventFeedPageProps) {
+export function EventFeedPage({
+	selectedTopic,
+	selectedStory,
+	onSelectStory,
+}: EventFeedPageProps) {
 	const locale = useLocale();
 	const localeParam = localePathParam(locale);
 	const t = useT();
-	const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+	const [localSelection, setLocalSelection] = useState<string>();
+	const selectedEventId = onSelectStory ? selectedStory : localSelection;
+	const setSelectedEventId = onSelectStory ?? setLocalSelection;
 	const [briefsExpanded, setBriefsExpanded] = useState(false);
 	const storiesQuery = useQuery(
 		eventStoriesQueryOptions(selectedTopic, locale)
@@ -211,9 +219,10 @@ export function EventFeedPage({ selectedTopic }: EventFeedPageProps) {
 			</div>
 			<EventDetailDialog
 				event={selectedEvent}
+				linkedId={selectedEventId}
 				onOpenChange={(open) => {
 					if (!open) {
-						setSelectedEventId(null);
+						setSelectedEventId(undefined);
 					}
 				}}
 				open={Boolean(selectedEventId)}

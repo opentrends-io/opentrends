@@ -8,7 +8,7 @@
 // (and only 6 stories are kept) to check truncation and font fallback.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { EventFeedResponse } from "../src/trends/services/event-feed";
+
 import {
 	SHARE_VARIANTS,
 	shareSourceForRef,
@@ -16,9 +16,8 @@ import {
 import { renderShareCardPng } from "../src/trends/services/share-daily-render";
 import {
 	cleanShareText,
+	type DailyShareStory,
 	SHARE_LANGUAGES,
-	selectDailyShareStories,
-	shareDateFor,
 } from "../src/trends/services/share-daily-stories";
 
 const API = "https://api.opentrends.io";
@@ -35,14 +34,28 @@ const STRESS_TITLES = [
 ];
 
 await mkdir(outDir, { recursive: true });
-const now = new Date();
-const date = shareDateFor(now);
+
 for (const lang of SHARE_LANGUAGES) {
 	const response = await fetch(
-		`${API}/api/trends/${topic}/events?lang=${lang}&limit=50`
+		`${API}/api/share/daily.json?topic=${encodeURIComponent(topic)}&lang=${lang}`
 	);
-	const feed = (await response.json()) as EventFeedResponse;
-	let stories = selectDailyShareStories(feed.events, now);
+	if (!response.ok) {
+		throw new Error(`Daily share API returned ${response.status}`);
+	}
+	const { date, stories: entries } = (await response.json()) as {
+		date: string;
+		stories: Array<
+			Omit<DailyShareStory, "sourceName" | "id"> & {
+				rank: number;
+				source: string;
+			}
+		>;
+	};
+	let stories = entries.map(({ rank, source, ...story }) => ({
+		...story,
+		id: String(rank),
+		sourceName: source,
+	}));
 	if (mode === "stress") {
 		stories = stories.slice(0, STRESS_TITLES.length).map((story, index) => ({
 			...story,

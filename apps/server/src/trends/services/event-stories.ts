@@ -1,6 +1,5 @@
 import { db, schema } from "@opentrends/db";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-
 import { getSourcePreset } from "../config/sources";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
@@ -16,6 +15,7 @@ import {
 	readEventTopicIds,
 	toFeedItem,
 } from "./event-feed";
+import { eventReportMatcher } from "./event-headline";
 import { type EventReport, eventHeat, publisherName } from "./event-heat";
 import { primarySourceIsEventSource } from "./event-source-filter";
 import type {
@@ -80,14 +80,21 @@ function readStoryRows(topicId: string | undefined, since: Date) {
 }
 
 async function readEventReports(
-	eventIds: readonly string[]
+	events: readonly EventFeedRow[]
 ): Promise<Map<string, EventReport[]>> {
+	const keep = new Map(
+		events.map((row) => [row.eventId, eventReportMatcher(row.title, row.url)])
+	);
+	const eventIds = [...keep.keys()];
 	const reports = new Map<string, EventReport[]>();
 	for (const ids of chunk(eventIds, ID_CHUNK)) {
 		const rows = await db
 			.select({
 				eventId: trendEventSourceItem.eventId,
 				fetchedAt: sourceItem.fetchedAt,
+				title: sourceItem.title,
+				url: sourceItem.url,
+				isPrimary: trendEventSourceItem.isPrimary,
 				publishedAt: sourceItem.publishedAt,
 				sourceId: trendEventSourceItem.sourceId,
 			})
@@ -101,6 +108,9 @@ async function readEventReports(
 			)
 			.where(inArray(trendEventSourceItem.eventId, ids));
 		for (const row of rows) {
+			if (!keep.get(row.eventId)?.(row)) {
+				continue;
+			}
 			const time = (row.publishedAt ?? row.fetchedAt).getTime();
 			reports.set(row.eventId, [
 				...(reports.get(row.eventId) ?? []),
@@ -178,7 +188,7 @@ export async function getEventStories(
 	const rows = (
 		await readStoryRows(topicId, new Date(now - STORY_WINDOW_MS))
 	).filter((row) => !isLowValueEventFeedRow(row));
-	const reports = await readEventReports(rows.map((row) => row.eventId));
+	const reports = await readEventReports(rows);
 	const ranked = rankStories(rows, reports, now);
 	const page = ranked.slice(offset, offset + limit);
 	const pageRows = page.map((story) => story.row);
@@ -186,7 +196,7 @@ export async function getEventStories(
 	const [topicIdsByEvent, coverImages, sourcesByEvent] = await Promise.all([
 		readEventTopicIds(eventIds),
 		readEventCoverImages(eventIds),
-		readEventFeedSources(eventIds),
+		readEventFeedSources(pageRows),
 	]);
 	const items = page.map((story) =>
 		toStoryItem(

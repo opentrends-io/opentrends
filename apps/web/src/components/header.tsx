@@ -256,22 +256,11 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 	const githubUrl = githubStats.data?.url ?? GITHUB_REPOSITORY_URL;
 	const aiEventsUrl =
 		locale === "zh" || locale === "zh-Hant" ? AI_EVENTS_URL : undefined;
-	const agentsLink = (className: string) => (
-		<Link
-			activeOptions={{ exact: false }}
-			className={cn(segmentClassName, className)}
-			params={{ locale: localeParam }}
-			title={t("nav.skillsTitle")}
-			to="/{-$locale}/agents"
-		>
-			{t("nav.skills")}
-		</Link>
-	);
 
 	return (
 		<header className="sticky top-0 z-[80] min-w-0 overflow-hidden border-[var(--border-default)] border-b bg-[var(--surface-sidebar)] shadow-[0_1px_0_rgba(0,0,0,0.02)]">
 			<div className="flex min-h-10 min-w-0 flex-col gap-2 px-3 py-2 sm:px-4 md:h-10 md:flex-row md:items-center md:justify-between md:gap-3 md:py-0">
-				<div className="order-1 flex items-center justify-between gap-3 md:order-2 md:ml-auto md:shrink-0">
+				<div className="order-1 flex items-center justify-between gap-1.5 sm:gap-3 md:order-2 md:ml-auto md:shrink-0">
 					<Link
 						aria-label={t("nav.homeAria")}
 						className="inline-flex h-5 shrink-0 items-center leading-none md:hidden"
@@ -280,7 +269,7 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 					>
 						<Logo />
 					</Link>
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 items-center gap-1 sm:gap-2">
 						<SearchTrigger onClick={() => setSearchOpen(true)} />
 						<a
 							aria-label={githubLabel}
@@ -296,7 +285,9 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 							<span>GitHub</span>
 							<Star className="size-3.5" />
 							{githubStars ? (
-								<span className="tabular-nums">{githubStars}</span>
+								<span className="hidden tabular-nums sm:inline">
+									{githubStars}
+								</span>
 							) : null}
 						</a>
 						<Link
@@ -314,12 +305,9 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 						<AccountMenu />
 					</div>
 				</div>
-				<nav className="order-2 flex w-full min-w-0 items-center gap-0.5 md:order-1 md:min-w-0 md:flex-1">
-					{/* The topics scroll sideways when they do not fit, with a fade at
-					    the edge to say so; what follows the divider stays in view.
-					    On phones only 活动 is kept in view: 给 Agent scrolls with the
-					    topics, as it always has. */}
-					<div className="flex min-w-0 items-center gap-0.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] max-md:flex-1 max-lg:pr-5 max-lg:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)] [&::-webkit-scrollbar]:hidden">
+				<nav className="order-2 flex w-full min-w-0 flex-wrap items-center gap-0.5 md:order-1 md:flex-1 md:flex-nowrap">
+					{/* Let all links wrap on phones. On wider screens only topics scroll. */}
+					<div className="contents md:flex md:min-w-0 md:items-center md:gap-0.5 md:overflow-x-auto md:max-lg:pr-5 md:[scrollbar-width:none] md:max-lg:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)]">
 						<Link
 							aria-label={t("nav.homeAria")}
 							className="mr-3 hidden h-5 shrink-0 items-center leading-none md:inline-flex"
@@ -331,18 +319,10 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 						{TOPIC_IDS.map((id) => (
 							<TopicLink id={id} key={id} localeParam={localeParam} />
 						))}
-						<span
-							aria-hidden
-							className="mx-1.5 h-4 w-px shrink-0 bg-[var(--border-default)] md:hidden"
-						/>
-						{agentsLink("md:hidden")}
 					</div>
 					<span
 						aria-hidden
-						className={cn(
-							"mx-1.5 h-4 w-px shrink-0 bg-[var(--border-default)]",
-							!aiEventsUrl && "max-md:hidden"
-						)}
+						className="mx-1.5 hidden h-4 w-px shrink-0 bg-[var(--border-default)] md:block"
 					/>
 					{aiEventsUrl ? (
 						<a
@@ -354,7 +334,15 @@ export default function Header({ initialGithubStats }: HeaderProps) {
 							{t("nav.aiEvents")}
 						</a>
 					) : null}
-					{agentsLink("max-md:hidden")}
+					<Link
+						activeOptions={{ exact: false }}
+						className={segmentClassName}
+						params={{ locale: localeParam }}
+						title={t("nav.skillsTitle")}
+						to="/{-$locale}/agents"
+					>
+						{t("nav.skills")}
+					</Link>
 				</nav>
 			</div>
 			<SearchCommand onOpenChange={setSearchOpen} open={searchOpen} />

@@ -5,6 +5,7 @@ import type { EventFeedItem } from "../services/event-feed";
 import { TopicNotFoundError } from "../services/get-trends-page";
 import {
 	buildShareCard,
+	fitHeadlineLines,
 	otherOutletsLabel,
 	qrCodeSvg,
 	shareCardText,
@@ -167,6 +168,17 @@ describe("daily share card", () => {
 		expect(fitText("Alpha, beta gamma", 80, tenPx)).toBe("Alpha…");
 	});
 
+	test("wraps headlines with dollars and percentages intact", () => {
+		const fit = (s: string, width: number) =>
+			fitText(s, width, (v) => v.length);
+		expect(fitHeadlineLines("OpenAI expects $50B in sales", 15, fit)).toEqual([
+			"OpenAI expects",
+			"$50B in sales",
+		]);
+		expect(
+			fitHeadlineLines("IPO share up 10.5% on Nasdaq today", 14, fit)
+		).toEqual(["IPO share up", "10.5% on…"]);
+	});
 	test("outlet labels", () => {
 		expect(otherOutletsLabel(1, "en")).toBe("");
 		expect(otherOutletsLabel(2, "en")).toBe("+1 outlet");
@@ -366,7 +378,7 @@ describe("share routes", () => {
 			otherOutletsLabel: "+1 outlet",
 			rank: 2,
 		});
-		expect(body.heading).toBe("AI news today · 10 stories");
+		expect(body.heading).toBe("AI · Today’s top 10");
 		expect(new URL(body.images.qr ?? "").searchParams.get("date")).toBe(
 			"2026-12-05"
 		);
@@ -407,4 +419,85 @@ describe("share routes", () => {
 		);
 		expect(past.status).toBe(404);
 	});
+});
+
+test("an image and QR keep the exact edition after the list refreshes", async () => {
+	const store = memoryStore();
+	const firstApp = createShareRoutes(deps({ store }), () => undefined);
+	const initial = (await (
+		await firstApp.request("http://api.test/daily.json?topic=ai&lang=en")
+	).json()) as { edition: string; link: string; images: { qr: string } };
+	expect(new URL(initial.images.qr).searchParams.get("edition")).toBe(
+		initial.edition
+	);
+	expect(new URL(initial.link).searchParams.get("edition")).toBe(
+		initial.edition
+	);
+	const later = createShareRoutes(
+		deps({
+			store,
+			now: new Date(NOW.getTime() + SNAPSHOT_REFRESH_MS + 1000),
+			load: async () => ({ stories: stories(8), translationsPending: false }),
+		}),
+		() => undefined
+	);
+	const refreshed = (await (
+		await later.request("http://api.test/daily.json?topic=ai&lang=en")
+	).json()) as { edition: string };
+	expect(refreshed.edition).not.toBe(initial.edition);
+	const pinned = await later.request(
+		`/daily.png${new URL(initial.images.qr).search}`
+	);
+	expect(pinned.status).toBe(200);
+	expect(pinned.headers.get("X-Share-Edition")).toBe(initial.edition);
+	expect(
+		(
+			await later.request(
+				"http://api.test/daily.json?topic=ai&lang=en&date=2026-12-05&edition=0000000000000000"
+			)
+		).status
+	).toBe(404);
+});
+
+test("a pinned QR retains its edition on a language switch before anyone visits the other language", async () => {
+	const english = stories(10);
+	const chinese = english.map((s) => ({ ...s, title: `中文 ${s.id}` }));
+	const d = deps({
+		load: () =>
+			Promise.resolve({
+				stories: english,
+				otherLanguageStories: chinese,
+				translationsPending: false,
+			}),
+	});
+	const date = "2026-12-05";
+	const topic = "ai";
+	const built = await resolveDailySnapshot({ topic, date, lang: "en" }, d);
+	if (built.kind !== "ok") {
+		throw new Error("missing English edition");
+	}
+	const zh = await resolveDailySnapshot(
+		{ topic, date, lang: "zh", edition: built.snapshot.id },
+		d
+	);
+	expect(zh.kind).toBe("ok");
+	if (zh.kind === "ok") {
+		expect(zh.snapshot.stories).toEqual(chinese);
+	}
+	expect(d.calls.load).toBe(1);
+	const fresh = await resolveDailySnapshot(
+		{ topic, date, lang: "zh" },
+		deps({
+			load: () =>
+				Promise.resolve({
+					stories: chinese,
+					otherLanguageStories: english,
+					translationsPending: false,
+				}),
+		})
+	);
+	if (fresh.kind !== "ok") {
+		throw new Error("missing Chinese edition");
+	}
+	expect(fresh.snapshot.id).toBe(built.snapshot.id);
 });

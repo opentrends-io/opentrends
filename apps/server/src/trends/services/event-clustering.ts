@@ -1,3 +1,4 @@
+import { compatibleHeadlines, headlineEvidence } from "./event-headline";
 import {
 	EVENT_BRIDGE_ANCHOR_SIMILARITY,
 	EVENT_BRIDGE_MAX_GAP_MS,
@@ -23,6 +24,7 @@ export interface ClusterCandidate {
 	sourceId: string;
 	/** Publication time (or first fetch) in epoch milliseconds. */
 	time: number;
+	title: string;
 	url: string;
 }
 
@@ -80,6 +82,19 @@ export function cosineSimilarity(
 		bNorm += bv * bv;
 	}
 	return dot / (Math.sqrt(aNorm) * Math.sqrt(bNorm) || 1);
+}
+
+const headlines = new WeakMap<
+	ClusterCandidate,
+	ReturnType<typeof headlineEvidence>
+>();
+function headline(candidate: ClusterCandidate) {
+	let value = headlines.get(candidate);
+	if (!value) {
+		value = headlineEvidence(candidate.title);
+		headlines.set(candidate, value);
+	}
+	return value;
 }
 
 function isInTimeWindow<T extends ClusterCandidate>(
@@ -157,7 +172,11 @@ function strongMemberSimilarity<T extends ClusterCandidate>(
 	}
 	let best: number | null = null;
 	for (const { item: member } of cluster.items) {
-		if (member === anchor || !member.embedding) {
+		if (
+			member === anchor ||
+			!member.embedding ||
+			!compatibleHeadlines(headline(item), headline(member))
+		) {
 			continue;
 		}
 		const similarity = cosineSimilarity(item.embedding, member.embedding);
@@ -220,7 +239,11 @@ function findCluster<T extends ClusterCandidate>(
 		}
 		// One report per publisher: a second article from the same site is a
 		// different story unless it is the same URL.
-		if (cluster.families.has(family) || !isInTimeWindow(item, cluster)) {
+		if (
+			cluster.families.has(family) ||
+			!isInTimeWindow(item, cluster) ||
+			!compatibleHeadlines(headline(item), headline(cluster.anchor))
+		) {
 			continue;
 		}
 		const similarity = similarityToAnchor(item, cluster);
@@ -279,6 +302,7 @@ function isSameStory<T extends ClusterCandidate>(
 	}
 	return (
 		Math.abs(a.anchor.time - b.anchor.time) <= EVENT_BRIDGE_MAX_GAP_MS &&
+		compatibleHeadlines(headline(a.anchor), headline(b.anchor)) &&
 		keywordOverlapCount(a.anchor.keywords, b.anchor.keywords) >=
 			EVENT_BRIDGE_MIN_KEYWORDS &&
 		cosineSimilarity(a.anchor.embedding, b.anchor.embedding) >=
@@ -314,6 +338,14 @@ function mergeBridgedClusters<T extends ClusterCandidate>(
 		}
 		const [keep, drop] =
 			rootA.anchor.time <= rootB.anchor.time ? [rootA, rootB] : [rootB, rootA];
+		// One feed cannot cover two different articles as the same event.
+		// Distinct channels can still corroborate the same report.
+		if ([...drop.sourceIds].some((sourceId) => keep.sourceIds.has(sourceId))) {
+			continue;
+		}
+		for (const sourceId of drop.sourceIds) {
+			keep.sourceIds.add(sourceId);
+		}
 		parent.set(drop, keep);
 	}
 	const merged = new Map<ClusterState<T>, ClusterState<T>>();

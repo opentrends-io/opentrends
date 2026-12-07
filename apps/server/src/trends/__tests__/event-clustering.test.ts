@@ -5,6 +5,7 @@ import {
 	clusterEventCandidates,
 	EVENT_TIME_WINDOW_MS,
 } from "../services/event-clustering";
+import { eventReportMatcher } from "../services/event-headline";
 import { keywordsForText } from "../services/event-merge-rules";
 
 const HOUR_MS = 60 * 60_000;
@@ -21,6 +22,7 @@ function candidate(
 		contentHash: `hash-${id}`,
 		embedding,
 		id,
+		title: text,
 		keywords: keywordsForText(text),
 		sourceId,
 		time: hour * HOUR_MS,
@@ -35,6 +37,48 @@ function ids(clusters: ReturnType<typeof clusterEventCandidates>) {
 }
 
 describe("event clustering", () => {
+	it("does not use shared body terms or a person alone as an event identity", () => {
+		const reports = [
+			"Trump is flip-flopping on Jensen Huang — or is he?",
+			"Jensen Huang Is Becoming a Problem for Trump's Hands-Off AI Agenda",
+			"NVIDIA CEO Jensen Huang reportedly had high-level US security clearance",
+			"Uncrustables Is the Nvidia of Snacks",
+			"Cloudflare CEO Sparks Massive Crypto Sell-Off With Encryption Warning",
+		].map((title, i) => ({
+			...candidate(String(i), `outlet-${i}`, title, [1, 0], i),
+			keywords: keywordsForText(
+				`${title} Nvidia markets shares investors interview`
+			),
+		}));
+		expect(ids(clusterEventCandidates(reports))).toEqual([
+			["0", "1"],
+			["2"],
+			["3"],
+			["4"],
+		]);
+	});
+
+	it("keeps related music reports expressed in different words but drops an unrelated platform", () => {
+		const matches = eventReportMatcher(
+			"YouTube Cracks Down on AI-Generated Songs"
+		);
+		for (const title of [
+			"YouTube says it’s cutting off ‘fully AI’ tracks from subscription payouts",
+			"YouTube cuts fully AI songs from music subscription payouts",
+			"YouTube is cutting off AI music from subscription revenue",
+		]) {
+			expect(matches({ title, url: "https://example.test/secondary" })).toBe(
+				true
+			);
+		}
+		expect(
+			matches({
+				title: "Tidal’s new tools help artists distribute their music",
+				url: "https://example.test/tidal",
+			})
+		).toBe(false);
+	});
+
 	it("anchors each event on its first report", () => {
 		const clusters = clusterEventCandidates([
 			candidate(
