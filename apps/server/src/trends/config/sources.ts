@@ -1294,14 +1294,27 @@ export const sourcePresets = {
 		feedUrl: "https://www.theverge.com/rss/gadgets/index.xml",
 		refresh: "rss",
 	},
-	// The tech section: the site-wide feed is one third film and television
-	// (io9), which is not what the hardware topic is for.
+	// One third of the site-wide feed is io9 (film, television, comics), which
+	// is not what the hardware topic is for. The tech section has a feed of its
+	// own, but it answers 403 to Cloudflare, so io9's categories are dropped
+	// from the feed that does answer.
 	gizmodo: {
 		name: "Gizmodo",
 		provider: "rss",
-		homeUrl: "https://gizmodo.com/tech",
-		feedUrl: "https://gizmodo.com/tech/feed",
+		homeUrl: "https://gizmodo.com/",
+		feedUrl: "https://gizmodo.com/feed/rss",
 		refresh: "rss",
+		skipCategories: [
+			"Anime",
+			"Books & Comics",
+			"Games",
+			"io9",
+			"io9 Reviews",
+			"Movies",
+			"Television",
+			"Toys & Collectibles",
+			"Trailers",
+		],
 	},
 	"kickstarter-tech": {
 		name: "Kickstarter · Technology",
@@ -2024,7 +2037,7 @@ export const sourceNotes = {
 	"github-blog": "Official GitHub engineering, product, and community updates.",
 	"github-trending": "Daily trending repositories across GitHub.",
 	"github-trending-weekly": "Weekly trending repositories across GitHub.",
-	gizmodo: "Technology, AI, and gadget news from Gizmodo's tech section.",
+	gizmodo: "Technology, science, and gadget news from Gizmodo.",
 	"google-ai-blog": "Google AI product and research announcements.",
 	"google-developers-blog": "Google developer platform and API updates.",
 	"google-news": "Top global headlines aggregated by Google News.",
