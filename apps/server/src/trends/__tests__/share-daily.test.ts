@@ -5,6 +5,7 @@ import type { EventFeedItem } from "../services/event-feed";
 import { TopicNotFoundError } from "../services/get-trends-page";
 import {
 	buildShareCard,
+	fitHeadlineLines,
 	otherOutletsLabel,
 	qrCodeSvg,
 	shareCardText,
@@ -167,6 +168,17 @@ describe("daily share card", () => {
 		expect(fitText("Alpha, beta gamma", 80, tenPx)).toBe("Alpha…");
 	});
 
+	test("wraps headlines with dollars and percentages intact", () => {
+		const fit = (s: string, width: number) =>
+			fitText(s, width, (v) => v.length);
+		expect(fitHeadlineLines("OpenAI expects $50B in sales", 15, fit)).toEqual([
+			"OpenAI expects",
+			"$50B in sales",
+		]);
+		expect(
+			fitHeadlineLines("IPO share up 10.5% on Nasdaq today", 14, fit)
+		).toEqual(["IPO share up", "10.5% on…"]);
+	});
 	test("outlet labels", () => {
 		expect(otherOutletsLabel(1, "en")).toBe("");
 		expect(otherOutletsLabel(2, "en")).toBe("+1 outlet");

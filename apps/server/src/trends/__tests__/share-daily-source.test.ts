@@ -58,8 +58,13 @@ function story(overrides: Partial<TopStory> = {}): TopStory {
 
 describe("daily share list from top stories", () => {
 	test("keeps the first-hand source first and counts each outlet once", () => {
-		const mapped = toDailyShareStory(story(), "en");
+		const mapped = toDailyShareStory(
+			story({ firstSeenAt: "2026-12-01T10:00:00.000Z", followUp: true }),
+			"en"
+		);
 		expect(mapped?.story).toEqual({
+			firstSeenAt: "2026-12-01T10:00:00.000Z",
+			followUp: true,
 			id: "e1",
 			outlets: ["Example Labs", "TechCrunch"],
 			publishedAt: "2026-12-05T01:00:00.000Z",

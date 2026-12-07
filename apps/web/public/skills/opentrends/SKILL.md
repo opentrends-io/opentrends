@@ -36,6 +36,14 @@ Each story: `rank`, `id`, `score`, `title` and one-line `summary` in `lang`
 stories on the same person or company), `storyUrl` (null unless a story page
 exists), `detailUrl`. The response's `ranking` field states the formula.
 
+The daily poster and `/api/share/daily.json` use the same follow-up rule.
+In new editions, `publishedAt` is the primary outlet’s article time (first
+fetch if the feed omitted it), `firstSeenAt` is the earliest report in the
+story, and the poster dates ongoing stories with `followUp: true`. Older
+saved editions omit the latter two fields and used the first report time
+as `publishedAt`. A named primary outlet can be either an official source
+or editorial coverage.
+
 For AI, ask for `topics=ai,programming`: developer-press stories join and
 duplicates merge. Stories are clustered from news outlets and from the
 official channels of companies and labs (OpenAI, Anthropic, DeepMind…); a

@@ -221,6 +221,8 @@ export function dailyShareJson(
 			otherOutletsLabel: otherOutletsLabel(story.sourceCount, snapshot.lang),
 			outlets: story.outlets,
 			publishedAt: story.publishedAt,
+			firstSeenAt: story.firstSeenAt,
+			followUp: story.followUp,
 			score: story.score,
 		})),
 	};

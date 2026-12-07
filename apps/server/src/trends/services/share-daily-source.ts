@@ -50,7 +50,9 @@ export function toDailyShareStory(
 		story: {
 			id: story.id,
 			outlets,
-			publishedAt: story.firstSeenAt,
+			publishedAt: story.primarySource.publishedAt,
+			firstSeenAt: story.firstSeenAt,
+			followUp: story.followUp,
 			score: story.score,
 			sourceCount: Math.max(story.sourceCount, outlets.length, 1),
 			sourceName,
