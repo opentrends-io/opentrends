@@ -36,6 +36,8 @@ export interface NewsItem {
 		title: string;
 	};
 	publishedAt?: number;
+	/** Publisher named by an aggregation feed for this article. */
+	publisher?: string;
 	rank?: number;
 	sourceId: SourceId;
 	title: string;

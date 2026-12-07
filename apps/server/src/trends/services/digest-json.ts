@@ -72,7 +72,8 @@ export interface CitationCheck {
 
 export function enforceDigestCitations(
 	markdown: string,
-	citations: readonly Citation[]
+	citations: readonly Citation[],
+	corroborates?: (lead: number, extra: number) => boolean
 ): CitationCheck | null {
 	if (citations.length === 0) {
 		return { dropped: 0, text: markdown };
@@ -87,9 +88,15 @@ export function enforceDigestCitations(
 			lines.push(line);
 			continue;
 		}
-		const body = match[2].replace(CITATION_RE, (tag, number: string) =>
-			known.has(Number.parseInt(number, 10)) ? tag : ""
-		);
+		let primary: number | undefined;
+		const body = match[2].replace(CITATION_RE, (tag, raw: string) => {
+			const n = Number.parseInt(raw, 10);
+			if (!known.has(n)) {
+				return "";
+			}
+			primary ??= n;
+			return !corroborates || corroborates(primary, n) ? tag : "";
+		});
 		if (!HAS_CITATION_RE.test(body)) {
 			dropped += 1;
 			continue;

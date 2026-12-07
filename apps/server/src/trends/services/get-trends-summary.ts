@@ -24,6 +24,7 @@ import { archiveDigest, readArchivedDigest, utcDay } from "./digest-archive";
 import {
 	arrangeCitedItems,
 	assessSourceSpread,
+	corroboratingCitations,
 	isOfficialSource,
 	type SourceSpread,
 	sourceSpreadRetryNote,
@@ -157,6 +158,7 @@ export interface Citation {
 	/** When the source fetched the item, ISO 8601 UTC; given only when the
 	 * item carries no publish time. */
 	fetchedAt?: string;
+	localizedTitle?: string;
 	n: number;
 	/** True for a company's or lab's own channel (a first-hand source). */
 	official?: boolean;
@@ -203,7 +205,10 @@ function describedCitation(entry: CitedItem): Citation {
 		...(publishedAt ? { publishedAt } : { fetchedAt: isoTime(item.fetchedAt) }),
 		...(isOfficialSource(item.sourceId) ? { official: true } : {}),
 		...(outlets > 1 ? { outlets } : {}),
-		source: entry.source,
+		source: item.publisher ?? entry.source,
+		...(item.original && item.translation?.state === "ready"
+			? { localizedTitle: item.title }
+			: {}),
 		sourceId: item.sourceId,
 		title: item.original?.title ?? item.title,
 	};
@@ -685,7 +690,7 @@ export function buildPrompt(
 	}
 	lines.push("");
 	lines.push(
-		"Numbered items you may cite, in no particular order: an item's position says nothing about its importance. Each line is `[N] [Source] (item date) Title — short description` (description shown when available). `official` after a source name marks the company's or lab's own announcement. `{3 outlets; also [M] Source}` means three independent outlets reported this story; [M] is another outlet's report of it, which you may cite too."
+		"Numbered items you may cite, in no particular order: an item's position says nothing about its importance. Each line is `[N] [Source] (item date) Title — short description` (description shown when available). `official` after a source name marks the company's or lab's own announcement. `{3 outlets; also [M] Source}` means three independent outlets reported this story; [M] is another outlet's report of it, which you may cite only if its own headline supports the same claim."
 	);
 	lines.push("");
 
@@ -737,7 +742,7 @@ function formatCandidateLine(
 			const official = isOfficialSource(follower.item.sourceId)
 				? ", official"
 				: "";
-			return `[${follower.n}] ${follower.source}${official}`;
+			return `[${follower.n}] ${follower.source}${official}: ${follower.item.title}`;
 		});
 		coverage.push(`also ${also.join(", ")}`);
 	}
@@ -1259,7 +1264,7 @@ async function refreshSummaryCache(
 	);
 	if (text) {
 		await writeCachedSummary({
-			citations,
+			citations: describeCitedNumbers(text, cited),
 			degraded: true,
 			lang,
 			prompt,
@@ -1472,7 +1477,11 @@ async function cacheGeneratedSummary(
 		return;
 	}
 	// Never cache or archive a line readers cannot trace to a source.
-	const checked = enforceDigestCitations(text, params.citations);
+	const checked = enforceDigestCitations(
+		text,
+		params.citations,
+		corroboratingCitations(params.cited)
+	);
 	if (!checked) {
 		console.warn(
 			`[trends-summary] discarded ${params.cacheTopicId}:${params.lang} summary with too many uncited lines`
@@ -1765,7 +1774,7 @@ export async function prepareTrendsSummary(
 		if (cited.length === 0) {
 			throw new TrendsSummaryNoMatchesError();
 		}
-		const citations: Citation[] = cited.map(toCitation);
+		const citations: Citation[] = cited.map(describedCitation);
 		const prompt = buildPrompt(topic, cited, lang, window, "topic");
 		return {
 			citations,

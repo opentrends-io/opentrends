@@ -31,6 +31,7 @@ interface CustomItem {
 	// XML is case-sensitive; some feeds (Frontiers) write <pubdate>, which
 	// rss-parser does not read as <pubDate>.
 	pubdate?: string;
+	publisher?: string | { _?: string };
 }
 
 const parser = new Parser<Record<string, unknown>, CustomItem>({
@@ -39,11 +40,24 @@ const parser = new Parser<Record<string, unknown>, CustomItem>({
 			["media:thumbnail", "media:thumbnail"],
 			["media:content", "media:content"],
 			["pubdate", "pubdate"],
+			["source", "publisher"],
 		],
 	},
 });
 
 type RssItem = Parser.Item & CustomItem;
+
+function googleNewsPublisher(
+	raw: RssItem,
+	googleNews: boolean
+): string | undefined {
+	if (!googleNews) {
+		return;
+	}
+	const publisher =
+		typeof raw.publisher === "string" ? raw.publisher : raw.publisher?._;
+	return normalizeText(publisher) || undefined;
+}
 
 function pickEnclosureImage(item: RssItem): string | undefined {
 	const enc = item.enclosure;
@@ -174,9 +188,11 @@ export function createRssAdapter(preset: RssSourcePreset): SourceAdapter {
 				seenTitles.add(title);
 				const published = itemPublishedAt(raw);
 				const guid = normalizeText(raw.guid) || normalizeText(raw.id);
+
 				items.push({
 					id: guid || link,
 					sourceId: ctx.sourceId,
+					publisher: googleNewsPublisher(raw, googleNews),
 					title,
 					url: link,
 					rank,

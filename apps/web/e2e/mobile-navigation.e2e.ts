@@ -31,7 +31,7 @@ test.describe("mobile topic and story navigation", () => {
 			).toBeVisible();
 			await page.keyboard.press("Escape");
 
-			await expect(page.getByText("综合自", { exact: true })).toBeInViewport();
+			await expect(page.getByText("引用自", { exact: true })).toBeInViewport();
 			await expect(
 				page.getByText("个来源", { exact: true }).first()
 			).toBeInViewport();
