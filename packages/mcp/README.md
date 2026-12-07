@@ -17,6 +17,7 @@ fetched and extracted by the API when not already cached.
 | `get_topic(topic, itemsPerSource?, maxAgeDays?, limit?, sourceIds?, lang?)` | A per-source listing, not a ranking; defaults 3 items per source, last 7 days, 60 items |
 | `get_source(sourceId, topic?, lang?)` | One source's full list |
 | `list_sources(topic?)` | Topics with their source ids, names and health |
+| `get_ai_events(cities?, from?, days?, includeClosed?)` | Offline and online AI events in China (meetups, hackathons, conferences), not news: "AI events in Shanghai this week". Cities in Chinese or English; events closed to registration are left out unless asked. Data from [aievents.yytyyf.com](https://aievents.yytyyf.com); confirm on the organiser's page |
 
 The server sends `instructions` that tell the client to start with
 `get_top_stories`. Every tool is read-only. Stories are clustered from news

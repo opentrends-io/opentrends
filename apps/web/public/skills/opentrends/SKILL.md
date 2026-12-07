@@ -71,8 +71,15 @@ not clustered, so add a `search` when the reader cares about them.
 - Event list of one topic: `GET /api/trends/{topic}/events?sort=score`
   (or `sort=time`); `offset` counts listed events, use `nextOffset`.
 - Topics and source ids: `GET /api/topics`; source health: `GET /api/sources`.
+- AI events in China (meetups, hackathons, conferences; not news):
+  `GET /api/ai-events?city=shanghai&days=7`. `city` in Chinese or English
+  (`上海 北京 深圳 杭州 广州 成都 线上`), repeat or comma list; `from`
+  (YYYY-MM-DD, China time, default today); `days` 1–60. Events closed to
+  registration are left out unless `includeClosed=true`. Titles are
+  Chinese; give `startsAt` with its `+08:00`, the venue and the organiser's
+  link (`sources`), and tell the reader to confirm there.
 - MCP (Streamable HTTP, no key): `https://api.opentrends.io/mcp`;
-  call `get_top_stories` first.
+  call `get_top_stories` first; `get_ai_events` for events by city.
 
 ## Errors
 

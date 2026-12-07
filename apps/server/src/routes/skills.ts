@@ -2,8 +2,8 @@ import { Hono } from "hono";
 
 export const OPENTRENDS_SKILL_MANIFEST = {
 	name: "opentrends",
-	version: "2026.12.05.1",
-	updatedAt: "2026-12-05T04:50:00Z",
+	version: "2026.12.07.1",
+	updatedAt: "2026-12-07T06:00:00Z",
 	baseUrl: "https://api.opentrends.io",
 	installUrl: "https://opentrends.io/agents",
 	skillUrl: "https://opentrends.io/skills/opentrends/SKILL.md",
@@ -19,6 +19,7 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 	],
 	endpoints: {
 		topStories: "/api/stories/top",
+		aiEvents: "/api/ai-events",
 		search: "/api/trends/search",
 		articleById: "/api/trends/article",
 		article: "/api/trends/:topic/sources/:sourceId/article",
@@ -42,6 +43,7 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 			"get_topic",
 			"get_source",
 			"list_sources",
+			"get_ai_events",
 		],
 	},
 	start:
@@ -73,6 +75,16 @@ export const OPENTRENDS_SKILL_MANIFEST = {
 				"Published in the response's ranking field: publishers reporting inside the window, weighted by freshness (half-life 24 h), plus a first-party bonus; stories first reported before the window are halved, stories only one publisher reported are halved (lists, how-tos and reviews do not count as reporting it), and such stories whose headline is a how-to, explainer, list or review come last",
 			coverage:
 				"Clustered from news outlets and the official channels of companies and labs (primarySource.firstHand marks a story led by one); Hacker News and other communities are not clustered, use search with sourceIds",
+		},
+		aiEvents: {
+			parameters: ["city", "from", "days", "includeClosed"],
+			city: "上海 北京 深圳 杭州 广州 成都 线上, or shanghai beijing shenzhen hangzhou guangzhou chengdu online; repeat or comma list; default all",
+			from: "YYYY-MM-DD in China time; default today",
+			days: "1..60; default 7",
+			includeClosed:
+				"true = also events whose registration is full, closed, cancelled or past its deadline; default false",
+			coverage:
+				"Offline and online AI events in China (not news) from aievents.yytyyf.com; titles in Chinese; confirm on the organiser's page (sources)",
 		},
 		events: {
 			sort: ["score", "time"],

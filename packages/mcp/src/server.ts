@@ -53,6 +53,7 @@ Which tool:
 - A company or keyword ("Anthropic", "TSMC") → search with since/until (history, original language) and, for a company's own blog, sourceIds such as ["anthropic-news","openai-news"]. Use list_sources to find ids.
 - Read a full article → get_article with sourceId and itemId from search or get_source.
 - get_topic lists sources and their latest items; it is not a ranking. Keep its defaults small.
+- "AI meetups / hackathons in Shanghai this week" → get_ai_events (offline and online events in China, not news). Remind the user to confirm on the organiser's page.
 
 Topics: featured (front page across fields plus Chinese hot lists), ai, programming (Hacker News, GitHub, dev blogs), hardware (devices, chips, makers), biotech, embodied (robotics, humanoids), cn (Chinese news and hot lists).
 Languages: en (default), zh, zh-Hant, ru, fr-FR, es-ES, de-DE, pt-BR. Translations are served only when already cached; missing ones come back null or in the original language, flagged.
@@ -328,6 +329,92 @@ export function formatTopStories(data: TopStories): string {
 	return [
 		`Top ${data.stories.length} of ${data.total} stories since ${data.windowStart} (${data.window}). Full fields, every outlet and translations are in structuredContent.`,
 		...data.stories.map(storyLine),
+	].join("\n");
+}
+
+export const AI_EVENT_CITIES = [
+	"上海",
+	"北京",
+	"深圳",
+	"杭州",
+	"广州",
+	"成都",
+	"线上",
+	"shanghai",
+	"beijing",
+	"shenzhen",
+	"hangzhou",
+	"guangzhou",
+	"chengdu",
+	"online",
+] as const;
+
+interface AiEvent {
+	city: string | null;
+	endsAt: string | null;
+	price: string | null;
+	registrationOpen: boolean | null;
+	sources: { name: string; url: string }[];
+	startsAt: string;
+	statusLabel: string | null;
+	timeUnknown?: boolean;
+	title: string;
+	url: string;
+	venue: string | null;
+}
+
+interface AiEvents {
+	events: AiEvent[];
+	from: string;
+	omittedClosed?: number;
+	to: string;
+}
+
+function eventWhen(event: AiEvent): string {
+	const day = event.startsAt.slice(0, 10);
+	if (event.timeUnknown) {
+		const last = event.endsAt?.slice(0, 10);
+		return last && last !== day ? `${day} to ${last}` : day;
+	}
+	const start = event.startsAt.slice(11, 16);
+	const endDay = event.endsAt?.slice(0, 10);
+	const endTime = event.endsAt?.slice(11, 16);
+	if (!(endDay && endTime)) {
+		return `${day} ${start}`;
+	}
+	return endDay === day
+		? `${day} ${start}–${endTime}`
+		: `${day} ${start} to ${endDay} ${endTime}`;
+}
+
+function registrationText(event: AiEvent): string {
+	if (event.registrationOpen === false) {
+		return "registration closed";
+	}
+	if (event.registrationOpen === null) {
+		return "registration not confirmed";
+	}
+	return event.statusLabel
+		? `registration: ${event.statusLabel}`
+		: "registration open";
+}
+
+export function formatAiEvents(data: AiEvents): string {
+	const omitted = data.omittedClosed
+		? ` ${data.omittedClosed} more can no longer be registered for (includeClosed=true lists them).`
+		: "";
+	if (data.events.length === 0) {
+		return `No AI events from ${data.from} to ${data.to}.${omitted}`;
+	}
+	return [
+		`${data.events.length} AI events from ${data.from} to ${data.to} (China time).${omitted} Confirm on the organiser's page before going.`,
+		...data.events.map((event, index) =>
+			[
+				`${index + 1}. ${event.title}`,
+				`   ${[eventWhen(event), event.city, event.venue, event.price, registrationText(event)].filter(Boolean).join(" · ")}`,
+				`   ${event.sources[0]?.url ?? event.url}`,
+			].join("\n")
+		),
 	].join("\n");
 }
 
@@ -762,6 +849,58 @@ export function createOpenTrendsMcpServer(
 				historyHint:
 					"Pass since and until to search retained history and paginate results.",
 			});
+		}
+	);
+
+	server.registerTool(
+		"get_ai_events",
+		{
+			title: "AI events in China",
+			description:
+				"Offline and online AI events in China (meetups, hackathons, workshops, conferences), not news: 'AI events in Shanghai this week'. Each event has title (Chinese), start and end with +08:00, city, venue, price, registration status, the organiser's pages (sources) and when it was last checked. Events whose registration is full, closed, cancelled or past its deadline are left out unless includeClosed is true. Data comes from aievents.yytyyf.com; tell the user to confirm on the organiser's page.",
+			inputSchema: {
+				cities: z
+					.array(z.enum(AI_EVENT_CITIES))
+					.min(1)
+					.max(AI_EVENT_CITIES.length)
+					.optional()
+					.describe(
+						"Cities, in Chinese or English: 上海/shanghai, 北京/beijing, 深圳/shenzhen, 杭州/hangzhou, 广州/guangzhou, 成都/chengdu, 线上/online (events you can join online). Default all."
+					),
+				from: z.iso
+					.date()
+					.optional()
+					.describe("First day, YYYY-MM-DD in China time; default today"),
+				days: z
+					.number()
+					.int()
+					.min(1)
+					.max(60)
+					.default(7)
+					.describe("How many days from 'from', default 7, max 60"),
+				includeClosed: z
+					.boolean()
+					.default(false)
+					.describe("true = also list events you can no longer register for"),
+			},
+			annotations: readOnly,
+		},
+		async ({ cities, days, from, includeClosed }) => {
+			const { data } = await getJson<AiEvents>(
+				baseUrl,
+				"/api/ai-events",
+				{
+					days: String(days),
+					...(cities?.length ? { city: cities.join(",") } : {}),
+					...(from ? { from } : {}),
+					...(includeClosed ? { includeClosed: "true" } : {}),
+				},
+				fetcher
+			);
+			return {
+				content: [{ text: formatAiEvents(data), type: "text" as const }],
+				structuredContent: data as unknown as Record<string, unknown>,
+			};
 		}
 	);
 

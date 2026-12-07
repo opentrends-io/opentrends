@@ -245,6 +245,7 @@ test("tool schemas carry enums, defaults and read-only hints", async () => {
 		result.tools.map((tool: Record<string, any>) => [tool.name, tool])
 	);
 	expect([...tools.keys()].sort()).toEqual([
+		"get_ai_events",
 		"get_article",
 		"get_digest",
 		"get_source",

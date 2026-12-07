@@ -88,6 +88,41 @@ const outlet = object({ name: string, url: string, publishedAt: string }, [
 	"publishedAt",
 ]);
 const nullableString: Schema = { type: "string", nullable: true };
+const nullableBoolean: Schema = { type: "boolean", nullable: true };
+const aiEvent = object(
+	{
+		id: string,
+		title: string,
+		url: string,
+		startsAt: string,
+		endsAt: nullableString,
+		timeUnknown: boolean,
+		city: string,
+		mode: string,
+		venue: nullableString,
+		address: nullableString,
+		price: nullableString,
+		free: nullableBoolean,
+		status: choices([
+			"open",
+			"unverified",
+			"qr",
+			"full",
+			"closed",
+			"cancelled",
+		]),
+		statusLabel: string,
+		registrationUrl: nullableString,
+		registrationDeadline: nullableString,
+		registrationOpen: nullableBoolean,
+		organizer: nullableString,
+		format: nullableString,
+		topics: array(string),
+		sources: array(object({ name: string, url: string }, ["url"])),
+		checkedAt: nullableString,
+	},
+	["id", "title", "url", "startsAt", "city", "status", "registrationOpen"]
+);
 const story = object(
 	{
 		rank: integer,
@@ -392,6 +427,37 @@ const operations = {
 			400: invalidParameter,
 			404: notFound,
 			503: unavailable,
+		},
+	},
+	aiEvents: {
+		summary: "List AI meetups, hackathons and conferences in China by city",
+		description: `${manifest.query.aiEvents.coverage}. city: ${manifest.query.aiEvents.city}. from: ${manifest.query.aiEvents.from}. days: ${manifest.query.aiEvents.days}. includeClosed: ${manifest.query.aiEvents.includeClosed}.`,
+		parameters: [
+			query("city", string),
+			query("from", { type: "string", format: "date" }),
+			query("days", { type: "integer", minimum: 1, maximum: 60, default: 7 }),
+			query("includeClosed", boolean),
+		],
+		responses: {
+			200: json(
+				"AI events starting or running in the window, China time",
+				object(
+					{
+						from: string,
+						to: string,
+						days: integer,
+						timezone: string,
+						cities: array(string),
+						count: integer,
+						omittedClosed: integer,
+						note: string,
+						events: array(aiEvent),
+					},
+					["from", "to", "count", "events"]
+				)
+			),
+			400: invalidParameter,
+			502: error("The AI events service did not answer."),
 		},
 	},
 	topics: {

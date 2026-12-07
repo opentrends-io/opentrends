@@ -29,12 +29,13 @@ Stories are clustered from news outlets and from the official channels of compan
 - `GET https://api.opentrends.io/api/trends/{topic}/sources/{sourceId}?lang=zh` — one source, full item list
 - `GET https://api.opentrends.io/api/topics` — topics with their source ids; `GET https://api.opentrends.io/api/sources` — source metadata and health
 - `GET https://api.opentrends.io/api/trends/{topic}/feed.xml?lang=zh` and `/summary.xml?lang=zh&window=today` — RSS 2.0
+- `GET https://api.opentrends.io/api/ai-events?city=shanghai&days=7` — offline and online AI events in China (meetups, hackathons, conferences; not news) from [aievents.yytyyf.com](https://aievents.yytyyf.com). `city`: `上海 北京 深圳 杭州 广州 成都 线上` or `shanghai beijing shenzhen hangzhou guangzhou chengdu online`, repeat or comma list, default all; `from` (YYYY-MM-DD, China time, default today); `days` (1–60, default 7); `includeClosed=true` also lists events whose registration is full, closed, cancelled or past its deadline. Each event has Chinese `title`, `startsAt`/`endsAt` with `+08:00` (`timeUnknown: true` means only the date is known), `city`, `venue`, `price`, `registrationOpen` (`null` = not confirmed), `sources[]` (the organiser's pages) and `checkedAt`. Tell readers to confirm on the organiser's page.
 
 An invalid value returns `400 {"error":"invalid_parameter","parameter","value","allowed","message"}`; it never silently falls back to a default.
 
 ## MCP
 
-`https://api.opentrends.io/mcp` — Streamable HTTP, stateless, no key. Tools: `get_top_stories` (call first for "what matters"), `get_digest`, `search`, `get_article`, `get_topic`, `get_source`, `list_sources`. All are read-only. Claude Code: `claude mcp add --transport http opentrends https://api.opentrends.io/mcp`.
+`https://api.opentrends.io/mcp` — Streamable HTTP, stateless, no key. Tools: `get_top_stories` (call first for "what matters"), `get_digest`, `search`, `get_article`, `get_topic`, `get_source`, `list_sources`, `get_ai_events` (AI meetups and hackathons in China by city and date). All are read-only. Claude Code: `claude mcp add --transport http opentrends https://api.opentrends.io/mcp`.
 
 Topics: `featured` (the cross-topic landing digest), `ai`, `programming`, `hardware`, `biotech`, `embodied`, `cn`.
 Languages: `en`, `zh`, `zh-Hant`, `ru`, `fr-FR`, `es-ES`, `de-DE`, `pt-BR`.
