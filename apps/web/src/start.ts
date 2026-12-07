@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n";
 
 const LOCALE_COOKIE = "PARAGLIDE_LOCALE";
 const LOCALE_MAX_AGE = 60 * 60 * 24 * 400;
+const EVENTS_SHORTLINK_PATH = /^\/(?:ai-events|huodong)\/?$/;
 const HTML_ACCEPT_RE = /\btext\/html\b/;
 
 function parseCookieLocale(cookieHeader: string | null): Locale | undefined {
@@ -79,7 +80,8 @@ const localeRedirectMiddleware = createMiddleware().server(
 		}
 
 		const url = new URL(request.url);
-		if (pathLocale(url.pathname)) {
+		// The calendar short links are global redirects with no localized route.
+		if (pathLocale(url.pathname) || EVENTS_SHORTLINK_PATH.test(url.pathname)) {
 			return next();
 		}
 
