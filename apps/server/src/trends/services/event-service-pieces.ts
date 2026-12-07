@@ -10,7 +10,7 @@ import { normalizeEventText } from "./event-text";
 // "How to rename…", "Common problems with … and how to fix them",
 // "… – here's how", "The pros and cons of…".
 const HOW_TO_RE =
-	/^how to\b|\bhow to (?:fix|watch|use|get|set up|choose|pick|buy|make)\b|\bhere['’]s (?:how|why|where|what)\b|\band how (?:to|it works|does it work)\b|\bpros and cons\b|\bcommon problems\b/i;
+	/^how to\b|\bhow to (?:fix|watch|use|get|set up|choose|pick|buy|make)\b|\bhere['’]s (?:how|why|where|what)\b|\b(?:there['’]s|here['’]s) (?:a|the) fix\b|\band how (?:to|it works|does it work)\b|\bpros and cons\b|\bcommon problems\b/i;
 // "Why iPhones hold their value…", "What is a solar inverter…",
 // "How long do solar batteries usually last?". "How TikTok turns…" is
 // reporting and stays out.

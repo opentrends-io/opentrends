@@ -48,6 +48,7 @@ const SERVICE_PIECES = [
 	"Stop accidentally triggering Siri by changing these accessibility settings",
 	"Don't throw out your old PC power supply — do this instead",
 	"Don’t Forget to Type These Magic Words if You’re Buying Gifts on Amazon",
+	"Samsung's One UI 9 update may have slowed your phone down, but there's a fix",
 ];
 
 const NEWS = [
