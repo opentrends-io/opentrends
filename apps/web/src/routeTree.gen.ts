@@ -35,6 +35,7 @@ import { Route as Char123LocaleChar125ViewsCalendarRouteImport } from './routes/
 import { Route as Char123LocaleChar125ViewsTrendsIndexRouteImport } from './routes/{-$locale}/_views/trends.index'
 import { Route as Char123LocaleChar125TrendsTopicArchiveRouteImport } from './routes/{-$locale}/trends.$topic.archive'
 import { Route as Char123LocaleChar125TrendsTopicDayRouteImport } from './routes/{-$locale}/trends.$topic.$day'
+import { Route as Char123LocaleChar125DailyTopicDayRouteImport } from './routes/{-$locale}/daily.$topic.$day'
 import { Route as Char123LocaleChar125ViewsTrendsTopicRouteImport } from './routes/{-$locale}/_views/trends.$topic'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -186,6 +187,12 @@ const Char123LocaleChar125TrendsTopicDayRoute =
     path: '/{-$locale}/trends/$topic/$day',
     getParentRoute: () => rootRouteImport,
   } as any)
+const Char123LocaleChar125DailyTopicDayRoute =
+  Char123LocaleChar125DailyTopicDayRouteImport.update({
+    id: '/{-$locale}/daily/$topic/$day',
+    path: '/{-$locale}/daily/$topic/$day',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const Char123LocaleChar125ViewsTrendsTopicRoute =
   Char123LocaleChar125ViewsTrendsTopicRouteImport.update({
     id: '/$topic',
@@ -218,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/skills/opentrends': typeof Char123LocaleChar125SkillsOpentrendsRoute
   '/{-$locale}/sources/$id': typeof Char123LocaleChar125SourcesIdRoute
   '/{-$locale}/trends/$topic': typeof Char123LocaleChar125ViewsTrendsTopicRoute
+  '/{-$locale}/daily/$topic/$day': typeof Char123LocaleChar125DailyTopicDayRoute
   '/{-$locale}/trends/$topic/$day': typeof Char123LocaleChar125TrendsTopicDayRoute
   '/{-$locale}/trends/$topic/archive': typeof Char123LocaleChar125TrendsTopicArchiveRoute
   '/{-$locale}/trends/': typeof Char123LocaleChar125ViewsTrendsIndexRoute
@@ -245,6 +253,7 @@ export interface FileRoutesByTo {
   '/{-$locale}/skills/opentrends': typeof Char123LocaleChar125SkillsOpentrendsRoute
   '/{-$locale}/sources/$id': typeof Char123LocaleChar125SourcesIdRoute
   '/{-$locale}/trends/$topic': typeof Char123LocaleChar125ViewsTrendsTopicRoute
+  '/{-$locale}/daily/$topic/$day': typeof Char123LocaleChar125DailyTopicDayRoute
   '/{-$locale}/trends/$topic/$day': typeof Char123LocaleChar125TrendsTopicDayRoute
   '/{-$locale}/trends/$topic/archive': typeof Char123LocaleChar125TrendsTopicArchiveRoute
   '/{-$locale}/trends': typeof Char123LocaleChar125ViewsTrendsIndexRoute
@@ -275,6 +284,7 @@ export interface FileRoutesById {
   '/{-$locale}/skills/opentrends': typeof Char123LocaleChar125SkillsOpentrendsRoute
   '/{-$locale}/sources_/$id': typeof Char123LocaleChar125SourcesIdRoute
   '/{-$locale}/_views/trends/$topic': typeof Char123LocaleChar125ViewsTrendsTopicRoute
+  '/{-$locale}/daily/$topic/$day': typeof Char123LocaleChar125DailyTopicDayRoute
   '/{-$locale}/trends/$topic/$day': typeof Char123LocaleChar125TrendsTopicDayRoute
   '/{-$locale}/trends/$topic/archive': typeof Char123LocaleChar125TrendsTopicArchiveRoute
   '/{-$locale}/_views/trends/': typeof Char123LocaleChar125ViewsTrendsIndexRoute
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/skills/opentrends'
     | '/{-$locale}/sources/$id'
     | '/{-$locale}/trends/$topic'
+    | '/{-$locale}/daily/$topic/$day'
     | '/{-$locale}/trends/$topic/$day'
     | '/{-$locale}/trends/$topic/archive'
     | '/{-$locale}/trends/'
@@ -333,6 +344,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/skills/opentrends'
     | '/{-$locale}/sources/$id'
     | '/{-$locale}/trends/$topic'
+    | '/{-$locale}/daily/$topic/$day'
     | '/{-$locale}/trends/$topic/$day'
     | '/{-$locale}/trends/$topic/archive'
     | '/{-$locale}/trends'
@@ -362,6 +374,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/skills/opentrends'
     | '/{-$locale}/sources_/$id'
     | '/{-$locale}/_views/trends/$topic'
+    | '/{-$locale}/daily/$topic/$day'
     | '/{-$locale}/trends/$topic/$day'
     | '/{-$locale}/trends/$topic/archive'
     | '/{-$locale}/_views/trends/'
@@ -387,6 +400,7 @@ export interface RootRouteChildren {
   Char123LocaleChar125EventsFlowRoute: typeof Char123LocaleChar125EventsFlowRoute
   Char123LocaleChar125SkillsOpentrendsRoute: typeof Char123LocaleChar125SkillsOpentrendsRoute
   Char123LocaleChar125SourcesIdRoute: typeof Char123LocaleChar125SourcesIdRoute
+  Char123LocaleChar125DailyTopicDayRoute: typeof Char123LocaleChar125DailyTopicDayRoute
   Char123LocaleChar125TrendsTopicDayRoute: typeof Char123LocaleChar125TrendsTopicDayRoute
   Char123LocaleChar125TrendsTopicArchiveRoute: typeof Char123LocaleChar125TrendsTopicArchiveRoute
 }
@@ -575,6 +589,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LocaleChar125TrendsTopicDayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/{-$locale}/daily/$topic/$day': {
+      id: '/{-$locale}/daily/$topic/$day'
+      path: '/{-$locale}/daily/$topic/$day'
+      fullPath: '/{-$locale}/daily/$topic/$day'
+      preLoaderRoute: typeof Char123LocaleChar125DailyTopicDayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/{-$locale}/_views/trends/$topic': {
       id: '/{-$locale}/_views/trends/$topic'
       path: '/$topic'
@@ -646,6 +667,8 @@ const rootRouteChildren: RootRouteChildren = {
   Char123LocaleChar125SkillsOpentrendsRoute:
     Char123LocaleChar125SkillsOpentrendsRoute,
   Char123LocaleChar125SourcesIdRoute: Char123LocaleChar125SourcesIdRoute,
+  Char123LocaleChar125DailyTopicDayRoute:
+    Char123LocaleChar125DailyTopicDayRoute,
   Char123LocaleChar125TrendsTopicDayRoute:
     Char123LocaleChar125TrendsTopicDayRoute,
   Char123LocaleChar125TrendsTopicArchiveRoute:

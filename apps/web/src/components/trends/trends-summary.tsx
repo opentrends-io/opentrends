@@ -26,7 +26,7 @@ import {
 	useLocale,
 	useT,
 } from "@/lib/i18n";
-import { topicSeo } from "@/lib/topic-seo";
+import { isSeoTopicId, topicSeo } from "@/lib/topic-seo";
 
 import {
 	CitationLinkPopover,
@@ -136,9 +136,25 @@ function DigestLineBody({
 	const lead = LINE_LEAD_RE.exec(plain);
 	const takeaway = lead?.[1] ?? plain.replace(BOLD_MARKS_RE, "");
 	const reason = lead ? lead[2]?.trim() : "";
+	const sourceUrl = numbers
+		.map((n) => citations.get(n)?.url)
+		.find(
+			(url) => url && (url.startsWith("https://") || url.startsWith("http://"))
+		);
 	return (
 		<>
-			<span className="font-semibold">{takeaway}</span>
+			{sourceUrl ? (
+				<a
+					className="font-semibold hover:underline"
+					href={sourceUrl}
+					rel="noopener noreferrer"
+					target="_blank"
+				>
+					{takeaway}
+				</a>
+			) : (
+				<span className="font-semibold">{takeaway}</span>
+			)}
 			{reason ? ` — ${reason}` : null}{" "}
 			{numbers.map((n) => {
 				const url = citations.get(n)?.url;
@@ -797,6 +813,43 @@ function SummaryRecoveryNotice({
 	);
 }
 
+function hasPublicBoard(locale: Locale, topicId: string) {
+	return (locale === "en" || locale === "zh") && isSeoTopicId(topicId);
+}
+function DigestPeriod({
+	locale,
+	topicId,
+	summaryWindow,
+	t,
+}: {
+	locale: Locale;
+	topicId: string;
+	summaryWindow: SummaryWindow;
+	t: Translator;
+}) {
+	const hasDailyBoard = hasPublicBoard(locale, topicId);
+	return (
+		<>
+			{" "}
+			<span className="text-[12px] text-[var(--text-primary)]">
+				·{" "}
+				{t(
+					hasDailyBoard && summaryWindow === "today"
+						? "summary.aiDigest"
+						: WINDOW_HEADING_KEYS[summaryWindow]
+				)}
+			</span>
+			{hasDailyBoard && (
+				<a
+					className="text-[var(--accent-blue)] hover:underline"
+					href={`/${locale}/daily/${encodeURIComponent(topicId)}/today`}
+				>
+					{t("summary.dailyBoard")} →
+				</a>
+			)}
+		</>
+	);
+}
 export function TrendsSummary({
 	collapsed,
 	initialDigest,
@@ -851,6 +904,7 @@ export function TrendsSummary({
 		title ??
 		topicSeo(topicId, locale, translatedTopic)?.title ??
 		(translatedTopic === topicKey ? page.title : translatedTopic);
+	const hasDailyBoard = hasPublicBoard(locale, topicId);
 	const showTopicTags = shouldShowDigestTopicTags(topicId);
 	const [shareOpen, setShareOpen] = useState(false);
 	// Five lines are a glance; the rest are a click away, and the choice
@@ -1036,9 +1090,12 @@ export function TrendsSummary({
 						<TitleTag className="m-0 font-normal text-[12px] text-[var(--text-primary)]">
 							{subject}
 						</TitleTag>
-						<span className="text-[12px] text-[var(--text-primary)]">
-							· {t(WINDOW_HEADING_KEYS[summaryWindow])}
-						</span>
+						<DigestPeriod
+							locale={locale}
+							summaryWindow={summaryWindow}
+							t={t}
+							topicId={topicId}
+						/>
 						<span className="hidden sm:inline">·</span>
 						<span className="hidden min-w-0 flex-wrap items-center gap-1.5 tabular-nums sm:inline-flex">
 							<span>{t("summary.synthesizedFrom")}</span>
@@ -1121,6 +1178,7 @@ export function TrendsSummary({
 					</div>
 					{shareOpen ? (
 						<SummaryShareDialog
+							editorial={hasDailyBoard}
 							entries={digestEntries}
 							onOpenChange={setShareOpen}
 							open={shareOpen}

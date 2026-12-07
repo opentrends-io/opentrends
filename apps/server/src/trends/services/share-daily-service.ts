@@ -1,8 +1,7 @@
-// The daily share edition: one frozen list per topic, language and day
-// (UTC+8), rebuilt every few hours while the day is current and then kept
-// for a week, and a PNG per list and variant. Lists and PNGs live in KV, so
-// the image URL is cheap and the image and its JSON always agree.
+// Daily boards and their immutable editions are retained for 400 days.
+// The 15-minute ranking update is shared with the briefing API.
 import { getWorkerBindings } from "../../runtime";
+import { RANKING_PERIOD_MS } from "./daily-ranking";
 import {
 	SHARE_CARD_LAYOUT_VERSION,
 	type ShareCardInput,
@@ -17,11 +16,11 @@ import {
 } from "./share-daily-stories";
 
 const SNAPSHOT_SCHEMA_VERSION = 1;
-const MINUTE_MS = 60_000;
+
 /** A current day's list is rebuilt this often, so evening posts are fresh. */
-export const SNAPSHOT_REFRESH_MS = 120 * MINUTE_MS;
+export const SNAPSHOT_REFRESH_MS = RANKING_PERIOD_MS;
 /** While titles are still being translated, rebuild sooner. */
-export const SNAPSHOT_PENDING_REFRESH_MS = 15 * MINUTE_MS;
+export const SNAPSHOT_PENDING_REFRESH_MS = RANKING_PERIOD_MS;
 const STORE_TTL_SECONDS = 8 * 24 * 60 * 60;
 
 export interface DailyShareSnapshot {
@@ -34,6 +33,7 @@ export interface DailyShareSnapshot {
 	stories: DailyShareStory[];
 	topic: string;
 	translationsPending: boolean;
+	versioned?: boolean;
 }
 
 export interface DailyShareStore {
@@ -89,7 +89,12 @@ function isFresh(snapshot: DailyShareSnapshot, now: Date): boolean {
 	const limit = snapshot.translationsPending
 		? SNAPSHOT_PENDING_REFRESH_MS
 		: SNAPSHOT_REFRESH_MS;
-	return age >= 0 && age < limit;
+	return (
+		age >= 0 &&
+		age < limit &&
+		Math.floor(now.getTime() / RANKING_PERIOD_MS) ===
+			Math.floor(snapshot.builtAt / RANKING_PERIOD_MS)
+	);
 }
 
 /**
@@ -98,12 +103,28 @@ function isFresh(snapshot: DailyShareSnapshot, now: Date): boolean {
  * too few stories, or fails, keeps serving the last good list.
  */
 export async function resolveDailySnapshot(
-	params: { date: string; lang: ShareLanguage; topic: string },
+	params: {
+		date: string;
+		edition?: string;
+		lang: ShareLanguage;
+		topic: string;
+	},
 	deps: DailyShareDeps
 ): Promise<DailySnapshotResult> {
 	const now = deps.now();
 	const key = snapshotKey(params.topic, params.lang, params.date);
+	if (params.edition) {
+		const pinned = await deps.store.getSnapshot(`${key}:${params.edition}`);
+		if (pinned?.id === params.edition) {
+			return { kind: "ok", snapshot: pinned };
+		}
+		return { kind: "not_found" };
+	}
 	const existing = await deps.store.getSnapshot(key);
+	if (existing && !existing.versioned) {
+		await deps.store.putSnapshot(`${key}:${existing.id}`, existing);
+		await deps.store.putSnapshot(key, { ...existing, versioned: true });
+	}
 	if (params.date !== shareDateFor(now)) {
 		return existing
 			? { kind: "ok", snapshot: existing }
@@ -134,9 +155,13 @@ export async function resolveDailySnapshot(
 		lang: params.lang,
 		schemaVersion: SNAPSHOT_SCHEMA_VERSION,
 		stories: source.stories,
+		versioned: true,
 		topic: params.topic,
 		translationsPending: source.translationsPending,
 	};
+	if (existing?.id !== snapshot.id) {
+		await deps.store.putSnapshot(`${key}:${snapshot.id}`, snapshot);
+	}
 	await deps.store.putSnapshot(key, snapshot);
 	return { kind: "ok", snapshot };
 }
@@ -154,6 +179,7 @@ export async function getDailyShareImage(
 	}
 	const png = await deps.render({
 		date: snapshot.date,
+		edition: snapshot.id,
 		lang: snapshot.lang,
 		source: options.source,
 		stories: snapshot.stories,
@@ -210,11 +236,16 @@ export const kvDailyShareStore: DailyShareStore = {
 	},
 	async putSnapshot(key, snapshot) {
 		try {
-			await getWorkerBindings()?.HOT_CACHE.put(key, JSON.stringify(snapshot), {
-				expirationTtl: STORE_TTL_SECONDS,
+			const kv = getWorkerBindings()?.HOT_CACHE;
+			if (!kv) {
+				throw new Error("Daily edition storage unavailable");
+			}
+			await kv.put(key, JSON.stringify(snapshot), {
+				expirationTtl: 400 * 24 * 60 * 60,
 			});
 		} catch (error) {
 			console.warn("[share] failed to store list", { error, key });
+			throw error;
 		}
 	},
 };

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { dailyRankingCacheControl } from "../trends/services/daily-ranking";
 import { EventEmbeddingNotConfiguredError } from "../trends/services/event-embedding";
 import { TopicNotFoundError } from "../trends/services/get-trends-page";
 import {
@@ -38,14 +39,16 @@ import { TrendsSnapshotsUnavailableError } from "../trends/services/trends-snaps
 //   ref      x | jike | xhs | telegram | ...  → utm_source of the QR/link
 
 const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const EDITION_RE = /^[a-f0-9]{16}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Today's edition changes during the day; keep copies short so it rolls over.
-const CURRENT_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
+
 const PAST_CACHE_CONTROL = "public, max-age=86400, s-maxage=86400";
 const ERROR_RETRY_SECONDS = "60";
 
 interface ShareParams {
 	date: string;
+	edition?: string;
 	isToday: boolean;
 	lang: ShareLanguage;
 	ref?: string;
@@ -101,11 +104,16 @@ export function parseShareParams(
 	if (date > today) {
 		return { error: "date_in_future" };
 	}
+	const edition = query("edition");
+	if (edition !== undefined && !(EDITION_RE.test(edition) && query("date"))) {
+		return { error: "invalid_edition" };
+	}
 	const ref = query("ref") || undefined;
 	return {
 		params: {
 			date,
 			isToday: date === today,
+			edition,
 			lang,
 			ref,
 			source: shareSourceForRef(ref),
@@ -173,6 +181,7 @@ function imageUrl(
 	url.searchParams.set("lang", snapshot.lang);
 	url.searchParams.set("variant", variant);
 	url.searchParams.set("date", snapshot.date);
+	url.searchParams.set("edition", snapshot.id);
 	if (ref) {
 		url.searchParams.set("ref", ref);
 	}
@@ -201,6 +210,8 @@ export function dailyShareJson(
 		footnote: copy.footnote,
 		link: shareLandingUrl({
 			content: "post",
+			date: snapshot.date,
+			edition: snapshot.id,
 			lang: snapshot.lang,
 			source: params.source,
 			topic: snapshot.topic,
@@ -212,6 +223,7 @@ export function dailyShareJson(
 			])
 		),
 		stories: snapshot.stories.map((story, index) => ({
+			id: story.id,
 			rank: index + 1,
 			title: story.title,
 			source: story.sourceName,
@@ -270,9 +282,10 @@ export function createShareRoutes(
 					dailyShareJson(result.snapshot, params, new URL(c.req.url).origin),
 					200,
 					{
-						"Cache-Control": params.isToday
-							? CURRENT_CACHE_CONTROL
-							: PAST_CACHE_CONTROL,
+						"Cache-Control":
+							params.isToday && !params.edition
+								? dailyRankingCacheControl(deps.now().getTime())
+								: PAST_CACHE_CONTROL,
 						"X-Share-Edition": result.snapshot.id,
 					}
 				);
@@ -305,9 +318,10 @@ export function createShareRoutes(
 				);
 				const response = new Response(png, {
 					headers: {
-						"Cache-Control": params.isToday
-							? CURRENT_CACHE_CONTROL
-							: PAST_CACHE_CONTROL,
+						"Cache-Control":
+							params.isToday && !params.edition
+								? dailyRankingCacheControl(deps.now().getTime())
+								: PAST_CACHE_CONTROL,
 						"Content-Disposition": `inline; filename="opentrends-${snapshot.topic}-${snapshot.date}-${snapshot.lang}-${params.variant}.png"`,
 						"Content-Type": "image/png",
 						ETag: `"${snapshot.id}-${params.variant}-${params.source}"`,

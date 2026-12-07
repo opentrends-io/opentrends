@@ -37,10 +37,12 @@ function timeline(items: readonly SourceItem[]): SourceItem[] {
 
 export function EventDetailDialog({
 	event,
+	linkedId,
 	onOpenChange,
 	open,
 }: {
 	event: EventFeedItem | undefined;
+	linkedId?: string;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
@@ -48,11 +50,11 @@ export function EventDetailDialog({
 	const locale = useLocale();
 	const detailQuery = useQuery({
 		...trendEventDetailQueryOptions(
-			event?.eventId ?? "",
+			event?.eventId ?? linkedId ?? "",
 			event?.topicId,
 			locale
 		),
-		enabled: open && Boolean(event),
+		enabled: open && Boolean(event || linkedId),
 	});
 	const sources = useMemo(
 		() => new Map((event?.sources ?? []).map((s) => [s.sourceId, s])),
@@ -64,14 +66,14 @@ export function EventDetailDialog({
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="leading-snug">
-						{event?.title ?? t("events.heading")}
+						{event?.title ?? detailQuery.data?.title ?? t("events.heading")}
 					</DialogTitle>
 				</DialogHeader>
 				<ScrollArea className="min-h-0 flex-1 overflow-hidden">
 					<div className="flex flex-col gap-3 p-1">
-						{event?.summary ? (
+						{(event?.summary ?? detailQuery.data?.summary) ? (
 							<p className="text-[13px] text-[var(--text-secondary)] leading-[1.6]">
-								{event.summary}
+								{event?.summary ?? detailQuery.data?.summary}
 							</p>
 						) : null}
 						<h3 className="font-semibold text-[12px] text-[var(--text-muted)]">

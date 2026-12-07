@@ -408,3 +408,41 @@ describe("share routes", () => {
 		expect(past.status).toBe(404);
 	});
 });
+
+test("an image and QR keep the exact edition after the list refreshes", async () => {
+	const store = memoryStore();
+	const firstApp = createShareRoutes(deps({ store }), () => undefined);
+	const initial = (await (
+		await firstApp.request("http://api.test/daily.json?topic=ai&lang=en")
+	).json()) as { edition: string; link: string; images: { qr: string } };
+	expect(new URL(initial.images.qr).searchParams.get("edition")).toBe(
+		initial.edition
+	);
+	expect(new URL(initial.link).searchParams.get("edition")).toBe(
+		initial.edition
+	);
+	const later = createShareRoutes(
+		deps({
+			store,
+			now: new Date(NOW.getTime() + SNAPSHOT_REFRESH_MS + 1000),
+			load: async () => ({ stories: stories(8), translationsPending: false }),
+		}),
+		() => undefined
+	);
+	const refreshed = (await (
+		await later.request("http://api.test/daily.json?topic=ai&lang=en")
+	).json()) as { edition: string };
+	expect(refreshed.edition).not.toBe(initial.edition);
+	const pinned = await later.request(
+		`/daily.png${new URL(initial.images.qr).search}`
+	);
+	expect(pinned.status).toBe(200);
+	expect(pinned.headers.get("X-Share-Edition")).toBe(initial.edition);
+	expect(
+		(
+			await later.request(
+				"http://api.test/daily.json?topic=ai&lang=en&date=2026-12-05&edition=0000000000000000"
+			)
+		).status
+	).toBe(404);
+});

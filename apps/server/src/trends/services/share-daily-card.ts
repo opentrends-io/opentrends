@@ -13,7 +13,7 @@ const NUMBER_WIDTH = 60;
 const TEXT_WIDTH = CONTENT_WIDTH - NUMBER_WIDTH;
 
 /** Bump when the card's look changes, so stored PNGs are drawn again. */
-export const SHARE_CARD_LAYOUT_VERSION = 1;
+export const SHARE_CARD_LAYOUT_VERSION = 2;
 
 export type ShareVariant = "brand" | "qr" | "url";
 export const SHARE_VARIANTS: readonly ShareVariant[] = ["qr", "url", "brand"];
@@ -119,15 +119,22 @@ export function shareSourceForRef(ref: string | undefined): string {
 /** The page a share image points to, tagged so GA4 can tell platforms apart. */
 export function shareLandingUrl(options: {
 	content: string;
+	date?: string;
+	edition?: string;
 	lang: ShareLanguage;
 	source: string;
 	topic: string;
 }): string {
 	const prefix = options.lang === "en" ? "" : `/${options.lang}`;
 	const url = new URL(
-		`${prefix}/trends/${encodeURIComponent(options.topic)}`,
+		options.date
+			? `/${options.lang}/daily/${encodeURIComponent(options.topic)}/${options.date}`
+			: `${prefix}/trends/${encodeURIComponent(options.topic)}`,
 		SHARE_SITE_URL
 	);
+	if (options.edition) {
+		url.searchParams.set("edition", options.edition);
+	}
 	url.searchParams.set("utm_source", options.source);
 	url.searchParams.set("utm_medium", "social");
 	url.searchParams.set("utm_campaign", "daily_digest");
@@ -236,6 +243,7 @@ const FOOTER_COPY: Record<
 
 export interface ShareCardInput {
 	date: string;
+	edition?: string;
 	lang: ShareLanguage;
 	/** utm_source for the QR code (qr variant only). */
 	source: string;
@@ -455,6 +463,8 @@ function footer(input: ShareCardInput): CardNode {
 	}
 	const target = shareLandingUrl({
 		content: "qr",
+		date: input.date,
+		edition: input.edition,
 		lang: input.lang,
 		source: input.source,
 		topic: input.topic,

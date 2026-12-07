@@ -5,6 +5,7 @@ export interface DigestEntry {
 	takeaway: string;
 }
 
+export type PosterVariant = "qr" | "url" | "brand";
 export interface ShareImageInput {
 	dateLabel: string;
 	entries: DigestEntry[];
@@ -16,6 +17,7 @@ export interface ShareImageInput {
 	url: string;
 	/** Short form of the URL printed next to the QR code. */
 	urlLabel: string;
+	variant?: PosterVariant;
 }
 
 const ENTRY_RE = /^\s*\d+[.)]\s+(.*)$/;
@@ -270,7 +272,14 @@ function drawFooter(
 	}
 	ctx.font = `500 13px ${theme.fontFamily}`;
 	ctx.fillStyle = theme.accent;
-	ctx.fillText(input.urlLabel, PADDING, y + 2);
+	ctx.fillText(
+		input.variant === "brand" ? "OpenTrends" : input.urlLabel,
+		PADDING,
+		y + 2
+	);
+	if (input.variant && input.variant !== "qr") {
+		return;
+	}
 	ctx.font = `400 12px ${theme.fontFamily}`;
 	ctx.fillStyle = theme.secondary;
 	ctx.fillText(input.scanHint, PADDING, y + 22);
@@ -321,16 +330,27 @@ export async function renderShareImage(input: ShareImageInput): Promise<Blob> {
 
 	// Resizing resets the context, so every style is set again while drawing.
 	canvas.width = WIDTH * SCALE;
-	canvas.height = height * SCALE;
+	const pageHeight = 720;
+	canvas.height = pageHeight * SCALE;
 	ctx.scale(SCALE, SCALE);
 	ctx.textBaseline = "alphabetic";
 	ctx.fillStyle = theme.background;
-	ctx.fillRect(0, 0, WIDTH, height);
+	ctx.fillRect(0, 0, WIDTH, pageHeight);
 
 	drawHeader(ctx, theme, input, logo);
 	drawHeading(ctx, theme, input);
-	const entriesBottom = drawEntries(ctx, theme, layouts);
-	drawFooter(ctx, theme, input, entriesBottom);
+	const bodyTop = HEADER_HEIGHT + HEADING_HEIGHT;
+	const fit = Math.min(
+		1,
+		(pageHeight - bodyTop - FOOTER_HEIGHT) /
+			Math.max(1, height - bodyTop - FOOTER_HEIGHT)
+	);
+	ctx.save();
+	ctx.translate((WIDTH - WIDTH * fit) / 2, bodyTop * (1 - fit));
+	ctx.scale(fit, fit);
+	drawEntries(ctx, theme, layouts);
+	ctx.restore();
+	drawFooter(ctx, theme, input, pageHeight - FOOTER_HEIGHT);
 
 	return new Promise((resolve, reject) => {
 		canvas.toBlob((blob) => {

@@ -1,6 +1,7 @@
 // Where the daily share list comes from: the ranked top-stories service, so
 // the image, its JSON twin and GET /api/stories/top show the same stories in
 // the same order.
+import { getBriefingStories } from "./daily-ranking";
 import { getEventFeed } from "./event-feed";
 import {
 	cleanShareText,
@@ -9,7 +10,7 @@ import {
 	outletName,
 	type ShareLanguage,
 } from "./share-daily-stories";
-import { getTopStories, type TopStory } from "./top-stories";
+import type { TopStory } from "./top-stories";
 
 export interface DailyShareSource {
 	stories: DailyShareStory[];
@@ -67,7 +68,7 @@ export async function loadDailyShareStories(options: {
 	topic: string;
 	waitUntil?: (promise: Promise<unknown>) => void;
 }): Promise<DailyShareSource> {
-	const top = await getTopStories({
+	const top = await getBriefingStories({
 		lang: options.lang,
 		limit: DAILY_SHARE_MAX_STORIES,
 		now: options.now.getTime(),

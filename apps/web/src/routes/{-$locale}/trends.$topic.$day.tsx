@@ -1,12 +1,15 @@
 /* biome-ignore lint/style/useFilenamingConvention: TanStack file-route naming requires $topic and $day segments. */
+
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-
+import { useState } from "react";
+import { ArchivedBoardLink } from "@/components/trends/archived-board-link";
 import {
 	ArchivedDigestNotFoundError,
 	TrendsTopicNotFoundError,
 } from "@/components/trends/load-trends";
 import { readApiJsonForSsr } from "@/components/trends/load-trends-ssr";
+import { SummaryShareDialog } from "@/components/trends/summary-share-dialog";
 import {
 	archivedDigestQueryOptions,
 	digestDaysQueryOptions,
@@ -23,6 +26,7 @@ import {
 	resolveLocale,
 	type TranslationKey,
 	translate,
+	useT,
 } from "@/lib/i18n";
 import { buildSeo, localizedPath, SITE_URL } from "@/lib/seo";
 import { breadcrumbList, digestItemList } from "@/lib/structured-data";
@@ -315,6 +319,8 @@ function Entry({
 }
 
 function ArchiveRoute() {
+	const [shareOpen, setShareOpen] = useState(false);
+	const t = useT();
 	const params = Route.useParams();
 	const locale = resolveLocale(params.locale);
 	const strings = getStrings(locale);
@@ -349,6 +355,33 @@ function ArchiveRoute() {
 					<h1 className="font-bold text-2xl text-[var(--text-heading)] tracking-tight">
 						{strings.title(label, params.day)}
 					</h1>
+					{entries.length > 0 && (
+						<button
+							className="border px-2 py-1 text-sm"
+							onClick={() => setShareOpen(true)}
+							type="button"
+						>
+							{t("summary.share")}
+						</button>
+					)}
+					<ArchivedBoardLink
+						day={params.day}
+						locale={locale}
+						topic={params.topic}
+					/>
+					{shareOpen && (
+						<SummaryShareDialog
+							date={params.day}
+							editorial
+							entries={entries}
+							landingPath={`/${locale}/trends/${encodeURIComponent(params.topic)}/${params.day}`}
+							onOpenChange={setShareOpen}
+							open
+							summaryWindow="today"
+							topicId={params.topic}
+							topicTitle={label}
+						/>
+					)}
 					{entries.length > 0 ? (
 						<p className="text-[13px] text-[var(--text-secondary)]">
 							{strings.intro(label, entries.length)}

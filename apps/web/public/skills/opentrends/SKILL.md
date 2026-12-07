@@ -36,6 +36,10 @@ Each story: `rank`, `id`, `score`, `title` and one-line `summary` in `lang`
 stories on the same person or company), `storyUrl` (null unless a story page
 exists), `detailUrl`. The response's `ranking` field states the formula.
 
+
+
+For the published daily board, request a single topic, 36h, limit 10, in en or zh with no filters. This selection also powers /api/share/daily.json and the daily board on the website. Use the returned link and images URLs (date and edition included) to share the same ordered stories after the board updates. Open primarySource.url for the original reporting. The topic page also has a separate editorial AI digest.
+
 For AI, ask for `topics=ai,programming`: developer-press stories join and
 duplicates merge. Stories are clustered from news outlets and from the
 official channels of companies and labs (OpenAI, Anthropic, DeepMind…); a
