@@ -89,6 +89,18 @@ const outlet = object({ name: string, url: string, publishedAt: string }, [
 ]);
 const nullableString: Schema = { type: "string", nullable: true };
 const nullableBoolean: Schema = { type: "boolean", nullable: true };
+const companyHeadline = object(
+	{
+		title: string,
+		originalTitle: nullableString,
+		url: string,
+		sourceId: string,
+		sourceName: string,
+		role: string,
+		publishedAt: string,
+	},
+	["title", "url", "sourceId", "publishedAt"]
+);
 const aiEvent = object(
 	{
 		id: string,
@@ -237,6 +249,10 @@ const operations = {
 				type: "boolean",
 				default: false,
 				description: topStoriesQuery.firstHand,
+			}),
+			query("company", {
+				...choices(manifest.query.company.companies),
+				description: topStoriesQuery.company,
 			}),
 		],
 		responses: {
@@ -429,6 +445,66 @@ const operations = {
 			503: unavailable,
 		},
 	},
+	companies: {
+		summary: "List the companies that have a news page",
+		parameters: [],
+		responses: {
+			200: json(
+				"Companies",
+				object(
+					{
+						companies: array(
+							object(
+								{
+									id: string,
+									name: string,
+									nameZh: string,
+									homeUrl: string,
+									url: string,
+								},
+								["id", "name", "url"]
+							)
+						),
+					},
+					["companies"]
+				)
+			),
+		},
+	},
+	company: {
+		summary: "One company's news this week (OpenAI, Anthropic, Nvidia…)",
+		description: manifest.query.company.coverage,
+		parameters: [lang],
+		responses: {
+			200: json(
+				"Company news",
+				object(
+					{
+						company: object(
+							{
+								id: string,
+								name: string,
+								nameZh: string,
+								homeUrl: string,
+								about: string,
+							},
+							["id", "name"]
+						),
+						stories: array(story),
+						headlines: array(companyHeadline),
+						discussions: array(companyHeadline),
+						officialPosts: array(companyHeadline),
+						outletCount: integer,
+						generatedAt: string,
+					},
+					["company", "stories", "headlines", "officialPosts"]
+				)
+			),
+			400: invalidParameter,
+			404: notFound,
+			503: unavailable,
+		},
+	},
 	aiEvents: {
 		summary: "List AI meetups, hackathons and conferences in China by city",
 		description: `${manifest.query.aiEvents.coverage}. city: ${manifest.query.aiEvents.city}. from: ${manifest.query.aiEvents.from}. days: ${manifest.query.aiEvents.days}. includeClosed: ${manifest.query.aiEvents.includeClosed}.`,
@@ -520,6 +596,15 @@ const operations = {
 } satisfies Record<keyof typeof manifest.endpoints, OpenAPI.OperationObject>;
 
 const pathParameter = /:(\w+)/g;
+function pathSchema(name: string): Schema {
+	if (name === "topic") {
+		return topic;
+	}
+	if (name === "company") {
+		return choices(manifest.query.company.companies);
+	}
+	return string;
+}
 function documentPath(
 	id: keyof typeof manifest.endpoints,
 	template: string
@@ -530,7 +615,7 @@ function documentPath(
 			in: "path",
 			name,
 			required: true,
-			schema: name === "topic" ? topic : string,
+			schema: pathSchema(name),
 		});
 		return `{${name}}`;
 	});

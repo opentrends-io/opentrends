@@ -1,6 +1,7 @@
 import { db, schema } from "@opentrends/db";
 import { and, desc, eq, exists, gte, inArray, sql } from "drizzle-orm";
 
+import { type Company, getCompany, namesCompany } from "../config/companies";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
 	type EventFeedItem,
@@ -43,6 +44,8 @@ const SITE_URL = "https://opentrends.io";
 const API_URL = "https://api.opentrends.io";
 
 export interface TopStoriesOptions {
+	/** Only stories that name this company (see config/companies.ts). */
+	company?: string;
 	/** Only stories that a company or lab's own channel reported. */
 	firstHand?: boolean;
 	lang: TranslationLanguage;
@@ -92,6 +95,8 @@ export interface TopStory {
 }
 
 export interface TopStoriesResponse {
+	/** The company asked for, when the stories are narrowed to one. */
+	company?: string;
 	/** True when only first-hand stories were asked for. */
 	firstHand: boolean;
 	generatedAt: string;
@@ -308,6 +313,26 @@ export function storyWindowStart(window: StoryWindow, now: number): number {
 	return now - STORY_WINDOW_HOURS[window] * 3_600_000;
 }
 
+/**
+ * Whether a story is about the company: its headline, summary or any report
+ * names it, or one of the company's own channels reported it.
+ */
+export function storyNamesCompany(
+	candidate: StoryCandidate,
+	company: Company
+): boolean {
+	const official = new Set<string>(company.officialSourceIds);
+	if (candidate.reports.some((report) => official.has(report.sourceId))) {
+		return true;
+	}
+	const text = [
+		candidate.title,
+		candidate.summary ?? "",
+		...candidate.reports.map((report) => report.title),
+	].join("\n");
+	return namesCompany(company, text);
+}
+
 export async function getTopStories(
 	options: TopStoriesOptions
 ): Promise<TopStoriesResponse> {
@@ -319,7 +344,10 @@ export async function getTopStories(
 	const firstHand = options.firstHand ?? false;
 	const topics = options.topics?.length ? [...options.topics].sort() : [];
 	const windowStart = storyWindowStart(window, now);
-	const candidates = await readStoryCandidates(topics, new Date(windowStart));
+	const company = options.company ? getCompany(options.company) : undefined;
+	const candidates = (
+		await readStoryCandidates(topics, new Date(windowStart))
+	).filter((candidate) => !company || storyNamesCompany(candidate, company));
 	const threads = collapseThreads(
 		rankStoryGroups(mergeDuplicateStories(candidates), {
 			now,
@@ -342,6 +370,7 @@ export async function getTopStories(
 	const textFor = (language: TranslationLanguage, index: number) =>
 		localized[languages.indexOf(language)]?.[index];
 	return {
+		...(company ? { company: company.id } : {}),
 		firstHand,
 		generatedAt: new Date(now).toISOString(),
 		lang: options.lang,

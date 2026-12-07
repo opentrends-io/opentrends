@@ -32,7 +32,8 @@ export function isDailyRanking(options: TopStoriesOptions): boolean {
 			(options.limit ?? DEFAULT_STORY_LIMIT) === 10 &&
 			(options.window ?? DEFAULT_STORY_WINDOW) === "36h" &&
 			(options.minSources ?? 1) === 1 &&
-			!options.firstHand
+			!options.firstHand &&
+			!options.company
 	);
 }
 

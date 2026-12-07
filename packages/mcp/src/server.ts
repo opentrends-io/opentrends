@@ -37,6 +37,17 @@ export const STORY_WINDOWS = [
 	"72h",
 	"7d",
 ] as const;
+// Companies with their own news page; see apps/server config/companies.ts.
+export const COMPANIES = [
+	"openai",
+	"anthropic",
+	"nvidia",
+	"google",
+	"meta",
+	"xai",
+	"deepseek",
+	"apple",
+] as const;
 const MATCH_MODES = ["substring", "word"] as const;
 const PENDING_RETRIES = 6;
 const TRAILING_SLASH_RE = /\/$/;
@@ -50,7 +61,8 @@ export const SERVER_INSTRUCTIONS = `OpenTrends is a read-only technology news ra
 Which tool:
 - "What's important today / this week?" → get_top_stories first. One call returns stories already merged across outlets, de-duplicated and ranked (score, sourceCount, outlets with links and times). For AI news, pass topics ["ai","programming"] to also get developer-press stories; duplicates across topics are merged.
 - A ten-line written digest of one topic → get_digest (its order is the model's, not a ranking).
-- A company or keyword ("Anthropic", "TSMC") → search with since/until (history, original language) and, for a company's own blog, sourceIds such as ["anthropic-news","openai-news"]. Use list_sources to find ids.
+- "OpenAI news this week" for openai, anthropic, nvidia, google, meta, xai, deepseek or apple → get_top_stories with company and window 7d.
+- Another company or keyword ("TSMC") → search with since/until (history, original language) and, for a company's own blog, sourceIds such as ["anthropic-news","openai-news"]. Use list_sources to find ids.
 - Read a full article → get_article with sourceId and itemId from search or get_source.
 - get_topic lists sources and their latest items; it is not a ranking. Keep its defaults small.
 - "AI meetups / hackathons in Shanghai this week" → get_ai_events (offline and online events in China, not news). Remind the user to confirm on the organiser's page.
@@ -496,10 +508,17 @@ export function createOpenTrendsMcpServer(
 					.describe(
 						"true = only stories that a company or lab's own channel reported"
 					),
+				company: z
+					.enum(COMPANIES)
+					.optional()
+					.describe(
+						'Only stories that name this company or its main products, e.g. "openai" for OpenAI news; use window 7d for the week'
+					),
 			},
 			annotations: readOnly,
 		},
 		async ({
+			company,
 			firstHand,
 			lang: language,
 			limit,
@@ -516,6 +535,7 @@ export function createOpenTrendsMcpServer(
 					minSources: String(minSources),
 					window,
 					...(firstHand ? { firstHand: "true" } : {}),
+					...(company ? { company } : {}),
 					...(topics?.length ? { topics: topics.join(",") } : {}),
 				},
 				fetcher
