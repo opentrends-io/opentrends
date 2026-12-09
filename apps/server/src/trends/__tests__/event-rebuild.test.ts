@@ -413,6 +413,51 @@ describe("event rebuild across topics", () => {
 		).toEqual([{ event_id: event?.event_id ?? "" }]);
 	});
 
+	it("keeps the stories current when the embedding provider refuses new reports", async () => {
+		addItem({
+			hoursAgo: 3,
+			itemId: "tc-1",
+			sourceId: "techcrunch",
+			title: "Zorblax launches a new robot vacuum for apartments",
+		});
+		expect(await rebuild()).toBe(true);
+
+		addItem({
+			hoursAgo: 1,
+			itemId: "wired-1",
+			sourceId: "wired",
+			title: "Quibbit raises funding to expand its satellite network",
+		});
+		const working = globalThis.fetch;
+		let refusals = 0;
+		globalThis.fetch = (() => {
+			refusals += 1;
+			return Promise.resolve(
+				new Response('{"message":"TPM limit reached"}', {
+					headers: { "Retry-After": "0" },
+					status: 429,
+				})
+			);
+		}) as typeof fetch;
+		try {
+			// No throw and no continuation: the stories are rebuilt without it.
+			expect(await rebuild()).toBe(true);
+		} finally {
+			globalThis.fetch = working;
+		}
+		expect(refusals).toBe(3);
+		expect(events().map((row) => row.title)).toEqual([
+			"Zorblax launches a new robot vacuum for apartments",
+		]);
+
+		// The next rebuild, with the provider back, adds it.
+		expect(await rebuild()).toBe(true);
+		expect(events().map((row) => row.title)).toEqual([
+			"Quibbit raises funding to expand its satellite network",
+			"Zorblax launches a new robot vacuum for apartments",
+		]);
+	});
+
 	it("drops the links a kept event no longer has", async () => {
 		addItem({
 			hoursAgo: 5,
