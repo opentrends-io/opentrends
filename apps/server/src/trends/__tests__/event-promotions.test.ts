@@ -36,6 +36,13 @@ describe("promotional posts", () => {
 		).toBe(true);
 		expect(promotional("qbitai", "倒计时1天！明天一起MEET2027！")).toBe(true);
 		expect(
+			promotional(
+				"qbitai",
+				"这，就是2026中国AI的风向标！最值得关注的公司、产品、人物和方案，都在这里了",
+				"MEET2027智能未来大会"
+			)
+		).toBe(true);
+		expect(
 			promotional("qbitai", "MEET2027智能未来大会早鸟票开售，立即报名")
 		).toBe(true);
 	});

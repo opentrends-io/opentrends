@@ -18,6 +18,13 @@ const EVENT_SALES_RE =
 // to sign up ("倒计时1天！明天一起MEET2027！").
 const CN_EVENT_SALES_RE =
 	/倒计时\s*\d+\s*天|早鸟票|(?:立即|免费)报名|报名(?:通道|开启)/;
+// Conferences a publisher runs under a name other than its own brand. Its
+// posts about them (line-ups, award lists, countdowns) advertise the event,
+// even when the headline does not say so: QbitAI's 2026 award list ran under
+// "这，就是2026中国AI的风向标！" with "MEET2027智能未来大会" as its summary.
+const OWN_CONFERENCE_RE: Readonly<Record<string, RegExp>> = {
+	qbitai: /\bMEET\s?20\d{2}\b/i,
+};
 const SOURCE_NAME_SECTION_SEPARATOR = " · ";
 const REGEX_SPECIAL_CHARACTERS_RE = /[.*+?^${}()|[\]\\]/g;
 // Families whose feeds are mostly shopping posts, where "deal" alone is
@@ -87,7 +94,8 @@ export function isPromotionalItem(item: PromotionCheckInput): boolean {
 	if (
 		SPONSORED_RE.test(text) ||
 		EVENT_SALES_RE.test(text) ||
-		CN_EVENT_SALES_RE.test(title)
+		CN_EVENT_SALES_RE.test(title) ||
+		OWN_CONFERENCE_RE[sourceFamilyId(item.sourceId)]?.test(text)
 	) {
 		return true;
 	}
