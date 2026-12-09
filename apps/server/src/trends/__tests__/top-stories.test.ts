@@ -13,6 +13,7 @@ import {
 	normalizeStoryUrl,
 	oneLine,
 	rankStoryGroups,
+	STORY_RANKING_FORMULA,
 	type StoryCandidate,
 	titleNames,
 	titleSimilarity,
@@ -165,6 +166,35 @@ describe("ranking", () => {
 			"continuing",
 			"fresh-single",
 		]);
+	});
+
+	it("lifts a story a headline desk picked above one outlet's other pieces", () => {
+		const ranked = rank([
+			candidate("fresh-single", "Startup raises a seed round for AI notes", [
+				["techcrunch", 1],
+			]),
+			// Techmeme picked a lab's scoop that only one outlet we read carried.
+			candidate(
+				"picked",
+				"A PhD student details how Claude found a dwarf planet",
+				[["techmeme", 3]]
+			),
+			candidate("double", "Microsoft calls for AI laws", [
+				["the-verge", 2],
+				["techcrunch", 2],
+			]),
+		]);
+		expect(ranked.map((story) => story.lead.eventId)).toEqual([
+			"double",
+			"picked",
+			"fresh-single",
+		]);
+		// The pick adds 5 before the single-outlet halving.
+		expect(ranked[1]?.score).toBeCloseTo(
+			(10 * 0.5 ** (3 / 24) + 5 + 2 * ((142 - 120) / 60)) * 0.5,
+			1
+		);
+		expect(STORY_RANKING_FORMULA).toContain("5 if a headline desk (Techmeme)");
 	});
 
 	it("lists one outlet's how-tos, lists and reviews after the news", () => {

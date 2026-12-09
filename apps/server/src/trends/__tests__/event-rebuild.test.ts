@@ -442,7 +442,13 @@ describe("event rebuild across topics", () => {
 			event?.event_id ?? "",
 		]);
 		expect(sourcesOf(event?.event_id ?? "")).toEqual(["techcrunch"]);
-		expect(topicsOf(event?.event_id ?? "")).toEqual(["featured"]);
+		// Gizmodo's hardware topic went with it; a story only the featured
+		// edition carries goes to what its headline is about instead.
+		expect(topicsOf(event?.event_id ?? "")).toEqual([
+			"embodied",
+			"featured",
+			"hardware",
+		]);
 	});
 
 	it("writes nothing when nothing changed", async () => {

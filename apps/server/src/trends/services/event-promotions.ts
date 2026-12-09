@@ -14,6 +14,10 @@ const SPONSORED_RE =
 // Selling seats at a conference: tickets, passes, exhibit tables.
 const EVENT_SALES_RE =
 	/\b(?:(?:get|grab|buy|book|secure|claim) (?:your|a|an|one)\b[^.!?]{0,40}?\b(?:tickets?|pass(?:es)?|exhibit tables?|seats?)|prices? (?:go|goes|going) up|early[- ]bird (?:pricing|tickets?|rates?)|exhibit(?:or)? tables?|exhibitor program|apply to host|side events?|reasons? \d+ of \d+ to (?:attend|be at))\b/i;
+// The same in Chinese: a countdown to the publisher's conference or a call
+// to sign up ("倒计时1天！明天一起MEET2027！").
+const CN_EVENT_SALES_RE =
+	/倒计时\s*\d+\s*天|早鸟票|(?:立即|免费)报名|报名(?:通道|开启)/;
 const SOURCE_NAME_SECTION_SEPARATOR = " · ";
 const REGEX_SPECIAL_CHARACTERS_RE = /[.*+?^${}()|[\]\\]/g;
 // Families whose feeds are mostly shopping posts, where "deal" alone is
@@ -80,7 +84,11 @@ export function isPromotionalItem(item: PromotionCheckInput): boolean {
 	if (isLowValuePromotionText(text, item.sourceId)) {
 		return true;
 	}
-	if (SPONSORED_RE.test(text) || EVENT_SALES_RE.test(text)) {
+	if (
+		SPONSORED_RE.test(text) ||
+		EVENT_SALES_RE.test(text) ||
+		CN_EVENT_SALES_RE.test(title)
+	) {
 		return true;
 	}
 	return ownEventPattern(item.sourceId)?.test(title) ?? false;

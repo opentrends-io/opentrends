@@ -31,6 +31,7 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"mit-tech-review-bio",
 	"new-atlas-robotics",
 	"neuroscience-news",
+	"qbitai",
 	"quanta-magazine",
 	"robot-report",
 	"securityonline",
@@ -41,6 +42,7 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"techcrunch",
 	"techcrunch-ai",
 	"techcrunch-robotics",
+	"techmeme",
 	"techxplore-robotics",
 	"the-decoder",
 	"the-register",
@@ -490,6 +492,15 @@ export const sourcePresets = {
 		provider: "rss",
 		homeUrl: "https://www.axios.com/",
 		feedUrl: "https://www.axios.com/feeds/feed.rss",
+		refresh: "rss",
+	},
+	// Editors pick the day's tech headlines from every outlet. The feed holds
+	// only the latest 15 (about an hour and a half on a busy day).
+	techmeme: {
+		name: "Techmeme",
+		provider: "rss",
+		homeUrl: "https://www.techmeme.com/",
+		feedUrl: "https://www.techmeme.com/feed.xml",
 		refresh: "rss",
 	},
 	"business-insider": {
@@ -1142,6 +1153,13 @@ export const sourcePresets = {
 		provider: "rss",
 		homeUrl: "https://techxplore.com/robotics-news/",
 		feedUrl: "https://techxplore.com/rss-feed/robotics-news/",
+		refresh: "rss",
+	},
+	qbitai: {
+		name: "量子位",
+		provider: "rss",
+		homeUrl: "https://www.qbitai.com/",
+		feedUrl: "https://www.qbitai.com/feed",
 		refresh: "rss",
 	},
 	"qbitai-embodied": {
@@ -2141,6 +2159,7 @@ export const sourceNotes = {
 	"pytorch-blog":
 		"PyTorch Foundation releases, tooling updates, and community news.",
 	"qqvideo-tv-hotsearch": "Popular TV searches from Tencent Video.",
+	qbitai: "Chinese AI industry news, model launches and product tests.",
 	"qbitai-embodied": "Chinese coverage tagged for embodied AI from QbitAI.",
 	"qwen-blog": "Qwen project posts and release notes.",
 	"qwen-research": "Qwen model releases and research updates.",
@@ -2203,6 +2222,7 @@ export const sourceNotes = {
 	"techcrunch-ai": "TechCrunch coverage focused on artificial intelligence.",
 	"techcrunch-robotics": "Startup and venture coverage focused on robotics.",
 	techcrunch: "Startup, venture, and technology business news.",
+	techmeme: "The tech headlines editors pick from across the press.",
 	"techxplore-robotics": "Accessible robotics research and technology news.",
 	"tencent-hot": "Aggregated Chinese morning news from Tencent.",
 	"tencent-hunyuan": "Tencent Hunyuan model and research updates.",
@@ -2278,6 +2298,15 @@ export function isPressEventSource(id: SourceId | string): boolean {
 
 export function getPressEventSourceIds(): string[] {
 	return [...PRESS_EVENT_SOURCE_ID_LIST];
+}
+
+// Desks whose editors pick the day's headlines from the whole press. A story
+// they carry is one the industry treats as a headline, which says more than
+// one more outlet running it.
+const HEADLINE_DESK_SOURCE_IDS = new Set<string>(["techmeme"]);
+
+export function isHeadlineDeskSource(id: SourceId | string): boolean {
+	return HEADLINE_DESK_SOURCE_IDS.has(id);
 }
 
 export function getFirstHandEventSourceIds(): string[] {

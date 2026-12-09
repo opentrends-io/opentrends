@@ -34,6 +34,10 @@ describe("promotional posts", () => {
 				"Book your exhibit table by September 30."
 			)
 		).toBe(true);
+		expect(promotional("qbitai", "倒计时1天！明天一起MEET2027！")).toBe(true);
+		expect(
+			promotional("qbitai", "MEET2027智能未来大会早鸟票开售，立即报名")
+		).toBe(true);
 	});
 
 	it("recognises sponsored articles and shopping posts", () => {
@@ -80,6 +84,12 @@ describe("promotional posts", () => {
 				"techcrunch",
 				"TechCrunch Mobility: AV companies pick their lanes"
 			)
+		).toBe(false);
+		expect(
+			promotional("qbitai", "GPT-6.3和Sonnet 5.6双双偷跑！基模狂卷停不下来了")
+		).toBe(false);
+		expect(
+			promotional("qbitai", "千问创作上线HappyWan，首次生成限时免费")
 		).toBe(false);
 	});
 });

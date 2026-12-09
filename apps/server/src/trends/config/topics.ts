@@ -15,6 +15,7 @@ export const topicPresets = {
 				title: "News",
 				sourceIds: [
 					"hackernews",
+					"techmeme",
 					"the-verge",
 					"techcrunch",
 					"ars-technica",
@@ -67,6 +68,7 @@ export const topicPresets = {
 					"techcrunch-ai",
 					"venturebeat-ai",
 					"the-decoder",
+					"qbitai",
 					"marktechpost",
 					"oreilly-radar",
 					"404-media-ai",
