@@ -3,7 +3,9 @@ import { and, desc, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import {
+	getCorroboratingSourceIds,
 	getSourcePreset,
+	isCorroboratingSource,
 	isEventEligibleSource,
 	isPressEventSource,
 } from "../config/sources";
@@ -36,10 +38,13 @@ import {
 } from "./event-scoring";
 import { independentSourceCount } from "./event-source-family";
 import { normalizeEventText } from "./event-text";
-import { eventTopicIds } from "./event-topics";
+import { eventTopicIds, isAboutTechnology } from "./event-topics";
 import {
 	CLOUDFLARE_FREE_SUBREQUEST_LIMIT,
+	CORROBORATING_ITEM_LIMIT,
+	CORROBORATING_READ_LIMIT,
 	D1_EMBEDDING_WRITE_BATCH_SIZE,
+	EVENT_CANDIDATE_READ_QUERY_COUNT,
 	EVENT_CURRENT_ITEM_LIMIT,
 	EVENT_EMBEDDING_ITEM_LIMIT,
 	EVENT_RECENT_ITEM_LIMIT,
@@ -66,9 +71,11 @@ export const EVENT_RECENT_WINDOW_MS = 48 * 60 * 60_000;
 // hours of each other, and a quiet company blog keeps month-old posts in its
 // feed: a shorter look back leaves the room for the press.
 export const FIRST_HAND_LOOKBACK_MS = 72 * 60 * 60_000;
+// A newsroom's report corroborates the stories of the day and a half the top
+// stories cover by default.
+export const CORROBORATING_LOOKBACK_MS = 36 * 60 * 60_000;
 // Keywords use the first words of a report, never more than this much body.
 const KEYWORD_CONTENT_MAX_CHARS = 2000;
-const CANDIDATE_READ_QUERY_COUNT = 2;
 const STATE_READ_QUERY_COUNT = 3;
 const QUEUE_CONTINUATION_SUBREQUEST_COUNT = 1;
 const MS_PER_SECOND = 1000;
@@ -197,15 +204,17 @@ function candidateSourceFilters(
 }
 
 // Reports still in their source's feed from the last week (three days for a
-// company's own posts), plus reports that left the feed in the last 48 hours.
-// Promotional posts are dropped here, so they are neither embedded nor merged.
+// company's own posts), plus reports that left the feed in the last 48 hours,
+// plus the corroborating newsrooms' technology reports of the last day and a
+// half. Promotional posts are dropped here, so they are neither embedded nor
+// merged.
 async function readCandidates(
 	sourceIds: string[],
 	now: number
 ): Promise<RebuildCandidate[]> {
 	const itemTime = sql`COALESCE(${sourceItem.publishedAt}, ${sourceItem.fetchedAt})`;
 	const { inSources, lookback } = candidateSourceFilters(sourceIds, now);
-	const [currentRows, recentRows] = await Promise.all([
+	const [currentRows, recentRows, newsroomRows] = await Promise.all([
 		selectCandidates(
 			and(inSources, eq(sourceItem.generation, source.generation), lookback)
 		)
@@ -221,10 +230,24 @@ async function readCandidates(
 		)
 			.orderBy(desc(sourceItem.fetchedAt))
 			.limit(EVENT_RECENT_ITEM_LIMIT),
+		selectCandidates(
+			and(
+				sql`${sourceItem.sourceId} IN (SELECT value FROM json_each(${JSON.stringify(getCorroboratingSourceIds())}))`,
+				sql`${itemTime} >= ${toSeconds(now - CORROBORATING_LOOKBACK_MS)}`
+			)
+		)
+			.orderBy(desc(itemTime))
+			.limit(CORROBORATING_READ_LIMIT),
 	]);
+	// A newsroom's report never keeps a story in the feed by itself.
+	const newsroom = newsroomRows
+		.map((row) => toCandidate(row, false))
+		.filter(isAboutTechnology)
+		.slice(0, CORROBORATING_ITEM_LIMIT);
 	return [
 		...currentRows.map((row) => toCandidate(row, true)),
 		...recentRows.map((row) => toCandidate(row, false)),
+		...newsroom,
 	].filter(
 		(candidate) => !(isPromotionalItem(candidate) || isRoundupItem(candidate))
 	);
@@ -257,9 +280,12 @@ async function ensureEmbeddings(
 			({ candidate, textHash }) =>
 				!(candidate.embedding && candidate.textHash === textHash)
 		)
-		// Reports still in a feed first, newest first.
+		// The tech press before the newsrooms that only corroborate it, reports
+		// still in a feed first, newest first.
 		.sort(
 			(a, b) =>
+				Number(isCorroboratingSource(a.candidate.sourceId)) -
+					Number(isCorroboratingSource(b.candidate.sourceId)) ||
 				Number(b.candidate.inCurrentFeed) - Number(a.candidate.inCurrentFeed) ||
 				b.candidate.time - a.candidate.time
 		);
@@ -350,10 +376,14 @@ function toEventCluster(
 		...item,
 		confidence,
 	}));
-	const primary = items.reduce<EventCandidate>(
-		(best, item) => choosePrimary(best, item),
-		cluster.anchor
-	);
+	// The story is the tech press's: a newsroom that corroborates it (often a
+	// Google News link) never gives it its headline or link.
+	const primary = items
+		.filter((item) => !isCorroboratingSource(item.sourceId))
+		.reduce<EventCandidate>(
+			(best, item) => choosePrimary(best, item),
+			cluster.anchor
+		);
 	return {
 		eventId: makeEventId(cluster.anchor),
 		firstSeenAt: new Date(cluster.firstSeenAt),
@@ -472,7 +502,7 @@ export async function rebuildEvents(now = Date.now()): Promise<boolean> {
 	if (sourceIds.length === 0) {
 		return true;
 	}
-	let used = CANDIDATE_READ_QUERY_COUNT;
+	let used = EVENT_CANDIDATE_READ_QUERY_COUNT;
 	const candidates = await readCandidates(sourceIds, now);
 	if (candidates.length === 0) {
 		// Never wipe the stored events because no report could be read.
@@ -495,7 +525,9 @@ export async function rebuildEvents(now = Date.now()): Promise<boolean> {
 		? embedded.candidates.filter((candidate) => candidate.embedding)
 		: embedded.candidates;
 	const clusters = separateUnrelatedFirstHand(
-		clusterEventCandidates(clusterable)
+		clusterEventCandidates(clusterable, {
+			joinOnly: (candidate) => isCorroboratingSource(candidate.sourceId),
+		})
 	)
 		.filter((cluster) => cluster.items.some(({ item }) => item.inCurrentFeed))
 		.map(toEventCluster)

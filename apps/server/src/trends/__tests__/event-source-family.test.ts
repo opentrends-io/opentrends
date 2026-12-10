@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+	getCorroboratingSourceIds,
 	getEventEligibleSourceIds,
 	getFirstHandEventSourceIds,
 	getPressEventSourceIds,
@@ -115,6 +116,20 @@ describe("event source families", () => {
 				named: hasOrganisationNames(id),
 				ownSite: query.includes("site:"),
 			}).toEqual({ id, known: true, named: true, ownSite: true });
+		}
+	});
+
+	it("lets newsrooms corroborate the tech press without becoming event sources", () => {
+		const newsrooms = getCorroboratingSourceIds();
+		expect(newsrooms).toContain("bloomberg");
+		expect(newsrooms).toContain("reuters");
+		for (const id of newsrooms) {
+			expect({
+				eligible: isEventEligibleSource(id),
+				id,
+				known: Boolean(getSourcePreset(id)),
+				press: isPressEventSource(id),
+			}).toEqual({ eligible: false, id, known: true, press: true });
 		}
 	});
 

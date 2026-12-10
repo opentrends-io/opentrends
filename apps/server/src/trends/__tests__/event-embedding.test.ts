@@ -38,7 +38,11 @@ async function withProvider<T>(
 		}
 		return Promise.resolve(
 			new Response(RATE_LIMITED_BODY, {
-				headers: { "Retry-After": "0" },
+				headers: {
+					"Content-Type": "application/json",
+					"Retry-After": "0",
+					"X-Request-Id": `req-${calls}`,
+				},
 				status: answer,
 			})
 		);
@@ -73,6 +77,11 @@ describe("SiliconFlow event embeddings", () => {
 		expect(result.failedRequests).toBe(1);
 		expect(result.failure?.message).toContain("(429)");
 		expect(result.failure?.message).toContain("RPM limit exceeded");
+		// What SiliconFlow needs to find the request, without the usual
+		// content headers.
+		expect(result.failure?.message).toContain("x-request-id=req-2");
+		expect(result.failure?.message).toContain("retry-after=0");
+		expect(result.failure?.message).not.toContain("content-type");
 	});
 
 	it("does not retry a request the provider rejects outright", async () => {

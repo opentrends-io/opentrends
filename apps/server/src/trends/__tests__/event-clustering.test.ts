@@ -101,6 +101,76 @@ describe("event clustering", () => {
 		expect((clusters[0]?.anchor as { id: string }).id).toBe("early");
 	});
 
+	it("lets a corroborating report join a story, even one first reported after it, but never start one", () => {
+		const newsroom = (item: { sourceId: string }) =>
+			item.sourceId === "bloomberg";
+		const clusters = clusterEventCandidates(
+			[
+				candidate(
+					"scoop",
+					"bloomberg",
+					"Zorblax vacuum launch apartments",
+					[1, 0],
+					1
+				),
+				candidate(
+					"press",
+					"techcrunch",
+					"Zorblax vacuum launch apartments",
+					[1, 0],
+					3
+				),
+				candidate(
+					"alone",
+					"bloomberg",
+					"Quibbit satellite network funding",
+					[0, 1],
+					2
+				),
+			],
+			{ joinOnly: newsroom }
+		);
+
+		expect(ids(clusters)).toEqual([["scoop", "press"]]);
+		// The story stays the tech press's, and starts with the earlier scoop.
+		expect((clusters[0]?.anchor as { id: string }).id).toBe("press");
+		expect(clusters[0]?.firstSeenAt).toBe(HOUR_MS);
+	});
+
+	it("gives a newsroom's place in a story to its closest report, not its first", () => {
+		const newsroom = (item: { sourceId: string }) =>
+			item.sourceId === "reuters";
+		const clusters = clusterEventCandidates(
+			[
+				candidate(
+					"press",
+					"techcrunch",
+					"Zorblax vacuum launch apartments",
+					[1, 0],
+					1
+				),
+				// Earlier, about the same company, but a looser match.
+				candidate(
+					"aside",
+					"reuters",
+					"Zorblax vacuum apartments funding",
+					[0.8, 0.6],
+					2
+				),
+				candidate(
+					"report",
+					"reuters",
+					"Zorblax vacuum launch apartments",
+					[1, 0.05],
+					3
+				),
+			],
+			{ joinOnly: newsroom }
+		);
+
+		expect(ids(clusters)).toEqual([["press", "report"]]);
+	});
+
 	it("compares with the anchor, so a cluster does not drift to a neighbour story", () => {
 		// b is close to a, c is close to b but not to a.
 		const clusters = clusterEventCandidates([

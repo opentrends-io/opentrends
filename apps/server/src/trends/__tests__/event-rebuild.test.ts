@@ -309,6 +309,58 @@ describe("event rebuild across topics", () => {
 		).toEqual([{ event_id: first?.event_id ?? "", source_count: 2 }]);
 	});
 
+	it("counts a newsroom's report on a story the tech press reports, and nothing else of theirs", async () => {
+		for (const sourceId of ["bloomberg", "nytimes", "reuters"]) {
+			addSource(sourceId);
+		}
+		// Bloomberg had it first; the story is still TechCrunch's.
+		addItem({
+			hoursAgo: 5,
+			itemId: "bb-1",
+			sourceId: "bloomberg",
+			title: "Zorblax robot vacuum for apartments goes on sale - Bloomberg",
+		});
+		addItem({
+			hoursAgo: 3,
+			itemId: "tc-1",
+			sourceId: "techcrunch",
+			title: "Zorblax launches a new robot vacuum for apartments",
+		});
+		// Technology news only a newsroom carries starts no story.
+		addItem({
+			hoursAgo: 2,
+			itemId: "nyt-1",
+			sourceId: "nytimes",
+			title: "Quibbit chips power a new satellite network",
+		});
+		// The rest of their news is not even embedded.
+		addItem({
+			hoursAgo: 1,
+			itemId: "rt-1",
+			sourceId: "reuters",
+			title: "Vandrel wins the national election",
+		});
+
+		expect(await rebuild()).toBe(true);
+
+		const stored = events();
+		expect(
+			stored.map(({ source_count, title }) => ({ source_count, title }))
+		).toEqual([
+			{
+				source_count: 2,
+				title: "Zorblax launches a new robot vacuum for apartments",
+			},
+		]);
+		expect(sourcesOf(stored[0]?.event_id ?? "")).toEqual([
+			"bloomberg",
+			"techcrunch",
+		]);
+		const embedded = embeddingCalls.flat().join("\n");
+		expect(embedded).toContain("Quibbit");
+		expect(embedded).not.toContain("Vandrel");
+	});
+
 	it("lets a report join one that has already left its feed", async () => {
 		// Previous generation: no longer in the feed, but seen 10 hours ago.
 		addItem({
