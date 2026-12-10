@@ -91,11 +91,13 @@ function compactVector(vector: readonly number[]): number[] {
 	return vector.map((value) => Number(value.toFixed(EMBEDDING_VALUE_DECIMALS)));
 }
 
-// SiliconFlow answers 429 when the account's rate limit for the model is
-// spent and 5xx when it is busy; both pass within seconds. On 2026-12-09 the
-// embedding model answered 429 to most requests for hours, and one refused
-// batch made the whole rebuild fail.
-const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+// SiliconFlow answers 5xx when it is busy, which passes within seconds, so a
+// busy batch is tried again. A 429 means the account's per-minute quota for
+// the model is spent ("RPM limit exceeded" for most requests on 2026-12-09
+// and 12-10). Asking again within seconds only spends more of that quota, so
+// the rebuild stops there and keeps what it has; the next rebuild, a few
+// minutes later, embeds the rest.
+const RETRYABLE_STATUSES = new Set([500, 502, 503, 504]);
 const EMBEDDING_ATTEMPTS = 3;
 const RETRY_DELAYS_MS = [1000, 3000] as const;
 const MAX_RETRY_AFTER_MS = 10_000;

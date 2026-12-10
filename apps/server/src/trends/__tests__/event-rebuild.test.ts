@@ -433,7 +433,7 @@ describe("event rebuild across topics", () => {
 		globalThis.fetch = (() => {
 			refusals += 1;
 			return Promise.resolve(
-				new Response('{"message":"TPM limit reached"}', {
+				new Response('{"data":null,"message":"RPM limit exceeded"}', {
 					headers: { "Retry-After": "0" },
 					status: 429,
 				})
@@ -445,7 +445,8 @@ describe("event rebuild across topics", () => {
 		} finally {
 			globalThis.fetch = working;
 		}
-		expect(refusals).toBe(3);
+		// One refusal is enough: the quota is per minute, not per second.
+		expect(refusals).toBe(1);
 		expect(events().map((row) => row.title)).toEqual([
 			"Zorblax launches a new robot vacuum for apartments",
 		]);
