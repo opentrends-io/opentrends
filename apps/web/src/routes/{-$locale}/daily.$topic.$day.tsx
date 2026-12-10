@@ -1,8 +1,14 @@
 /* biome-ignore lint/style/useFilenamingConvention: TanStack file route with topic and day parameters. */
 import { env } from "@opentrends/env/web";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	isNotFound,
+	notFound,
+	redirect,
+} from "@tanstack/react-router";
 import { useState } from "react";
+import { toolButtonClassName } from "@/components/chrome-styles";
 import { readApiJsonForSsr } from "@/components/trends/load-trends-ssr";
 import { SummaryShareDialog } from "@/components/trends/summary-share-dialog";
 import { resolveLocale, useT } from "@/lib/i18n";
@@ -50,12 +56,13 @@ function boardQuery(
 			] as const,
 			staleTime: edition ? Number.POSITIVE_INFINITY : 60_000,
 			retry: false as const,
+			retryOnMount: false,
 			queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Board> => {
 				const response = await fetch(`${env.VITE_SERVER_URL}${path}`, {
 					signal,
 					credentials: "omit",
 				});
-				if (response.status === 404) {
+				if (response.status === 404 || response.status === 400) {
 					throw notFound();
 				}
 				if (!response.ok) {
@@ -67,6 +74,9 @@ function boardQuery(
 	};
 }
 export const Route = createFileRoute("/{-$locale}/daily/$topic/$day")({
+	// A redirect or 404 can end a Worker request while its component import is
+	// pending. Keep this component synchronous so the next request can render.
+	codeSplitGroupings: [],
 	validateSearch: (raw: Record<string, unknown>): { edition?: string } => ({
 		edition: typeof raw.edition === "string" ? raw.edition : undefined,
 	}),
@@ -112,10 +122,17 @@ export const Route = createFileRoute("/{-$locale}/daily/$topic/$day")({
 			if (result.data) {
 				context.queryClient.setQueryData(options.queryKey, result.data);
 			}
-			return { heading: result.data?.heading };
+			return { heading: result.data?.heading, unavailable: !result.data };
 		}
-		const board = await context.queryClient.ensureQueryData(options);
-		return { heading: board.heading };
+		try {
+			const board = await context.queryClient.ensureQueryData(options);
+			return { heading: board.heading, unavailable: false };
+		} catch (error) {
+			if (isNotFound(error)) {
+				throw error;
+			}
+			return { heading: undefined, unavailable: true };
+		}
 	},
 	head: ({ params, loaderData }) =>
 		buildSeo({
@@ -131,7 +148,8 @@ function DailyBoard() {
 	const { locale, day, topic } = Route.useParams();
 	const lang = resolveLocale(locale);
 	const { edition } = Route.useSearch();
-	const { data, error, isPending, refetch } = useQuery(
+	const { unavailable } = Route.useLoaderData();
+	const { data, error, isFetching, isPending, refetch } = useQuery(
 		boardQuery(topic, day, lang, edition).options
 	);
 	const [sharing, setSharing] = useState(false);
@@ -196,11 +214,19 @@ function DailyBoard() {
 					topicTitle={topic}
 				/>
 			)}
-			{isPending && <p>{t("summary.preparing")}</p>}
-			{error && (
-				<button onClick={() => refetch()} type="button">
-					{t("feed.retry")}
-				</button>
+			{isPending && !unavailable && <p>{t("summary.preparing")}</p>}
+			{!data && (error || unavailable) && (
+				<div className="flex items-center gap-3">
+					<p role="status">{t("feed.loadError")}</p>
+					<button
+						className={toolButtonClassName}
+						disabled={isFetching}
+						onClick={() => refetch()}
+						type="button"
+					>
+						{t("feed.retry")}
+					</button>
+				</div>
 			)}
 		</main>
 	);
