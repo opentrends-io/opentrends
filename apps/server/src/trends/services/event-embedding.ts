@@ -91,7 +91,81 @@ function compactVector(vector: readonly number[]): number[] {
 	return vector.map((value) => Number(value.toFixed(EMBEDDING_VALUE_DECIMALS)));
 }
 
-async function embedTextBatch(texts: string[]): Promise<number[][]> {
+// SiliconFlow answers 429 when the account's rate limit for the model is
+// spent and 5xx when it is busy; both pass within seconds. On 2026-12-09 the
+// embedding model answered 429 to most requests for hours, and one refused
+// batch made the whole rebuild fail.
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const EMBEDDING_ATTEMPTS = 3;
+const RETRY_DELAYS_MS = [1000, 3000] as const;
+const MAX_RETRY_AFTER_MS = 10_000;
+const ERROR_BODY_CHARS = 200;
+const WHITESPACE_RE = /\s+/g;
+
+export class EmbeddingRequestError extends Error {
+	readonly retryAfterMs: number | null;
+	readonly status: number;
+
+	constructor(status: number, detail: string, retryAfterMs: number | null) {
+		super(
+			`SiliconFlow embedding failed (${status})${detail ? `: ${detail}` : ""}`
+		);
+		this.name = "EmbeddingRequestError";
+		this.retryAfterMs = retryAfterMs;
+		this.status = status;
+	}
+
+	get retryable(): boolean {
+		return RETRYABLE_STATUSES.has(this.status);
+	}
+}
+
+function retryAfterMs(header: string | null): number | null {
+	if (!header) {
+		return null;
+	}
+	const seconds = Number(header);
+	if (Number.isFinite(seconds) && seconds >= 0) {
+		return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+	}
+	return null;
+}
+
+async function errorDetail(response: Response): Promise<string> {
+	try {
+		const text = await response.text();
+		return text.replace(WHITESPACE_RE, " ").trim().slice(0, ERROR_BODY_CHARS);
+	} catch {
+		return "";
+	}
+}
+
+function wait(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function embedTextBatch(
+	texts: string[],
+	counter: { failedRequests: number }
+): Promise<number[][]> {
+	for (let attempt = 1; ; attempt += 1) {
+		try {
+			return await requestEmbeddingBatch(texts);
+		} catch (error) {
+			counter.failedRequests += 1;
+			const retry =
+				error instanceof EmbeddingRequestError &&
+				error.retryable &&
+				attempt < EMBEDDING_ATTEMPTS;
+			if (!retry) {
+				throw error;
+			}
+			await wait(error.retryAfterMs ?? RETRY_DELAYS_MS[attempt - 1] ?? 0);
+		}
+	}
+}
+
+async function requestEmbeddingBatch(texts: string[]): Promise<number[][]> {
 	const usageId = crypto.randomUUID();
 	const started = new Date().toISOString();
 	let usage: unknown = null;
@@ -112,7 +186,11 @@ async function embedTextBatch(texts: string[]): Promise<number[][]> {
 			method: "POST",
 		});
 		if (!response.ok) {
-			throw new Error(`SiliconFlow embedding failed (${response.status})`);
+			throw new EmbeddingRequestError(
+				response.status,
+				await errorDetail(response),
+				retryAfterMs(response.headers.get("Retry-After"))
+			);
 		}
 		const payload = (await response.json()) as SiliconFlowEmbeddingResponse;
 		usage = payload.usage;
@@ -150,17 +228,53 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
 	}
 	assertEventEmbeddingConfigured();
 
+	const { failure, vectors } = await embedTextsUntilFailure(texts);
+	if (failure) {
+		throw failure;
+	}
+	return vectors;
+}
+
+export interface PartialEmbeddings {
+	/** Provider calls that returned no vectors (retried or given up). */
+	failedRequests: number;
+	/** Why the batch after the last vector failed; null when all succeeded. */
+	failure: Error | null;
+	/** Vectors for the leading texts, in order; shorter than the input on failure. */
+	vectors: number[][];
+}
+
+// Batch by batch until one fails (after its retries), keeping the vectors
+// already paid for, so the caller can store them and carry on without the rest.
+export async function embedTextsUntilFailure(
+	texts: string[]
+): Promise<PartialEmbeddings> {
+	if (texts.length === 0) {
+		return { failedRequests: 0, failure: null, vectors: [] };
+	}
+	assertEventEmbeddingConfigured();
+
+	const counter = { failedRequests: 0 };
 	const vectors: number[][] = [];
 	for (
 		let index = 0;
 		index < texts.length;
 		index += SILICONFLOW_EMBEDDING_BATCH_SIZE
 	) {
-		vectors.push(
-			...(await embedTextBatch(
-				texts.slice(index, index + SILICONFLOW_EMBEDDING_BATCH_SIZE)
-			))
-		);
+		try {
+			vectors.push(
+				...(await embedTextBatch(
+					texts.slice(index, index + SILICONFLOW_EMBEDDING_BATCH_SIZE),
+					counter
+				))
+			);
+		} catch (error) {
+			return {
+				failedRequests: counter.failedRequests,
+				failure: error instanceof Error ? error : new Error(String(error)),
+				vectors,
+			};
+		}
 	}
-	return vectors;
+	return { failedRequests: counter.failedRequests, failure: null, vectors };
 }

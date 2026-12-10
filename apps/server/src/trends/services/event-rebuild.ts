@@ -17,7 +17,7 @@ import {
 import {
 	buildCanonicalEmbeddingText,
 	EVENT_EMBEDDING_DIMENSIONS,
-	embedTexts,
+	embedTextsUntilFailure,
 	getEventEmbeddingModel,
 	hashEmbeddingText,
 	hashText,
@@ -233,7 +233,11 @@ async function readCandidates(
 interface EmbeddingResult {
 	candidates: RebuildCandidate[];
 	embeddedCount: number;
+	/** Why some reports got no vector this time; null when none failed. */
+	failure: Error | null;
 	remainingCount: number;
+	/** Subrequests spent: provider calls, their usage rows, vector writes. */
+	subrequests: number;
 }
 
 async function ensureEmbeddings(
@@ -260,14 +264,36 @@ async function ensureEmbeddings(
 				b.candidate.time - a.candidate.time
 		);
 	if (pending.length === 0) {
-		return { candidates, embeddedCount: 0, remainingCount: 0 };
+		return {
+			candidates,
+			embeddedCount: 0,
+			failure: null,
+			remainingCount: 0,
+			subrequests: 0,
+		};
 	}
 	const batch = pending.slice(0, EVENT_EMBEDDING_ITEM_LIMIT);
-	const vectors = await embedTexts(batch.map((entry) => entry.text));
+	const { failedRequests, failure, vectors } = await embedTextsUntilFailure(
+		batch.map((entry) => entry.text)
+	);
+	// The vectors that came back are stored even when a later batch failed.
+	const done = batch.slice(0, vectors.length);
+	// Each failed call also wrote a usage row.
+	const subrequests =
+		estimateEmbeddingSubrequests(done.length) + 2 * failedRequests;
+	if (done.length === 0) {
+		return {
+			candidates,
+			embeddedCount: 0,
+			failure,
+			remainingCount: pending.length,
+			subrequests,
+		};
+	}
 	const model = getEventEmbeddingModel();
 	const createdAt = new Date();
 	const updated = new Map(
-		batch.map((entry, position) => [
+		done.map((entry, position) => [
 			entry.index,
 			{
 				...entry.candidate,
@@ -276,7 +302,7 @@ async function ensureEmbeddings(
 			},
 		])
 	);
-	const rows = batch.map((entry, position) => ({
+	const rows = done.map((entry, position) => ({
 		createdAt,
 		embedding: vectors[position] ?? [],
 		itemId: entry.candidate.itemId,
@@ -306,8 +332,10 @@ async function ensureEmbeddings(
 		candidates: candidates.map(
 			(candidate, index) => updated.get(index) ?? candidate
 		),
-		embeddedCount: batch.length,
-		remainingCount: pending.length - batch.length,
+		embeddedCount: done.length,
+		failure,
+		remainingCount: pending.length - done.length,
+		subrequests,
 	};
 }
 
@@ -451,12 +479,23 @@ export async function rebuildEvents(now = Date.now()): Promise<boolean> {
 		return true;
 	}
 	const embedded = await ensureEmbeddings(candidates);
-	used += estimateEmbeddingSubrequests(embedded.embeddedCount);
-	if (embedded.remainingCount > 0) {
+	used += embedded.subrequests;
+	if (embedded.failure) {
+		// The provider refused even after retries. Stories still update from
+		// the reports that have a vector; the rest join on a later rebuild,
+		// which the next source refresh starts.
+		console.warn(
+			`[event-rebuild] ${embedded.remainingCount} reports left without a vector`,
+			embedded.failure.message
+		);
+	} else if (embedded.remainingCount > 0) {
 		return false;
 	}
+	const clusterable = embedded.failure
+		? embedded.candidates.filter((candidate) => candidate.embedding)
+		: embedded.candidates;
 	const clusters = separateUnrelatedFirstHand(
-		clusterEventCandidates(embedded.candidates)
+		clusterEventCandidates(clusterable)
 	)
 		.filter((cluster) => cluster.items.some(({ item }) => item.inCurrentFeed))
 		.map(toEventCluster)

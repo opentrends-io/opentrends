@@ -74,6 +74,23 @@ describe("eventTopicIds", () => {
 		]);
 	});
 
+	test("a story only an edition carries also goes to what it is about", () => {
+		expect(
+			topics([["solidot", "阿里发布视频生成大模型 HappyWan，单次直出 45 秒"]])
+		).toEqual(["ai", "cn"]);
+		expect(
+			topics([["solidot", "千问创作上线HappyWan，首次生成限时免费"]])
+		).toEqual(["ai", "cn"]);
+		expect(
+			topics([
+				[
+					"the-verge",
+					"A PhD student details how Claude identified a new dwarf planet candidate",
+				],
+			])
+		).toEqual(["featured", "ai", "biotech"]);
+	});
+
 	test("a general outlet's story about nothing it knows keeps the outlet's topic", () => {
 		expect(
 			topics([["wired", "Away's new luggage keeps its safe style"]])

@@ -1,5 +1,5 @@
 import { isOfficialSourceId } from "../config/source-roles";
-import { getSourcePreset } from "../config/sources";
+import { getSourcePreset, isHeadlineDeskSource } from "../config/sources";
 import { eventReportMatcher } from "./event-headline";
 import { eventHeat, publisherName } from "./event-heat";
 import { isGuideTitle, isServicePieceTitle } from "./event-service-pieces";
@@ -33,6 +33,10 @@ const HOUR_MS = 3_600_000;
 const FRESHNESS_HALF_LIFE_HOURS = 24;
 const PUBLISHER_WEIGHT = 10;
 const FIRST_HAND_WEIGHT = 3;
+// A headline desk (Techmeme) picking the story, on top of counting as one
+// more outlet: enough to lift a scoop the editors picked above the pieces
+// only one outlet ran, not enough to beat a fresh story several outlets ran.
+const HEADLINE_PICK_WEIGHT = 5;
 const PIPELINE_WEIGHT = 2;
 // The stored clustering score sits around 120–280; only its spread above
 // 120 says anything, so it maps to 0..1 and only breaks near-ties.
@@ -57,7 +61,7 @@ const OUTLET_LIMIT = 10;
 const SUMMARY_MAX_CHARS = 220;
 
 export const STORY_RANKING_FORMULA =
-	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window × 0.5 if at most one publisher reported it with something other than a list, how-to, review or buying guide × 0.3 if, in that case, the story's headline is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
+	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 5 if a headline desk (Techmeme) picked it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window × 0.5 if at most one publisher reported it with something other than a list, how-to, review or buying guide × 0.3 if, in that case, the story's headline is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
 
 const TRACKING_PARAM_RE =
 	/^(?:utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$|ref_src$)/i;
@@ -434,6 +438,9 @@ export function rankStoryGroups(
 		const firstHand = reports.some((report) =>
 			isOfficialSourceId(report.sourceId)
 		);
+		const headlinePick = reports.some((report) =>
+			isHeadlineDeskSource(report.sourceId)
+		);
 		const pipelineScore = Math.max(...members.map((member) => member.score));
 		const pipeline = Math.min(
 			1,
@@ -442,6 +449,7 @@ export function rankStoryGroups(
 		const raw =
 			PUBLISHER_WEIGHT * freshness +
 			(firstHand ? FIRST_HAND_WEIGHT : 0) +
+			(headlinePick ? HEADLINE_PICK_WEIGHT : 0) +
 			PIPELINE_WEIGHT * pipeline;
 		// A publisher whose only reports are lists, how-tos or reviews ran a
 		// service piece on the subject, not the story: "5 cool apps you should

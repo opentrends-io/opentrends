@@ -6,6 +6,7 @@ const SECTION_FEED_PUBLISHERS: Readonly<Record<string, string>> = {
 	"ieee-biomedical": "ieee-spectrum",
 	"ieee-robotics": "ieee-spectrum",
 	"mit-tech-review-bio": "mit-tech-review",
+	"qbitai-embodied": "qbitai",
 	"techcrunch-robotics": "techcrunch",
 	"the-verge-gadgets": "the-verge",
 	"wired-science": "wired",

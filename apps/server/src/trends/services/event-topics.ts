@@ -3,7 +3,9 @@
 // one topic (Engadget and Wired under hardware, Singularity Hub under
 // biotech) writes about everything, so its topic applies only when the story
 // is about it; otherwise what the story is about decides. Featured and
-// Chinese follow the source: they are editions, not subjects.
+// Chinese follow the source: they are editions, not subjects, so a story
+// that only they carry (ifanr on a new video model, Techmeme on a lab's
+// paper) also goes to the subjects it is about.
 
 const GENERAL_OUTLETS = new Set([
 	"ars-technica",
@@ -27,9 +29,9 @@ interface TopicProfile {
 
 const TOPIC_PROFILES: Readonly<Record<string, TopicProfile>> = {
 	ai: {
-		exact: /\b(?:AI|A\.I\.|LLMs?|AGI)\b/,
+		exact: /\b(?:AI|A\.I\.|LLMs?|AGI|AIGC)\b/,
 		terms:
-			/\b(?:artificial intelligence|GPT-?\d[\w.]*|ChatGPT|OpenAI|Anthropic|Claude|Gemini|DeepMind|Copilot|machine learning|neural net\w*|chatbots?|AI agents?|agentic|Grok|xAI|Llama|Mistral|superintelligen\w*|language models?)\b|人工智能|大模型|智能体|机器学习|语言模型/i,
+			/\b(?:artificial intelligence|GPT-?\d[\w.]*|ChatGPT|OpenAI|Anthropic|Claude|Gemini|DeepMind|Copilot|machine learning|neural net\w*|chatbots?|AI agents?|agentic|Grok|xAI|Llama|Mistral|DeepSeek|Qwen|Kimi|Sora|OpenRouter|superintelligen\w*|language models?)\b|人工智能|模型|智能体|机器学习|算力|千问|通义|豆包|文心|混元|智谱|月之暗面/i,
 	},
 	biotech: {
 		exact: /\b(?:FDA|DNA|RNA|mRNA|CRISPR|GLP-1|NASA)\b/,
@@ -121,7 +123,7 @@ export function eventTopicIds(
 	topicOrder: readonly string[]
 ): string[] {
 	const { outletOnly, topics } = sourceTopics(items, topicsBySource);
-	if (!hasSubject(topics) && outletOnly.size > 0) {
+	if (!hasSubject(topics)) {
 		const aboutTopics = Object.keys(TOPIC_PROFILES).filter((topicId) =>
 			isAbout(topicId, items)
 		);
