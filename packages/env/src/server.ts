@@ -75,6 +75,11 @@ const serverEnvSchema = z
 			.string()
 			.min(1)
 			.default("Qwen/Qwen3-VL-Embedding-8B"),
+		// A relay outside Cloudflare (scripts/siliconflow-relay) that embedding
+		// requests go through once SiliconFlow refuses Cloudflare's egress.
+		// Used only when both are set.
+		SILICONFLOW_RELAY_URL: z.string().url().optional(),
+		SILICONFLOW_RELAY_TOKEN: z.string().min(16).optional(),
 		TRENDS_REFRESH_SCHEDULER: z
 			.enum(["auto", "disabled", "enabled"])
 			.default("auto"),
