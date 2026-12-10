@@ -45,6 +45,11 @@ const PIPELINE_SCORE_SPAN = 60;
 // A story that was first reported before the window is a follow-up: still
 // listed, at half weight, so it does not crowd out today's news.
 const FOLLOW_UP_FACTOR = 0.5;
+// Unless this many publishers first reported it inside the window: then the
+// story has moved on and is today's news. On 2026-12-10 Nvidia's delayed
+// filing joined a story about an investor's lawsuit two days earlier, and
+// went out at half weight.
+const NEW_DEVELOPMENT_PUBLISHERS = 3;
 // One publisher's report says the publisher ran it; a second publisher says
 // it matters. Without this a brand-new article from one outlet outranks
 // yesterday's story that five outlets reported.
@@ -61,7 +66,7 @@ const OUTLET_LIMIT = 10;
 const SUMMARY_MAX_CHARS = 220;
 
 export const STORY_RANKING_FORMULA =
-	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 5 if a headline desk (Techmeme) picked it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window × 0.5 if at most one publisher reported it with something other than a list, how-to, review or buying guide × 0.3 if, in that case, the story's headline is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
+	"score = (10 × Σ freshness of each publisher's latest report inside the window + 3 if a first-party source reported it + 5 if a headline desk (Techmeme) picked it + 2 × clamp((pipelineScore − 120) / 60, 0, 1)) × 0.5 if first reported before the window and fewer than 3 publishers first reported it inside the window × 0.5 if at most one publisher reported it with something other than a list, how-to, review or buying guide × 0.3 if, in that case, the story's headline is a how-to, explainer, list, review or buying guide. Freshness halves every 24 h. Publishers are counted once across their section feeds.";
 
 const TRACKING_PARAM_RE =
 	/^(?:utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$|ref_src$)/i;
@@ -401,6 +406,25 @@ function choosePrimary(
 	};
 }
 
+// Publishers whose first report of the story came out inside the window.
+function newPublisherCount(
+	reports: readonly StoryReport[],
+	windowStart: number
+): number {
+	const firstReport = new Map<string, number>();
+	for (const report of reports) {
+		const family = sourceFamilyId(report.sourceId);
+		firstReport.set(
+			family,
+			Math.min(
+				firstReport.get(family) ?? report.publishedAt,
+				report.publishedAt
+			)
+		);
+	}
+	return [...firstReport.values()].filter((time) => time >= windowStart).length;
+}
+
 export function rankStoryGroups(
 	groups: readonly StoryCandidate[][],
 	{ now, windowStart }: { now: number; windowStart: number }
@@ -434,7 +458,9 @@ export function rankStoryGroups(
 		if (lastSeenAt.getTime() < windowStart) {
 			continue;
 		}
-		const followUp = firstSeenAt.getTime() < windowStart;
+		const followUp =
+			firstSeenAt.getTime() < windowStart &&
+			newPublisherCount(reports, windowStart) < NEW_DEVELOPMENT_PUBLISHERS;
 		const firstHand = reports.some((report) =>
 			isOfficialSourceId(report.sourceId)
 		);

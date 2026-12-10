@@ -22,6 +22,12 @@ export const EVENT_CURRENT_ITEM_LIMIT = 480;
 export const EVENT_RECENT_ITEM_LIMIT = 240;
 export const EVENT_ITEM_LIMIT =
 	EVENT_CURRENT_ITEM_LIMIT + EVENT_RECENT_ITEM_LIMIT;
+// Newsrooms that corroborate stories publish about 700 reports a day between
+// them, about 100 of them on technology. A rebuild reads the latest of them
+// and keeps at most this many about technology; they never start an event,
+// so they only add source links.
+export const CORROBORATING_READ_LIMIT = 1200;
+export const CORROBORATING_ITEM_LIMIT = 240;
 
 // Generous sizes for one JSON row, used to bound the number of statements.
 // Payloads are split by their real size; if rows are ever larger, a rebuild
@@ -34,7 +40,9 @@ export const EVENT_SOURCE_LINK_MAX_JSON_BYTES = 512;
 // event has at most this many topic links per report.
 export const EVENT_MAX_TOPICS_PER_SOURCE = 2;
 
-const EVENT_CANDIDATE_READ_QUERY_COUNT = 2;
+// The tech press and company posts, the ones that left their feed, and the
+// corroborating newsrooms.
+export const EVENT_CANDIDATE_READ_QUERY_COUNT = 3;
 const EVENT_STATE_READ_QUERY_COUNT = 3;
 const EVENT_STALE_DELETE_QUERY_COUNT = 3;
 const EMBEDDING_USAGE_WRITES_PER_PROVIDER_CALL = 1;
@@ -136,13 +144,14 @@ export function estimateEventRebuildSubrequests(input: {
 }
 
 // The worst case: a full embedding batch, then every candidate written as its
-// own event with the most topic links, after deleting stale rows.
+// own event with the most topic links, after deleting stale rows, and every
+// corroborating report linked to one of them.
 export const EVENT_REBUILD_WORST_CASE = {
 	embeddedItemCount: EVENT_EMBEDDING_ITEM_LIMIT,
 	writes: {
 		eventRows: EVENT_ITEM_LIMIT,
 		hasRemovals: true,
-		sourceLinkRows: EVENT_ITEM_LIMIT,
+		sourceLinkRows: EVENT_ITEM_LIMIT + CORROBORATING_ITEM_LIMIT,
 		topicLinkRows: EVENT_ITEM_LIMIT * EVENT_MAX_TOPICS_PER_SOURCE,
 	},
 } as const;

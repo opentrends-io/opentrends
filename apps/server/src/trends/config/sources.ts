@@ -57,6 +57,27 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 
 const PRESS_EVENT_SOURCE_IDS = new Set<string>(PRESS_EVENT_SOURCE_ID_LIST);
 
+// Newsrooms that cover everything. Their reports on a technology story
+// confirm it: each counts as one more outlet on a story the tech press
+// reports, but never starts a story, so the rest of their news stays out
+// and so does a story only they carry. On 2026-12-10 Bloomberg, Reuters, The
+// New York Times, the FT, The Guardian and the BBC all reported Nvidia's
+// filing, and none of it counted. Their items are read on their own (see
+// event-rebuild.ts), so their volume never crowds out the tech press.
+const CORROBORATING_SOURCE_ID_LIST = [
+	"axios",
+	"bbc-news",
+	"bloomberg",
+	"business-insider",
+	"financial-times",
+	"nytimes",
+	"reuters",
+	"the-guardian",
+	"wsj",
+] as const;
+
+const CORROBORATING_SOURCE_IDS = new Set<string>(CORROBORATING_SOURCE_ID_LIST);
+
 // Official channels that stay out of the stories: two shop blogs with dozens
 // of posts a day and a weekly newsletter that rounds up other people's news.
 const UNCLUSTERED_OFFICIAL_SOURCE_IDS = new Set<string>([
@@ -2292,12 +2313,22 @@ export function getEventEligibleSourceIds(): string[] {
 }
 
 // A press feed, as opposed to a company or lab writing about its own work.
+// Newsrooms that only corroborate are press too.
 export function isPressEventSource(id: SourceId | string): boolean {
-	return PRESS_EVENT_SOURCE_IDS.has(id);
+	return PRESS_EVENT_SOURCE_IDS.has(id) || CORROBORATING_SOURCE_IDS.has(id);
 }
 
 export function getPressEventSourceIds(): string[] {
 	return [...PRESS_EVENT_SOURCE_ID_LIST];
+}
+
+// A newsroom whose reports join the tech press's stories but never start one.
+export function isCorroboratingSource(id: SourceId | string): boolean {
+	return CORROBORATING_SOURCE_IDS.has(id);
+}
+
+export function getCorroboratingSourceIds(): string[] {
+	return [...CORROBORATING_SOURCE_ID_LIST];
 }
 
 // Desks whose editors pick the day's headlines from the whole press. A story

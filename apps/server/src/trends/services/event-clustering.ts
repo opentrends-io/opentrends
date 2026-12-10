@@ -372,12 +372,20 @@ function mergeBridgedClusters<T extends ClusterCandidate>(
 // Groups reports of one story from different publishers. Reports are taken
 // oldest first, so every cluster is anchored on the first report of its story
 // and keeps that anchor (and its event id) while later reports join.
+// Reports that may only join (a newsroom corroborating the tech press) come
+// after all the others, so they can join a story whose first report came out
+// after theirs; one that matches no story is left out.
 export function clusterEventCandidates<T extends ClusterCandidate>(
-	items: readonly T[]
+	items: readonly T[],
+	{ joinOnly = () => false }: { joinOnly?: (item: T) => boolean } = {}
 ): CandidateCluster<T>[] {
 	const clusters: ClusterState<T>[] = [];
 	const bridges: [ClusterState<T>, ClusterState<T>][] = [];
-	const ordered = [...items].sort((a, b) => a.time - b.time);
+	const byTime = [...items].sort((a, b) => a.time - b.time);
+	const ordered = [
+		...byTime.filter((item) => !joinOnly(item)),
+		...byTime.filter(joinOnly),
+	];
 	for (const item of ordered) {
 		const found = findCluster(item, clusters);
 		if (found) {
@@ -385,6 +393,9 @@ export function clusterEventCandidates<T extends ClusterCandidate>(
 			for (const other of found.alsoMatched) {
 				bridges.push([found.cluster, other]);
 			}
+			continue;
+		}
+		if (joinOnly(item)) {
 			continue;
 		}
 		clusters.push({

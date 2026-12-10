@@ -168,6 +168,36 @@ describe("ranking", () => {
 		]);
 	});
 
+	it("treats a story three publishers first reported today as today's news", () => {
+		// 2026-12-10: Nvidia's filing joined a lawsuit story from two days
+		// earlier and was halved, while four blogs on Kodak led the list.
+		const ranked = rank(
+			[
+				candidate("nvidia", "Nvidia discloses Jensen Huang's $1 salary", [
+					["toms-hardware", 46],
+					["techcrunch", 6],
+					["bloomberg", 7],
+					["reuters", 6],
+					["nytimes", 5],
+					["the-guardian", 4],
+				]),
+				candidate("kodak", "Kodak to stop making film", [
+					["toms-hardware", 9],
+					["ars-technica", 8],
+					["the-verge", 7],
+					["gizmodo", 6],
+				]),
+			],
+			24
+		);
+		expect(ranked.map((story) => story.lead.eventId)).toEqual([
+			"nvidia",
+			"kodak",
+		]);
+		expect(ranked[0]?.followUp).toBe(false);
+		expect(ranked[0]?.publisherCount).toBe(6);
+	});
+
 	it("lifts a story a headline desk picked above one outlet's other pieces", () => {
 		const ranked = rank([
 			candidate("fresh-single", "Startup raises a seed round for AI notes", [

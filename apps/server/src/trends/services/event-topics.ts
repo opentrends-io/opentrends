@@ -117,6 +117,30 @@ function hasSubject(topics: ReadonlySet<string>): boolean {
 	return [...topics].some((topicId) => !SOURCE_BOUND_TOPICS.has(topicId));
 }
 
+// The subjects the reports are about by their own words, whatever their
+// outlets.
+export function aboutTopicIds(items: readonly TopicItem[]): string[] {
+	return Object.keys(TOPIC_PROFILES).filter((topicId) =>
+		isAbout(topicId, items)
+	);
+}
+
+// What a newsroom's report must be about to corroborate a story: technology.
+// Health and climate news from the BBC or The Guardian is not what the tech
+// press reports, and reading it would only spend embeddings.
+const CORROBORATED_SUBJECTS = new Set([
+	"ai",
+	"embodied",
+	"hardware",
+	"programming",
+]);
+
+export function isAboutTechnology(item: TopicItem): boolean {
+	return aboutTopicIds([item]).some((topicId) =>
+		CORROBORATED_SUBJECTS.has(topicId)
+	);
+}
+
 export function eventTopicIds(
 	items: readonly TopicItem[],
 	topicsBySource: ReadonlyMap<string, readonly string[]>,
@@ -124,9 +148,7 @@ export function eventTopicIds(
 ): string[] {
 	const { outletOnly, topics } = sourceTopics(items, topicsBySource);
 	if (!hasSubject(topics)) {
-		const aboutTopics = Object.keys(TOPIC_PROFILES).filter((topicId) =>
-			isAbout(topicId, items)
-		);
+		const aboutTopics = aboutTopicIds(items);
 		// About nothing we can name: the outlet's own topic, as before.
 		for (const topicId of aboutTopics.length > 0 ? aboutTopics : outletOnly) {
 			topics.add(topicId);

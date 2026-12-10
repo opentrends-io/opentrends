@@ -61,7 +61,9 @@ describe("Cloudflare Free event-work budget", () => {
 					topicLinkRows: 0,
 				},
 			})
-		).toBe(6);
+			// Three candidate reads (one for the corroborating newsrooms), three
+			// state reads and the continuation.
+		).toBe(7);
 	});
 });
 

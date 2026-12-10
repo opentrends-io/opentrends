@@ -133,13 +133,31 @@ function retryAfterMs(header: string | null): number | null {
 	return null;
 }
 
+// Headers that let SiliconFlow find a refused request and the limit it hit.
+// On 2026-12-10 the account was far below the model's 5,000 RPM and still
+// got "RPM limit exceeded"; they need a request id to say why.
+const DIAGNOSTIC_HEADER_RE = /request-?id|trace-?id|ratelimit|retry-after/i;
+
+function diagnosticHeaders(headers: Headers): string {
+	const found: string[] = [];
+	for (const [name, value] of headers) {
+		if (DIAGNOSTIC_HEADER_RE.test(name)) {
+			found.push(`${name}=${value}`);
+		}
+	}
+	return found.sort().join(" ");
+}
+
 async function errorDetail(response: Response): Promise<string> {
+	let body = "";
 	try {
 		const text = await response.text();
-		return text.replace(WHITESPACE_RE, " ").trim().slice(0, ERROR_BODY_CHARS);
+		body = text.replace(WHITESPACE_RE, " ").trim().slice(0, ERROR_BODY_CHARS);
 	} catch {
-		return "";
+		// The status and headers still say something.
 	}
+	const headers = diagnosticHeaders(response.headers);
+	return [body, headers ? `[${headers}]` : ""].filter(Boolean).join(" ");
 }
 
 function wait(ms: number): Promise<void> {
