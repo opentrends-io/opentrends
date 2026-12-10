@@ -1631,13 +1631,6 @@ export const sourcePresets = {
 		feedUrl: "https://www.ithome.com/rss/",
 		refresh: "rss",
 	},
-	cnbeta: {
-		name: "cnBeta",
-		provider: "rss",
-		homeUrl: "https://www.cnbeta.com.tw/",
-		feedUrl: "https://www.cnbeta.com.tw/backend.php",
-		refresh: "rss",
-	},
 	tmtpost: {
 		name: "钛媒体",
 		provider: "rss",
@@ -2092,7 +2085,6 @@ export const sourceNotes = {
 	"cls-telegraph": "Realtime finance updates from Cailian Press.",
 	"cloudflare-blog": "Cloudflare engineering and infrastructure posts.",
 	"cmu-ml-blog": "Machine learning research notes from Carnegie Mellon.",
-	cnbeta: "Chinese technology news from cnBeta.",
 	cnblogs: "Chinese developer blog posts from the Cnblogs front page.",
 	"comfy-blog":
 		"ComfyUI product updates, new model support, and release notes.",

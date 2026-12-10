@@ -401,7 +401,6 @@ export const topicPresets = {
 				title: "科技资讯",
 				sourceIds: [
 					"ithome",
-					"cnbeta",
 					"tmtpost",
 					"leiphone",
 					"geekpark",
