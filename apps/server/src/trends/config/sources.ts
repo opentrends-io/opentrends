@@ -9,7 +9,6 @@ import { getOfficialSourceIds } from "./source-roles";
 // The press feeds whose reports are merged into stories.
 const PRESS_EVENT_SOURCE_ID_LIST = [
 	"9to5mac",
-	"36kr-news",
 	"apnews-technology",
 	"appleinsider",
 	"ars-technica",
@@ -1582,11 +1581,13 @@ export const sourcePresets = {
 		feedUrl: "https://sspai.com/feed",
 		refresh: "rss",
 	},
-	// Every public RSSHub instance has refused 36Kr since 2026-10-03; its
-	// newsflash page is read directly instead.
-	"36kr-news": newsnowCnSource(
-		"36氪 · 快讯",
-		"https://36kr.com/newsflashes",
+	// 36Kr's most-read articles, its own and partners' (新智元, 智东西…),
+	// plus its daily roundups: a list, not a story source. Its newsflash
+	// (快讯) feed has been unreachable since 2026-10-03: RSSHub is refused,
+	// and the site answers a Worker with a script challenge.
+	"36kr-hot": newsnowCnSource(
+		"36氪 · 人气榜",
+		"https://www.36kr.com/hot-list/catalog",
 		"community"
 	),
 	v2ex: {
@@ -2046,7 +2047,8 @@ export const sourcePresets = {
 export type SourcePresetId = keyof typeof sourcePresets;
 
 export const sourceNotes = {
-	"36kr-news": "Chinese startup, funding, and technology business newsflashes.",
+	"36kr-hot":
+		"Most-read articles on 36Kr: startups, funding and Chinese tech business.",
 	"404-media-ai": "404 Media investigative reporting tagged AI.",
 	"9to5mac": "Apple product news, rumors, and ecosystem coverage.",
 	adafruit: "Maker hardware tutorials, launches, and community projects.",

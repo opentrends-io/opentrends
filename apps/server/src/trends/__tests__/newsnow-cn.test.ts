@@ -138,39 +138,77 @@ describe("腾讯视频 · 热搜榜", () => {
 	});
 });
 
-// Trimmed from https://www.36kr.com/newsflashes on 2026-12-10, after every
-// public RSSHub instance had refused 36Kr for two months.
-const KR_NEWSFLASHES = `<div class="newsflash-catalog-flow-list"><div class="flow-item"><div class="item-main"><div class="newsflash-item"><a class="item-title" rel="noopener noreferrer" target="_blank" href="/newsflashes/4106133027948034">中国船企订单排到2030年，全球新船订单涌向中国</a><div class="item-other"><div class="item-related"><span class="time">3分钟前</span></div><div class="item-share"><span>分享至</span><a class="weibo" href="https://service.weibo.com/share/share.php?url=x"> </a></div></div><div class="item-desc"><span>今年以来，全球新船订单继续向中国船企集聚。（央视财经）</span><a class="link" href="https://weibo.com/2258727970/RviRa5ffy">原文链接</a></div></div></div></div>
-<div class="flow-item"><div class="item-main"><div class="newsflash-item"><a class="item-title" href="/newsflashes/4106133881357831">大北农：11月商品肥猪销售收入2.72亿元，同比下降41.76%</a><div class="item-other"><div class="item-related"><span class="time">2小时前</span></div></div><div class="item-desc"><span>大北农公告，11月销售商品肥猪29.17万头。</span></div></div></div></div></div>`;
+// Trimmed from 36Kr's hot-rank API on 2026-12-10. The 36kr.com pages answer
+// a Worker with a script challenge; this API does not.
+const KR_HOT_RANK = {
+	code: 0,
+	data: {
+		hotRankList: [
+			{
+				itemId: 4_105_648_910_255_619,
+				itemType: 10,
+				publishTime: 1_796_861_123_548,
+				templateMaterial: {
+					authorName: "8点1氪",
+					statRead: 30_576,
+					widgetTitle:
+						"8点1氪丨英伟达将黄仁勋年薪降至1美元；顺丰回应部分网点配合发货骗局",
+				},
+			},
+			{
+				itemId: 4_104_915_619_120_649,
+				itemType: 10,
+				publishTime: 1_796_820_353_710,
+				templateMaterial: {
+					authorName: "智东西",
+					statRead: 13_397,
+					widgetTitle: "李飞飞的3D世界模型，要开源了",
+				},
+			},
+		],
+	},
+};
 
-describe("36氪", () => {
-	test("reads the newsflashes with their own pages, times and summaries", async () => {
-		const requested = serve((url) =>
-			url === "https://www.36kr.com/newsflashes" ? KR_NEWSFLASHES : null
-		);
-		const before = Date.now();
-		const items = await read("36kr-news");
-		expect(requested).toEqual(["https://www.36kr.com/newsflashes"]);
+describe("36氪 · 人气榜", () => {
+	test("keeps the ranking, with each article's page, time and reads", async () => {
+		let sent: Record<string, unknown> = {};
+		const requested = serve((url, init) => {
+			sent = JSON.parse(String(init?.body ?? "{}"));
+			return url === "https://gateway.36kr.com/api/mis/nav/home/nav/rank/hot"
+				? JSON.stringify(KR_HOT_RANK)
+				: null;
+		});
+		const items = await read("36kr-hot");
+		expect(requested).toEqual([
+			"https://gateway.36kr.com/api/mis/nav/home/nav/rank/hot",
+		]);
+		expect(sent.param).toEqual({ platformId: 2, siteId: 1 });
 		expect(
-			items.map((item) => [item.title, item.url, item.description])
+			items.map((item) => [
+				item.rank,
+				item.title,
+				item.url,
+				item.publishedAt,
+				item.hotValue,
+				item.description,
+			])
 		).toEqual([
 			[
-				"中国船企订单排到2030年，全球新船订单涌向中国",
-				"https://www.36kr.com/newsflashes/4106133027948034",
-				"今年以来，全球新船订单继续向中国船企集聚。（央视财经）",
+				1,
+				"8点1氪丨英伟达将黄仁勋年薪降至1美元；顺丰回应部分网点配合发货骗局",
+				"https://www.36kr.com/p/4105648910255619",
+				1_796_861_123_548,
+				"30576 阅读",
+				"8点1氪",
 			],
 			[
-				"大北农：11月商品肥猪销售收入2.72亿元，同比下降41.76%",
-				"https://www.36kr.com/newsflashes/4106133881357831",
-				"大北农公告，11月销售商品肥猪29.17万头。",
+				2,
+				"李飞飞的3D世界模型，要开源了",
+				"https://www.36kr.com/p/4104915619120649",
+				1_796_820_353_710,
+				"13397 阅读",
+				"智东西",
 			],
 		]);
-		const [first, second] = items.map(
-			(item) => before - (item.publishedAt ?? 0)
-		);
-		expect(first).toBeGreaterThanOrEqual(3 * 60_000 - 1000);
-		expect(first).toBeLessThan(4 * 60_000);
-		expect(second).toBeGreaterThanOrEqual(2 * 3_600_000 - 1000);
-		expect(second).toBeLessThan(2 * 3_600_000 + 60_000);
 	});
 });

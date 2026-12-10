@@ -46,7 +46,7 @@ export const topicPresets = {
 				sourceIds: [
 					"zhihu-hot",
 					"weibo",
-					"36kr-news",
+					"36kr-hot",
 					"ithome-ranking-24h",
 					"juejin-hot",
 					"v2ex",
@@ -387,7 +387,7 @@ export const topicPresets = {
 					"tieba",
 					"thepaper",
 					"ithome-ranking-24h",
-					"36kr-news",
+					"36kr-hot",
 					"juejin-hot",
 					"v2ex",
 					"linuxdo-hot",
