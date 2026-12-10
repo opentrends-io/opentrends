@@ -137,3 +137,40 @@ describe("腾讯视频 · 热搜榜", () => {
 		]);
 	});
 });
+
+// Trimmed from https://www.36kr.com/newsflashes on 2026-12-10, after every
+// public RSSHub instance had refused 36Kr for two months.
+const KR_NEWSFLASHES = `<div class="newsflash-catalog-flow-list"><div class="flow-item"><div class="item-main"><div class="newsflash-item"><a class="item-title" rel="noopener noreferrer" target="_blank" href="/newsflashes/4106133027948034">中国船企订单排到2030年，全球新船订单涌向中国</a><div class="item-other"><div class="item-related"><span class="time">3分钟前</span></div><div class="item-share"><span>分享至</span><a class="weibo" href="https://service.weibo.com/share/share.php?url=x"> </a></div></div><div class="item-desc"><span>今年以来，全球新船订单继续向中国船企集聚。（央视财经）</span><a class="link" href="https://weibo.com/2258727970/RviRa5ffy">原文链接</a></div></div></div></div>
+<div class="flow-item"><div class="item-main"><div class="newsflash-item"><a class="item-title" href="/newsflashes/4106133881357831">大北农：11月商品肥猪销售收入2.72亿元，同比下降41.76%</a><div class="item-other"><div class="item-related"><span class="time">2小时前</span></div></div><div class="item-desc"><span>大北农公告，11月销售商品肥猪29.17万头。</span></div></div></div></div></div>`;
+
+describe("36氪", () => {
+	test("reads the newsflashes with their own pages, times and summaries", async () => {
+		const requested = serve((url) =>
+			url === "https://www.36kr.com/newsflashes" ? KR_NEWSFLASHES : null
+		);
+		const before = Date.now();
+		const items = await read("36kr-news");
+		expect(requested).toEqual(["https://www.36kr.com/newsflashes"]);
+		expect(
+			items.map((item) => [item.title, item.url, item.description])
+		).toEqual([
+			[
+				"中国船企订单排到2030年，全球新船订单涌向中国",
+				"https://www.36kr.com/newsflashes/4106133027948034",
+				"今年以来，全球新船订单继续向中国船企集聚。（央视财经）",
+			],
+			[
+				"大北农：11月商品肥猪销售收入2.72亿元，同比下降41.76%",
+				"https://www.36kr.com/newsflashes/4106133881357831",
+				"大北农公告，11月销售商品肥猪29.17万头。",
+			],
+		]);
+		const [first, second] = items.map(
+			(item) => before - (item.publishedAt ?? 0)
+		);
+		expect(first).toBeGreaterThanOrEqual(3 * 60_000 - 1000);
+		expect(first).toBeLessThan(4 * 60_000);
+		expect(second).toBeGreaterThanOrEqual(2 * 3_600_000 - 1000);
+		expect(second).toBeLessThan(2 * 3_600_000 + 60_000);
+	});
+});

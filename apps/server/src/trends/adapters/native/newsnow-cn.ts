@@ -645,6 +645,27 @@ async function fetchCankaoxiaoxi(ctx: FetchContext): Promise<RawNewsItem[]> {
 	);
 }
 
+const KR_URL = "https://www.36kr.com";
+
+// 36Kr's newsflash page: a title, a relative time ("3分钟前") and a short
+// summary per item, newest first.
+async function fetch36krNewsflashes(ctx: FetchContext): Promise<RawNewsItem[]> {
+	const $ = load(await requestText(`${KR_URL}/newsflashes`, ctx));
+	return $(".newsflash-item")
+		.toArray()
+		.map((element) => {
+			const link = $(element).find("a.item-title").first();
+			const path = link.attr("href");
+			return {
+				description: $(element).find(".item-desc > span").first().text(),
+				id: path,
+				publishedAt: $(element).find(".time").first().text(),
+				title: link.text(),
+				url: resolveUrl(KR_URL, path),
+			};
+		});
+}
+
 async function fetchChongbuluoHot(ctx: FetchContext): Promise<RawNewsItem[]> {
 	const baseUrl = "https://www.chongbuluo.com/";
 	const html = await requestText(`${baseUrl}forum.php?mod=guide&view=hot`, ctx);
@@ -1377,6 +1398,7 @@ async function fetchZaobao(ctx: FetchContext): Promise<RawNewsItem[]> {
 }
 
 const fetchers = {
+	"36kr-news": fetch36krNewsflashes,
 	baidu: fetchBaidu,
 	"bilibili-hot-search": fetchBilibiliHotSearch,
 	"bilibili-hot-video": (ctx) =>
