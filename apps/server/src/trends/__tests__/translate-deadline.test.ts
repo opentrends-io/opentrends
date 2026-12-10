@@ -227,7 +227,9 @@ test("429 respects provider retry-after globally and health is authenticated and
 				const health = await response.json();
 				expect(health.budget.accountBalanceAvailable).toBe(false);
 				expect(health.budget.calls).toBe(1);
-				expect(health.budget.unknownCalls).toBe(1);
+				// A refused call reached no model: its cost is a known zero.
+				expect(health.budget.unknownCalls).toBe(0);
+				expect(health.budget.chargedMicros).toBe(0);
 				expect(JSON.stringify(health)).not.toContain("fixture-token");
 				expect(messages).toHaveLength(1);
 			}
