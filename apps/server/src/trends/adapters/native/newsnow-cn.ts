@@ -645,6 +645,47 @@ async function fetchCankaoxiaoxi(ctx: FetchContext): Promise<RawNewsItem[]> {
 	);
 }
 
+interface KrHotRankResponse {
+	data?: {
+		hotRankList?: {
+			itemId?: number | string;
+			publishTime?: number;
+			templateMaterial?: {
+				authorName?: string;
+				statRead?: number;
+				widgetTitle?: string;
+			};
+		}[];
+	};
+}
+
+// 36Kr's 人气榜, from the API its own pages call. The 36kr.com pages and
+// feeds answer a datacenter (a Worker) with a script challenge; this API
+// answers without one. Its newsflash list wants a signed request, so 快讯
+// is not read.
+async function fetch36krHotRank(ctx: FetchContext): Promise<RawNewsItem[]> {
+	const data = await requestJsonPost<KrHotRankResponse>(
+		"https://gateway.36kr.com/api/mis/nav/home/nav/rank/hot",
+		ctx,
+		{
+			partner_id: "wap",
+			param: { platformId: 2, siteId: 1 },
+			timestamp: Date.now(),
+		}
+	);
+	return (data.data?.hotRankList ?? []).map((item) => {
+		const material = item.templateMaterial;
+		return {
+			description: material?.authorName,
+			hotValue: material?.statRead ? `${material.statRead} 阅读` : undefined,
+			id: item.itemId,
+			publishedAt: item.publishTime,
+			title: material?.widgetTitle,
+			url: item.itemId ? `https://www.36kr.com/p/${item.itemId}` : undefined,
+		};
+	});
+}
+
 async function fetchChongbuluoHot(ctx: FetchContext): Promise<RawNewsItem[]> {
 	const baseUrl = "https://www.chongbuluo.com/";
 	const html = await requestText(`${baseUrl}forum.php?mod=guide&view=hot`, ctx);
@@ -1377,6 +1418,7 @@ async function fetchZaobao(ctx: FetchContext): Promise<RawNewsItem[]> {
 }
 
 const fetchers = {
+	"36kr-hot": fetch36krHotRank,
 	baidu: fetchBaidu,
 	"bilibili-hot-search": fetchBilibiliHotSearch,
 	"bilibili-hot-video": (ctx) =>

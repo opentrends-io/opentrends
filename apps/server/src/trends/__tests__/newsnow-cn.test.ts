@@ -137,3 +137,78 @@ describe("腾讯视频 · 热搜榜", () => {
 		]);
 	});
 });
+
+// Trimmed from 36Kr's hot-rank API on 2026-12-10. The 36kr.com pages answer
+// a Worker with a script challenge; this API does not.
+const KR_HOT_RANK = {
+	code: 0,
+	data: {
+		hotRankList: [
+			{
+				itemId: 4_105_648_910_255_619,
+				itemType: 10,
+				publishTime: 1_796_861_123_548,
+				templateMaterial: {
+					authorName: "8点1氪",
+					statRead: 30_576,
+					widgetTitle:
+						"8点1氪丨英伟达将黄仁勋年薪降至1美元；顺丰回应部分网点配合发货骗局",
+				},
+			},
+			{
+				itemId: 4_104_915_619_120_649,
+				itemType: 10,
+				publishTime: 1_796_820_353_710,
+				templateMaterial: {
+					authorName: "智东西",
+					statRead: 13_397,
+					widgetTitle: "李飞飞的3D世界模型，要开源了",
+				},
+			},
+		],
+	},
+};
+
+describe("36氪 · 人气榜", () => {
+	test("keeps the ranking, with each article's page, time and reads", async () => {
+		let sent: Record<string, unknown> = {};
+		const requested = serve((url, init) => {
+			sent = JSON.parse(String(init?.body ?? "{}"));
+			return url === "https://gateway.36kr.com/api/mis/nav/home/nav/rank/hot"
+				? JSON.stringify(KR_HOT_RANK)
+				: null;
+		});
+		const items = await read("36kr-hot");
+		expect(requested).toEqual([
+			"https://gateway.36kr.com/api/mis/nav/home/nav/rank/hot",
+		]);
+		expect(sent.param).toEqual({ platformId: 2, siteId: 1 });
+		expect(
+			items.map((item) => [
+				item.rank,
+				item.title,
+				item.url,
+				item.publishedAt,
+				item.hotValue,
+				item.description,
+			])
+		).toEqual([
+			[
+				1,
+				"8点1氪丨英伟达将黄仁勋年薪降至1美元；顺丰回应部分网点配合发货骗局",
+				"https://www.36kr.com/p/4105648910255619",
+				1_796_861_123_548,
+				"30576 阅读",
+				"8点1氪",
+			],
+			[
+				2,
+				"李飞飞的3D世界模型，要开源了",
+				"https://www.36kr.com/p/4104915619120649",
+				1_796_820_353_710,
+				"13397 阅读",
+				"智东西",
+			],
+		]);
+	});
+});
