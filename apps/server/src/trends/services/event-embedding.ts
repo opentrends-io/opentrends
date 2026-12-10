@@ -133,19 +133,22 @@ function retryAfterMs(header: string | null): number | null {
 	return null;
 }
 
-// Headers that let SiliconFlow find a refused request and the limit it hit.
-// On 2026-12-10 the account was far below the model's 5,000 RPM and still
-// got "RPM limit exceeded"; they need a request id to say why.
-const DIAGNOSTIC_HEADER_RE = /request-?id|trace-?id|ratelimit|retry-after/i;
+// The response's headers, so SiliconFlow can find a refused request and the
+// limit it hit. On 2026-12-10 the account was far below the model's 5,000
+// RPM and still got "RPM limit exceeded"; they need the request to say why.
+// Their 429 carries no header named like a request id, so all are kept
+// except cookies and the usual content headers.
+const SKIPPED_HEADER_RE = /^(?:set-cookie|content-type|content-length|date)$/i;
+const DIAGNOSTIC_HEADER_CHARS = 600;
 
 function diagnosticHeaders(headers: Headers): string {
 	const found: string[] = [];
 	for (const [name, value] of headers) {
-		if (DIAGNOSTIC_HEADER_RE.test(name)) {
+		if (!SKIPPED_HEADER_RE.test(name)) {
 			found.push(`${name}=${value}`);
 		}
 	}
-	return found.sort().join(" ");
+	return found.sort().join(" ").slice(0, DIAGNOSTIC_HEADER_CHARS);
 }
 
 async function errorDetail(response: Response): Promise<string> {

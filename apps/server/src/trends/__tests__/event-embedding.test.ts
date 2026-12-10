@@ -77,7 +77,8 @@ describe("SiliconFlow event embeddings", () => {
 		expect(result.failedRequests).toBe(1);
 		expect(result.failure?.message).toContain("(429)");
 		expect(result.failure?.message).toContain("RPM limit exceeded");
-		// What SiliconFlow needs to find the request; nothing else.
+		// What SiliconFlow needs to find the request, without the usual
+		// content headers.
 		expect(result.failure?.message).toContain("x-request-id=req-2");
 		expect(result.failure?.message).toContain("retry-after=0");
 		expect(result.failure?.message).not.toContain("content-type");
