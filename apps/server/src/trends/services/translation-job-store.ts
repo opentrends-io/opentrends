@@ -254,6 +254,11 @@ export async function completeTranslationJob(
 	return (results[1]?.meta.changes ?? 0) > 0;
 }
 
+// A refused call (HTTP 429) reached no model: it costs nothing and says
+// nothing about the item. SiliconFlow refuses many calls from Cloudflare's
+// addresses; when each refusal kept its cost reservation and used up one of
+// three attempts, refusals took ¥44 of the ¥50 daily budget on 2026-12-09
+// and left stories in the daily ten untranslated for good.
 export async function failTranslationAttempt(
 	database: D1Database,
 	owner: string,
@@ -261,16 +266,25 @@ export async function failTranslationAttempt(
 	now = Date.now(),
 	retryAfterMs = 60_000
 ): Promise<void> {
+	const refused = reason === "rate_limit" ? 1 : 0;
 	const statements = [
 		database
-			.prepare(`UPDATE translation_job SET state=CASE WHEN attempts>=3 THEN 'failed' ELSE 'retry_wait' END,
+			.prepare(`UPDATE translation_job SET state=CASE WHEN ?=0 AND attempts>=3 THEN 'failed' ELSE 'retry_wait' END,
+ attempts=CASE WHEN ?=1 THEN max(attempts-1,0) ELSE attempts END,
  error_code=?,next_attempt_at=?,lease_until=0,updated_at=? WHERE lease_owner=? AND state='running'`)
-			.bind(reason, now + Math.max(30_000, retryAfterMs), now, owner),
+			.bind(
+				refused,
+				refused,
+				reason,
+				now + Math.max(30_000, retryAfterMs),
+				now,
+				owner
+			),
 		database
 			.prepare(
-				"UPDATE translation_attempt SET state='error',lease_until=0 WHERE id=?"
+				"UPDATE translation_attempt SET state='error',lease_until=0,actual_micros=CASE WHEN ?=1 THEN 0 ELSE actual_micros END WHERE id=?"
 			)
-			.bind(owner),
+			.bind(refused, owner),
 	];
 	if (reason === "provider" || reason === "rate_limit") {
 		const blockedUntil =
@@ -287,16 +301,30 @@ export async function failTranslationAttempt(
 	await database.batch(statements);
 }
 
+// Jobs given up after refused calls, from before refusals stopped counting
+// as attempts: those whose text is still current go back in line, the rest
+// are obsolete. No new ones arise, so a few sweeps drain them.
+const REVIVED_PER_SWEEP = 100;
+
 export async function expireTranslationLeases(
 	database: D1Database,
 	now = Date.now()
 ): Promise<void> {
-	await database
-		.prepare(
-			"UPDATE translation_job SET state='failed',error_code='attempts',updated_at=? WHERE state='running' AND lease_until<=? AND attempts>=3"
-		)
-		.bind(now, now)
-		.run();
+	await database.batch([
+		database
+			.prepare(
+				"UPDATE translation_job SET state='failed',error_code='attempts',updated_at=? WHERE state='running' AND lease_until<=? AND attempts>=3"
+			)
+			.bind(now, now),
+		database
+			.prepare(`UPDATE translation_job SET state='obsolete',updated_at=? WHERE id IN (
+ SELECT id FROM translation_job WHERE state='failed' AND error_code='rate_limit' AND NOT ${CURRENT} LIMIT ?)`)
+			.bind(now, REVIVED_PER_SWEEP),
+		database
+			.prepare(`UPDATE translation_job SET state='retry_wait',attempts=0,next_attempt_at=?,updated_at=? WHERE id IN (
+ SELECT id FROM translation_job WHERE state='failed' AND error_code='rate_limit' AND ${CURRENT} LIMIT ?)`)
+			.bind(now, now, REVIVED_PER_SWEEP),
+	]);
 }
 
 export async function settleTranslationAttempt(

@@ -310,3 +310,78 @@ test("retries travel in a small group and fresh jobs stop at the text budget", (
 	expect(large.map((entry) => entry.id)).toEqual(["big"]);
 	expect(selectTranslationBatch([job("huge", 0, 20_000)])).toHaveLength(1);
 });
+
+test("a refused call neither uses up an attempt nor keeps its cost", async () => {
+	const database = fixture();
+	const binding = database.binding();
+	try {
+		await registerTranslationJobs(binding, [subject], NOW);
+		for (let i = 0; i < 5; i++) {
+			const now = NOW + i * 600_000;
+			const batch = await claimTranslationBatch(binding, "zh", limits, now);
+			expect(batch).not.toBeNull();
+			if (batch) {
+				await failTranslationAttempt(binding, batch.id, "rate_limit", now, 0);
+			}
+		}
+		expect(
+			database.all<{ attempts: number; state: string }>(
+				"SELECT state,attempts FROM translation_job"
+			)
+		).toEqual([{ state: "retry_wait", attempts: 0 }]);
+		expect(
+			database.all<{ spent: number }>(
+				"SELECT sum(coalesce(actual_micros,reserved_micros)) AS spent FROM translation_attempt"
+			)[0]?.spent
+		).toBe(0);
+		const later = NOW + 5 * 600_000;
+		const batch = await claimTranslationBatch(binding, "zh", limits, later);
+		if (!batch) {
+			throw new Error("a refused job should still be claimable");
+		}
+		await completeTranslationJob(
+			binding,
+			requiredJob(batch),
+			batch.id,
+			{ title: "一项新发现", description: null },
+			"fixture",
+			later + 1
+		);
+		expect(
+			database.all<{ title: string }>(
+				"SELECT title FROM source_item_translation"
+			)[0]?.title
+		).toBe("一项新发现");
+	} finally {
+		database.close();
+	}
+});
+
+test("jobs given up after refused calls go back in line while their text is current", async () => {
+	const database = fixture();
+	const binding = database.binding();
+	try {
+		const stale: TranslationSubject = {
+			...subject,
+			title: "An older headline",
+		};
+		await registerTranslationJobs(binding, [subject, stale], NOW);
+		database.database.exec(
+			"UPDATE translation_job SET state='failed',error_code='rate_limit',attempts=3"
+		);
+		const batch = await claimTranslationBatch(binding, "zh", limits, NOW);
+		expect(batch?.jobs.map((job) => job.original_title)).toEqual([
+			subject.title,
+		]);
+		expect(
+			database.all<{ original_title: string; state: string }>(
+				"SELECT original_title,state FROM translation_job ORDER BY original_title"
+			)
+		).toEqual([
+			{ original_title: subject.title, state: "running" },
+			{ original_title: stale.title, state: "obsolete" },
+		]);
+	} finally {
+		database.close();
+	}
+});
