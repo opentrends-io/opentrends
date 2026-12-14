@@ -50,8 +50,10 @@ const FINANCE_SOURCE_IDS = new Set([
 	"axios",
 	"bloomberg",
 	"business-insider",
+	"crunchbase-news",
 	"financial-times",
 	"reuters",
+	"sifted",
 	"techcrunch",
 	"wsj",
 ]);
@@ -66,7 +68,7 @@ const MIN_RELEVANCE = 0.3;
 const DEAL_LIMIT = 10;
 
 export const INVESTOR_RANKING_FORMULA =
-	"For the investors' list (audience=vc), every topic's stories are re-ranked: score = story score × relevance + deal bonus. Relevance is 1 for a story whose headlines or summary name money moving (funding, valuation, acquisition, IPO, earnings, margins, filings, layoffs, antitrust, tariffs, export controls, a dollar figure), +0.15 per further such term up to 1.4, +0.2 if Bloomberg, Reuters, the WSJ, the FT, Axios, Business Insider or TechCrunch reported it; 0.35 when it only names a big company, a chief executive, chips or a lawsuit; ×0.3 for how-tos, reviews and shopping deals. Stories under 0.3 are left out. A funding round, acquisition or listing whose headline names its size (not the company's valuation) gets +15 from $1B, +10 from $100M, +5 from $20M and +2 from $1M.";
+	"For the investors' list (audience=vc), every topic's stories are re-ranked: score = story score × relevance + deal bonus. Relevance is 1 for a story whose headlines or summary name money moving (funding, valuation, acquisition, IPO, earnings, margins, filings, layoffs, antitrust, tariffs, export controls, a dollar figure), +0.15 per further such term up to 1.4, +0.2 if Bloomberg, Reuters, the WSJ, the FT, Axios, Business Insider, TechCrunch, Crunchbase News or Sifted reported it; 0.35 when it only names a big company, a chief executive, chips or a lawsuit; ×0.3 for how-tos, reviews and shopping deals. Stories under 0.3 are left out. A funding round, acquisition or listing whose headline names its size (not the company's valuation) gets +15 from $1B, +10 from $100M, +5 from $20M and +2 from $1M.";
 
 export interface InvestorReading {
 	dealKind: DealKind | null;
