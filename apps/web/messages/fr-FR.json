@@ -75,6 +75,8 @@
   "share_variant_brand": "Marque seule",
   "summary_ai_digest": "Synthèse IA",
   "summary_daily_board": "Actualités du jour",
+  "summary_daily_too_few": "Moins de 5 articles sont parus aujourd’hui sur ce sujet : pas encore de liste.",
+  "summary_daily_too_few_link": "Lire le résumé du jour sur la page du sujet →",
   "share_heading_today": "Le top 10 du jour",
   "share_heading_week": "Le top 10 de la semaine",
   "share_heading_month": "Le top 10 du mois",

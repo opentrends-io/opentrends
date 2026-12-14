@@ -33,7 +33,8 @@ Each story: `rank`, `id`, `score`, `title` and one-line `summary` in `lang`
 `language`, `primarySource` {`name`, `url`, `publishedAt`, `firstHand`},
 `sourceCount` (publishers, each counted once), `outlets[]` {`name`, `url`,
 `publishedAt`}, `firstSeenAt`, `lastSeenAt` (ISO 8601 UTC), `followUp`
-(first reported before the window), `topics`, `related[]` (lower-ranked
+(first reported before the window), `kind` (`story`, or `discussion` for a
+community post), `discussions[]`, `topics`, `related[]` (lower-ranked
 stories on the same person or company), `storyUrl` (null unless a story page
 exists), `detailUrl`. The response's `ranking` field states the formula.
 
@@ -51,8 +52,13 @@ For AI, ask for `topics=ai,programming`: developer-press stories join and
 duplicates merge. Stories are clustered from news outlets and from the
 official channels of companies and labs (OpenAI, Anthropic, DeepMind…); a
 story led by such a channel has `primarySource.firstHand: true`, and
-`firstHand=true` returns only those. Hacker News and other communities are
-not clustered, so add a `search` when the reader cares about them.
+`firstHand=true` returns only those. For `topics=programming` on its own,
+developer communities count too: Hacker News posts with 100+ points and
+developer-subreddit posts with 150+ upvotes are ranked with the press. A post
+no outlet covered comes back as `kind: "discussion"` (its `detailUrl` is the
+thread); a story that such posts lifted lists them in `discussions[]`
+{`source`, `points`, `url`}. Every other request is press and official
+channels only, so add a `search` when the reader cares about communities.
 
 ## Other tasks
 

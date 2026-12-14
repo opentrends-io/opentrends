@@ -75,6 +75,8 @@
   "share_variant_brand": "Только бренд",
   "summary_ai_digest": "ИИ-обзор",
   "summary_daily_board": "Главное за день",
+  "summary_daily_too_few": "Сегодня по этой теме меньше 5 материалов, поэтому подборки пока нет.",
+  "summary_daily_too_few_link": "Сводка дня на странице темы →",
   "share_heading_today": "Топ-10 за сегодня",
   "share_heading_week": "Топ-10 за неделю",
   "share_heading_month": "Топ-10 за месяц",

@@ -14,6 +14,11 @@ const HOUR_MS = 3_600_000;
 const NEAR_DUPLICATE_DICE = 0.6;
 
 export interface DailyShareStory {
+	/**
+	 * Set when the entry is a developer-community post rather than a press
+	 * story: where it was posted and its points when the list was built.
+	 */
+	discussion?: { community: "hn" | "reddit"; points: number };
 	/** Omitted by older saved editions. */
 	firstSeenAt?: string;
 	followUp?: boolean;

@@ -3,6 +3,7 @@ import { dailyRankingCacheControl } from "../trends/services/daily-ranking";
 import { EventEmbeddingNotConfiguredError } from "../trends/services/event-embedding";
 import { TopicNotFoundError } from "../trends/services/get-trends-page";
 import {
+	discussionPointsLabel,
 	otherOutletsLabel,
 	SHARE_VARIANTS,
 	type ShareVariant,
@@ -225,6 +226,15 @@ export function dailyShareJson(
 		stories: snapshot.stories.map((story, index) => ({
 			id: story.id,
 			rank: index + 1,
+			kind: story.discussion ? "discussion" : "story",
+			...(story.discussion
+				? {
+						discussion: {
+							...story.discussion,
+							label: discussionPointsLabel(story.discussion, snapshot.lang),
+						},
+					}
+				: {}),
 			title: story.title,
 			source: story.sourceName,
 			sourceUrl: story.sourceUrl,

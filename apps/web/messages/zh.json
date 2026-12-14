@@ -73,6 +73,8 @@
   "share_variant_brand": "纯品牌",
   "summary_ai_digest": "AI 摘要",
   "summary_daily_board": "今日 10 条",
+  "summary_daily_too_few": "这个主题今天的报道还不到 5 条，榜单暂时不发。",
+  "summary_daily_too_few_link": "去主题页看今日简报 →",
   "share_heading_today": "今日 10 条",
   "share_heading_week": "本周 10 条",
   "share_heading_month": "本月 10 条",
