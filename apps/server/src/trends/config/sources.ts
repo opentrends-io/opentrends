@@ -9,7 +9,6 @@ import { getOfficialSourceIds } from "./source-roles";
 // The press feeds whose reports are merged into stories.
 const PRESS_EVENT_SOURCE_ID_LIST = [
 	"9to5mac",
-	"36kr-news",
 	"apnews-technology",
 	"appleinsider",
 	"ars-technica",
@@ -18,12 +17,15 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"engadget",
 	"engadget-robotics",
 	"freebuf",
+	"geekpark",
 	"github-blog",
 	"gizmodo",
 	"ifanr",
 	"ieee-biomedical",
 	"ieee-robotics",
 	"infoq",
+	"infoq-cn",
+	"leiphone",
 	"liliputing",
 	"macrumors",
 	"mit-tech-review",
@@ -49,6 +51,7 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"the-verge",
 	"the-verge-ai",
 	"the-verge-gadgets",
+	"tmtpost",
 	"toms-hardware",
 	"venturebeat-ai",
 	"wired",
@@ -1578,13 +1581,15 @@ export const sourcePresets = {
 		feedUrl: "https://sspai.com/feed",
 		refresh: "rss",
 	},
-	"36kr-news": {
-		name: "36Kr Latest",
-		provider: "rsshub",
-		homeUrl: "https://36kr.com/",
-		route: "/36kr/news/latest",
-		refresh: "community",
-	},
+	// 36Kr's most-read articles, its own and partners' (新智元, 智东西…),
+	// plus its daily roundups: a list, not a story source. Its newsflash
+	// (快讯) feed has been unreachable since 2026-10-03: RSSHub is refused,
+	// and the site answers a Worker with a script challenge.
+	"36kr-hot": newsnowCnSource(
+		"36氪 · 人气榜",
+		"https://www.36kr.com/hot-list/catalog",
+		"community"
+	),
 	v2ex: {
 		name: "V2EX",
 		provider: "rss",
@@ -1615,9 +1620,88 @@ export const sourcePresets = {
 	},
 	geekpark: {
 		name: "极客公园",
-		provider: "rsshub",
+		provider: "rss",
 		homeUrl: "https://www.geekpark.net/",
-		route: "/geekpark/breakingnews",
+		feedUrl: "https://www.geekpark.net/rss",
+		refresh: "rss",
+	},
+	ithome: {
+		name: "IT之家",
+		provider: "rss",
+		homeUrl: "https://www.ithome.com/",
+		feedUrl: "https://www.ithome.com/rss/",
+		refresh: "rss",
+	},
+	tmtpost: {
+		name: "钛媒体",
+		provider: "rss",
+		homeUrl: "https://www.tmtpost.com/",
+		feedUrl: "https://www.tmtpost.com/rss.xml",
+		refresh: "rss",
+	},
+	leiphone: {
+		name: "雷峰网",
+		provider: "rss",
+		homeUrl: "https://www.leiphone.com/",
+		feedUrl: "https://www.leiphone.com/feed",
+		refresh: "rss",
+	},
+	"infoq-cn": {
+		name: "InfoQ 中文",
+		provider: "rss",
+		homeUrl: "https://www.infoq.cn/",
+		feedUrl: "https://www.infoq.cn/feed",
+		refresh: "rss",
+	},
+	oschina: {
+		name: "开源中国 · 资讯",
+		provider: "rss",
+		homeUrl: "https://www.oschina.net/news",
+		feedUrl: "https://www.oschina.net/news/rss",
+		refresh: "rss",
+	},
+	woshipm: {
+		name: "人人都是产品经理",
+		provider: "rss",
+		homeUrl: "https://www.woshipm.com/",
+		feedUrl: "https://www.woshipm.com/feed",
+		refresh: "rss",
+	},
+	segmentfault: {
+		name: "SegmentFault 思否",
+		provider: "rss",
+		homeUrl: "https://segmentfault.com/",
+		feedUrl: "https://segmentfault.com/feeds",
+		refresh: "rss",
+	},
+	cnblogs: {
+		name: "博客园",
+		provider: "rss",
+		homeUrl: "https://www.cnblogs.com/",
+		feedUrl: "https://feed.cnblogs.com/blog/sitehome/rss",
+		refresh: "rss",
+	},
+	"linuxdo-hot": {
+		name: "LINUX DO · 今日最热",
+		provider: "rss",
+		homeUrl: "https://linux.do/top?period=daily",
+		feedUrl: "https://linux.do/top.rss?period=daily",
+		refresh: "community",
+	},
+	"linuxdo-latest": {
+		name: "LINUX DO · 最新",
+		provider: "rss",
+		homeUrl: "https://linux.do/latest",
+		feedUrl: "https://linux.do/latest.rss",
+		refresh: "community",
+	},
+	// AIHOT rewrites other people's AI news in Chinese, much of it from X
+	// posts. It is read as a list, not merged into stories as one more outlet.
+	aihot: {
+		name: "AIHOT",
+		provider: "rss",
+		homeUrl: "https://aihot.news/all",
+		feedUrl: "https://aihot.news/feed/all.xml",
 		refresh: "rss",
 	},
 	baidu: newsnowCnSource("百度热搜", "https://www.baidu.com"),
@@ -1963,10 +2047,12 @@ export const sourcePresets = {
 export type SourcePresetId = keyof typeof sourcePresets;
 
 export const sourceNotes = {
-	"36kr-news": "Chinese startup and technology business headlines.",
+	"36kr-hot":
+		"Most-read articles on 36Kr: startups, funding and Chinese tech business.",
 	"404-media-ai": "404 Media investigative reporting tagged AI.",
 	"9to5mac": "Apple product news, rumors, and ecosystem coverage.",
 	adafruit: "Maker hardware tutorials, launches, and community projects.",
+	aihot: "Chinese summaries of the day's AI news, many from posts on X.",
 	"ai2-blog":
 		"Allen Institute for AI research releases and open model updates.",
 	"air-street-press":
@@ -2001,6 +2087,7 @@ export const sourceNotes = {
 	"cls-telegraph": "Realtime finance updates from Cailian Press.",
 	"cloudflare-blog": "Cloudflare engineering and infrastructure posts.",
 	"cmu-ml-blog": "Machine learning research notes from Carnegie Mellon.",
+	cnblogs: "Chinese developer blog posts from the Cnblogs front page.",
 	"comfy-blog":
 		"ComfyUI product updates, new model support, and release notes.",
 	"conductor-changelog":
@@ -2096,10 +2183,12 @@ export const sourceNotes = {
 	"inclusionai-huggingface": "inclusionAI model and organization updates.",
 	indiehackers: "Founder stories and independent business discussions.",
 	infoq: "Software architecture, engineering leadership, and platform trends.",
+	"infoq-cn": "Chinese software engineering and AI news from InfoQ China.",
 	interconnects: "Nathan Lambert's AI industry and research analysis.",
 	"iqiyi-hot-ranklist": "Popular shows and videos from iQiyi.",
 	"ieee-biomedical": "Biomedical technology coverage from IEEE Spectrum.",
 	"ieee-robotics": "Robotics coverage from IEEE Spectrum.",
+	ithome: "Latest Chinese consumer technology news from IT Home.",
 	"ithome-ranking-24h":
 		"Chinese consumer technology headlines from IT Home's 24-hour ranking.",
 	"juejin-hot": "Trending Chinese developer articles from Juejin.",
@@ -2112,7 +2201,11 @@ export const sourceNotes = {
 	"langchain-blog":
 		"LangChain and LangSmith posts on building and evaluating agents.",
 	"latent-space": "AI engineering essays, interviews, and product analysis.",
+	leiphone: "Chinese AI, chip, and technology industry reporting.",
 	liliputing: "Mobile computing, mini PCs, and portable hardware news.",
+	"linuxdo-hot":
+		"The day's top threads on LINUX DO, a Chinese AI and dev forum.",
+	"linuxdo-latest": "Latest threads on LINUX DO, a Chinese AI and dev forum.",
 	"lilian-weng": "Deep learning research explainers from Lilian Weng.",
 	lobsters: "Programming and open source links from Lobsters.",
 	"lobsters-ai": "AI-focused discussions from the Lobsters community.",
@@ -2165,6 +2258,7 @@ export const sourceNotes = {
 	"one-useful-thing": "Ethan Mollick essays on practical AI use and education.",
 	"oreilly-radar":
 		"O'Reilly Radar commentary on AI, agents, and software practice.",
+	oschina: "Chinese open source and developer news from OSCHINA.",
 	"palisade-research":
 		"Palisade Research posts and podcasts on AI risk and security demos.",
 	"pcbeta-windows11": "Windows 11 forum threads from PCBETA.",
@@ -2226,6 +2320,7 @@ export const sourceNotes = {
 	"science-alert": "Science news with neuroscience and health coverage.",
 	"sebastian-raschka": "Practical AI and machine learning essays.",
 	securityonline: "Cybersecurity news, vulnerabilities, and threat research.",
+	segmentfault: "Chinese developer articles from SegmentFault.",
 	"serve-the-home": "Server hardware, homelab, and infrastructure coverage.",
 	"servicenow-ai": "ServiceNow enterprise AI product and platform posts.",
 	"singularity-hub": "Future-focused coverage of AI, science, and robotics.",
@@ -2259,6 +2354,7 @@ export const sourceNotes = {
 	"the-verge-gadgets": "The Verge coverage focused on gadgets.",
 	thepaper: "Hot Chinese news stories from The Paper.",
 	"tindie-blog": "Independent hardware maker and marketplace updates.",
+	tmtpost: "Chinese technology, media, and business reporting from TMTPost.",
 	tieba: "Hot discussion topics from Baidu Tieba.",
 	"toms-hardware": "PC hardware reviews, news, and component coverage.",
 	"tomer-tunguz": "Tomer Tunguz essays on software, data, and venture trends.",
@@ -2277,6 +2373,7 @@ export const sourceNotes = {
 		"Ed Zitron's critical essays on the AI industry and its finances.",
 	wired: "Long-form technology, culture, and science coverage.",
 	"wired-science": "Wired coverage focused on science.",
+	woshipm: "Chinese product management, growth, and operations articles.",
 	wsj: "Business, markets, and world news from The Wall Street Journal.",
 	"xueqiu-hotstock": "Hot stock rankings from Xueqiu.",
 	"xai-news": "Official xAI product and company news.",
