@@ -27,7 +27,7 @@ const NOT_FOR_INVESTORS_RE =
 const CN_LISTING =
 	"IPO|递表|招股|敲钟|挂牌|(?:港股|美股|A股|科创板|创业板|北交所|港交所|纳斯达克|纽交所)(?:IPO|上市)|登陆(?:港交所|纳斯达克|纽交所|科创板|创业板|北交所)|上市(?:申请|首日|募资|招股)|赴(?:港|美)上市";
 const DEAL_RE = new RegExp(
-	`\\b(?:rais(?:es|ed|ing)\\s+(?:a\\s+)?\\$|Series [A-H]\\b|seed round|pre-seed|funding round|valued at|valuation|acquir(?:e|es|ed|ing|ition)|to buy\\b|merger|buyout|takeover|IPO|go(?:es|ing)? public)\\b|融资|估值|获.{0,20}投资|收购|并购|${CN_LISTING}`,
+	`\\b(?:rais(?:es|ed|ing)\\s+(?:a\\s+)?\\$|Series [A-H]\\b|seed round|pre-seed|funding round|valued at|valuation|acquir(?:e|es|ed|ing|ition)|to buy\\b|merger|buyout|takeover|IPO|go(?:es|ing)? public)\\b|\\$\\s?\\d+(?:\\.\\d+)?\\s?(?:[bm]illion|bn|[BM])\\s+(?:seed|round|Series [A-H]|in funding|in new funding|investment)\\b|融资|估值|获.{0,20}投资|收购|并购|${CN_LISTING}`,
 	"iu"
 );
 const ACQUISITION_RE =
@@ -36,9 +36,9 @@ const IPO_RE = new RegExp(
 	`\\b(?:IPO|go(?:es|ing)? public)\\b|${CN_LISTING}`,
 	"iu"
 );
-// A company's valuation is not the size of the deal.
+// A company's valuation, or all it has raised so far, is not this deal.
 const VALUATION_RE =
-	/(?:valued at|valuations? (?:of|to|at)|worth|估值(?:约|达|为|超|至)?)\s*(?:(?:about|around|roughly|nearly|over|more than|up to)\s+)?~?\s?(?:\$\s?\d+(?:\.\d+)?\s?(?:billion|bn|B|million|M)\b|\d+(?:\.\d+)?\s?(?:亿|万)(?:美元|元|人民币))/giu;
+	/(?:valued at|valuations? (?:of|to|at)|worth|total (?:funding|raised|capital raised) (?:of|to)|(?:bringing|brings|taking|takes) (?:its|the(?: company's)?) total(?: funding| raised)? to|累计融资(?:超|达|约)?|估值(?:约|达|为|超|至)?)\s*(?:(?:about|around|roughly|nearly|over|more than|up to)\s+)?~?\s?(?:\$\s?\d+(?:\.\d+)?\s?(?:billion|bn|B|million|M)\b|\d+(?:\.\d+)?\s?(?:亿|万)(?:美元|元|人民币))/giu;
 const USD_RE = /\$\s?(\d+(?:\.\d+)?)\s?(billion|bn|B|million|M)\b/giu;
 const CNY_RE = /(\d+(?:\.\d+)?)\s?(亿|万)(美元|元|人民币)/gu;
 const CNY_PER_USD = 0.14;

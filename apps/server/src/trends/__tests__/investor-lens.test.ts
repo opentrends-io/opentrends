@@ -88,6 +88,14 @@ describe("deal sums", () => {
 		expect(largestSumUsd("获 2 亿美元投资")).toBe(2e8);
 	});
 
+	it("takes this round, not all the company has raised", () => {
+		expect(
+			largestSumUsd(
+				"Opmed raised a $30M Series B led by Viola Growth, bringing its total funding to $45M"
+			)
+		).toBe(30e6);
+	});
+
 	it("ignores prices", () => {
 		expect(largestSumUsd("领克 900L 上市，28.98 万元的七座大车")).toBe(0);
 		expect(largestSumUsd("The new phone costs $999")).toBe(0);
@@ -101,6 +109,11 @@ describe("deal sums", () => {
 			"acquisition"
 		);
 		expect(dealKindOf("九丰能源11.2亿元收购陕西新源")).toBe("acquisition");
+		expect(
+			dealKindOf(
+				"Beacon Photonics emerges from stealth with a $20M seed led by Playground Global"
+			)
+		).toBe("funding");
 		expect(dealKindOf("Chipmaker files for IPO on Nasdaq")).toBe("ipo");
 		expect(dealKindOf("某机器人公司港股上市首日大涨")).toBe("ipo");
 		// A car going on sale is not a listing.
