@@ -114,6 +114,9 @@ describe("deal sums", () => {
 				"Beacon Photonics emerges from stealth with a $20M seed led by Playground Global"
 			)
 		).toBe("funding");
+		expect(
+			dealKindOf("World Mechanics launches with $30M to study robot AI")
+		).toBe("funding");
 		expect(dealKindOf("Chipmaker files for IPO on Nasdaq")).toBe("ipo");
 		expect(dealKindOf("某机器人公司港股上市首日大涨")).toBe("ipo");
 		// A car going on sale is not a listing.
