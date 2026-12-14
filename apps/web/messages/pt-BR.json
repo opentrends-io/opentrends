@@ -77,6 +77,8 @@
   "summary_daily_board": "Destaques do dia",
   "summary_daily_too_few": "Chegaram menos de 5 notícias sobre este tema hoje, então ainda não há lista.",
   "summary_daily_too_few_link": "Ler o resumo de hoje na página do tema →",
+  "summary_daily_deals": "Rodadas e aquisições de hoje",
+  "summary_daily_home_link": "Voltar ao OpenTrends →",
   "share_heading_today": "Top 10 de hoje",
   "share_heading_week": "Top 10 da semana",
   "share_heading_month": "Top 10 do mês",

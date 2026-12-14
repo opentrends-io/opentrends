@@ -75,6 +75,8 @@
   "summary_daily_board": "Today’s top 10",
   "summary_daily_too_few": "Fewer than 5 stories have come in for this topic today, so there is no list yet.",
   "summary_daily_too_few_link": "Read today’s digest on the topic page →",
+  "summary_daily_deals": "Funding & acquisitions today",
+  "summary_daily_home_link": "Back to OpenTrends →",
   "share_heading_today": "Today’s top 10",
   "share_heading_week": "This week’s top 10",
   "share_heading_month": "This month’s top 10",

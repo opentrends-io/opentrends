@@ -8,6 +8,7 @@ import {
 	isDailyRanking,
 } from "../trends/services/daily-ranking";
 import { EventEmbeddingNotConfiguredError } from "../trends/services/event-embedding";
+import { AUDIENCE_IDS } from "../trends/services/investor-lens";
 import {
 	DEFAULT_STORY_LIMIT,
 	DEFAULT_STORY_WINDOW,
@@ -35,6 +36,7 @@ const TOP_STORIES_CACHE_CONTROL =
 
 export function parseTopStoriesQuery(query: Record<string, string>) {
 	const known = new Set([
+		"audience",
 		"topics",
 		"window",
 		"lang",
@@ -52,10 +54,25 @@ export function parseTopStoriesQuery(query: Record<string, string>) {
 		throw new InvalidParameterError(
 			unknown[0] ?? "",
 			query[unknown[0] ?? ""] ?? "",
-			`Unknown parameter ${unknown.join(", ")}. Use topics, window, lang, limit, minSources, firstHand and company.`
+			`Unknown parameter ${unknown.join(", ")}. Use audience, topics, window, lang, limit, minSources, firstHand and company.`
+		);
+	}
+	// An audience list ranks every topic for one readership; it takes no
+	// topics.
+	const audience = parseOptionalEnumParam(
+		"audience",
+		query.audience,
+		AUDIENCE_IDS
+	);
+	if (audience && query.topics) {
+		throw new InvalidParameterError(
+			"topics",
+			query.topics,
+			`audience=${audience} already reads every topic; leave topics out.`
 		);
 	}
 	return {
+		audience,
 		topics: parseListParam("topics", query.topics, STORY_TOPICS),
 		window: parseEnumParam(
 			"window",
@@ -92,6 +109,7 @@ function canonicalCacheKey(c: Context, query: TopStoriesQuery): Request {
 	const url = new URL(c.req.url);
 	const search = new URLSearchParams({
 		company: query.company ?? "",
+		audience: query.audience ?? "",
 		firstHand: String(query.firstHand),
 		lang: query.lang,
 		limit: String(query.limit),

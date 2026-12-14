@@ -26,6 +26,14 @@ import {
 import { readEventPageIndex } from "./event-page-store";
 import { primarySourceIsEventSource } from "./event-source-filter";
 import {
+	type AudienceId,
+	type DealKind,
+	INVESTOR_RANKING_FORMULA,
+	type InvestorDeal,
+	investorDeals,
+	rankForInvestors,
+} from "./investor-lens";
+import {
 	collapseThreads,
 	DEFAULT_STORY_LIMIT,
 	DEFAULT_STORY_WINDOW,
@@ -60,6 +68,8 @@ const SITE_URL = "https://opentrends.io";
 const API_URL = "https://api.opentrends.io";
 
 export interface TopStoriesOptions {
+	/** Every topic, ranked for one readership (see investor-lens.ts). */
+	audience?: AudienceId;
 	/** Only stories that name this company (see config/companies.ts). */
 	company?: string;
 	/** Only stories that a company or lab's own channel reported. */
@@ -130,9 +140,28 @@ export interface TopStory {
 	topics: string[];
 }
 
+/** A funding round, acquisition or listing in the investors' list. */
+export interface TopDeal {
+	/** Largest sum its headlines name, in US dollars; null when none. */
+	amountUsd: number | null;
+	firstSeenAt: string;
+	id: string;
+	kind: DealKind;
+	originalTitle: string;
+	primarySource: { name: string; url: string };
+	sourceCount: number;
+	title: string;
+	titleEn: string | null;
+	titleZh: string | null;
+}
+
 export interface TopStoriesResponse {
+	/** The readership asked for, if any. */
+	audience?: AudienceId;
 	/** The company asked for, when the stories are narrowed to one. */
 	company?: string;
+	/** The investors' list only: the window's deals, largest first. */
+	deals?: TopDeal[];
 	/** True when only first-hand stories were asked for. */
 	firstHand: boolean;
 	generatedAt: string;
@@ -530,6 +559,28 @@ function postToTop(
 	};
 }
 
+function dealToTop(
+	deal: InvestorDeal,
+	context: { lang: TranslationLanguage; textFor: TextFor; textIndex: number }
+): TopDeal {
+	const { story } = deal.thread;
+	const { lang, textFor, textIndex } = context;
+	const originalTitle = story.lead.title;
+	const requested = textFor(lang, textIndex);
+	return {
+		amountUsd: deal.usd > 0 ? deal.usd : null,
+		firstSeenAt: story.firstSeenAt.toISOString(),
+		id: story.lead.eventId,
+		kind: deal.kind,
+		originalTitle,
+		primarySource: { name: story.primary.name, url: story.primary.url },
+		sourceCount: story.publisherCount,
+		title: requested?.translated ? requested.title : originalTitle,
+		titleEn: textIn(textFor("en", textIndex)).title,
+		titleZh: textIn(textFor("zh", textIndex)).title,
+	};
+}
+
 async function readCommunityPosts(
 	sourceIds: readonly string[],
 	now: number,
@@ -553,13 +604,18 @@ export async function getTopStories(
 	const limit = options.limit ?? DEFAULT_STORY_LIMIT;
 	const minSources = options.minSources ?? 1;
 	const firstHand = options.firstHand ?? false;
-	const topics = options.topics?.length ? [...options.topics].sort() : [];
+	const { audience } = options;
+	// An audience list reads every topic and ranks them for its readers.
+	const topics =
+		!audience && options.topics?.length ? [...options.topics].sort() : [];
 	const windowStart = storyWindowStart(window, now);
 	const company = options.company ? getCompany(options.company) : undefined;
 	// A post is one voice, not first-hand and about no company in particular:
 	// those filters leave the community out.
 	const communitySources =
-		firstHand || company || minSources > 1 ? [] : communitySourceIdsFor(topics);
+		audience || firstHand || company || minSources > 1
+			? []
+			: communitySourceIdsFor(topics);
 	const [storyCandidates, posts] = await Promise.all([
 		readStoryCandidates(topics, new Date(windowStart)),
 		readCommunityPosts(communitySources, now, windowStart),
@@ -577,7 +633,11 @@ export async function getTopStories(
 				(!firstHand || story.primary.firstHand)
 		)
 	);
-	const entries = blendCommunityPosts(threads, posts);
+	const entries =
+		audience === "vc"
+			? rankForInvestors(threads)
+			: blendCommunityPosts(threads, posts);
+	const deals = audience === "vc" ? investorDeals(threads) : [];
 	const page = entries.slice(0, limit);
 	const pageStories = page.flatMap((entry) =>
 		entry.kind === "story" ? [entry.thread.story] : []
@@ -588,12 +648,14 @@ export async function getTopStories(
 	const languages = [
 		...new Set<TranslationLanguage>(["en", "zh", options.lang]),
 	];
-	const [slugs, storyTexts, postTexts] = await Promise.all([
+	const dealStories = deals.map((deal) => deal.thread.story);
+	const [slugs, storyTexts, postTexts, dealTexts] = await Promise.all([
 		readStoryPageSlugs(),
 		Promise.all(languages.map((language) => localize(pageStories, language))),
 		Promise.all(
 			languages.map((language) => localizePosts(pagePosts, language))
 		),
+		Promise.all(languages.map((language) => localize(dealStories, language))),
 	]);
 	let storyIndex = 0;
 	let postIndex = 0;
@@ -620,17 +682,33 @@ export async function getTopStories(
 			topics,
 		});
 	});
+	let ranking = STORY_RANKING_FORMULA;
+	if (audience === "vc") {
+		ranking = `${STORY_RANKING_FORMULA} ${INVESTOR_RANKING_FORMULA}`;
+	} else if (communitySources.length > 0) {
+		ranking = `${STORY_RANKING_FORMULA} ${COMMUNITY_RANKING_FORMULA}`;
+	}
 	return {
 		...(company ? { company: company.id } : {}),
+		...(audience
+			? {
+					audience,
+					deals: deals.map((deal, index) =>
+						dealToTop(deal, {
+							lang: options.lang,
+							textFor: (language, at) =>
+								dealTexts[languages.indexOf(language)]?.[at],
+							textIndex: index,
+						})
+					),
+				}
+			: {}),
 		firstHand,
 		generatedAt: new Date(now).toISOString(),
 		lang: options.lang,
 		limit,
 		minSources,
-		ranking:
-			communitySources.length > 0
-				? `${STORY_RANKING_FORMULA} ${COMMUNITY_RANKING_FORMULA}`
-				: STORY_RANKING_FORMULA,
+		ranking,
 		stories,
 		topics,
 		total: entries.length,

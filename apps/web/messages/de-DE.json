@@ -77,6 +77,8 @@
   "summary_daily_board": "Topmeldungen des Tages",
   "summary_daily_too_few": "Zu diesem Thema sind heute weniger als 5 Meldungen eingegangen, daher gibt es noch keine Liste.",
   "summary_daily_too_few_link": "Zur Tageszusammenfassung auf der Themenseite →",
+  "summary_daily_deals": "Finanzierungen & Übernahmen heute",
+  "summary_daily_home_link": "Zurück zu OpenTrends →",
   "share_heading_today": "Top 10 von heute",
   "share_heading_week": "Top 10 der Woche",
   "share_heading_month": "Top 10 des Monats",

@@ -36,6 +36,21 @@ export interface DailyShareStory {
 	title: string;
 }
 
+/** One funding round, acquisition or listing in the investors' edition. */
+export interface DailyShareDeal {
+	/** "$500M" / "5 亿美元"; empty when the headline names no sum. */
+	amountLabel: string;
+	amountUsd: number | null;
+	id: string;
+	kind: "funding" | "acquisition" | "ipo";
+	/** "Funding" / "融资". */
+	kindLabel: string;
+	sourceCount: number;
+	sourceName: string;
+	sourceUrl: string;
+	title: string;
+}
+
 // Emoji and other pictographs have no glyph in the card fonts; control and
 // zero-width characters would render as boxes or nothing at all.
 const PICTOGRAPH_RE =

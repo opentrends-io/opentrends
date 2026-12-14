@@ -3,16 +3,21 @@
 // the same order.
 import { getBriefingStories } from "./daily-ranking";
 import { getEventFeed } from "./event-feed";
+import { isAudienceId } from "./investor-lens";
 import {
 	cleanShareText,
 	DAILY_SHARE_MAX_STORIES,
+	type DailyShareDeal,
 	type DailyShareStory,
 	outletName,
 	type ShareLanguage,
 } from "./share-daily-stories";
-import type { TopStory } from "./top-stories";
+import type { TopDeal, TopStory } from "./top-stories";
 
 export interface DailyShareSource {
+	/** The investors' list: its deals in the list's language. */
+	deals?: DailyShareDeal[];
+	otherLanguageDeals?: DailyShareDeal[];
 	otherLanguageStories?: DailyShareStory[];
 	stories: DailyShareStory[];
 	/** Some titles are not translated yet; the list should be rebuilt soon. */
@@ -74,17 +79,85 @@ export function toDailyShareStory(
 	};
 }
 
+const KIND_LABELS: Record<
+	DailyShareDeal["kind"],
+	Record<ShareLanguage, string>
+> = {
+	acquisition: { en: "Acquisition", zh: "收购" },
+	funding: { en: "Funding", zh: "融资" },
+	ipo: { en: "IPO", zh: "上市" },
+};
+
+function trimmed(value: number): string {
+	return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+/** "$1.2B" / "$500M"; "12 亿美元" / "5000 万美元". */
+export function dealAmountLabel(
+	usd: number | null,
+	lang: ShareLanguage
+): string {
+	if (!usd) {
+		return "";
+	}
+	if (lang === "zh") {
+		return usd >= 1e8
+			? `${trimmed(Math.round(usd / 1e7) / 10)} 亿美元`
+			: `${Math.round(usd / 1e4)} 万美元`;
+	}
+	return usd >= 1e9
+		? `$${trimmed(Math.round(usd / 1e8) / 10)}B`
+		: `$${Math.round(usd / 1e6)}M`;
+}
+
+export function toDailyShareDeal(
+	deal: TopDeal,
+	lang: ShareLanguage
+): DailyShareDeal | null {
+	const wanted = lang === "zh" ? deal.titleZh : deal.titleEn;
+	const title = cleanShareText(wanted || deal.originalTitle);
+	const sourceName = outletName(deal.primarySource.name);
+	if (!(title && sourceName)) {
+		return null;
+	}
+	return {
+		amountLabel: dealAmountLabel(deal.amountUsd, lang),
+		amountUsd: deal.amountUsd,
+		id: deal.id,
+		kind: deal.kind,
+		kindLabel: KIND_LABELS[deal.kind][lang],
+		sourceCount: deal.sourceCount,
+		sourceName,
+		sourceUrl: deal.primarySource.url,
+		title,
+	};
+}
+
+function dealsIn(
+	deals: readonly TopDeal[] | undefined,
+	lang: ShareLanguage
+): DailyShareDeal[] | undefined {
+	if (!deals) {
+		return;
+	}
+	return deals.flatMap((deal) => toDailyShareDeal(deal, lang) ?? []);
+}
+
 export async function loadDailyShareStories(options: {
 	lang: ShareLanguage;
 	now: Date;
 	topic: string;
 	waitUntil?: (promise: Promise<unknown>) => void;
 }): Promise<DailyShareSource> {
+	// A board id is a topic, or an audience whose list ranks every topic.
+	const list = isAudienceId(options.topic)
+		? { audience: options.topic }
+		: { topics: [options.topic] };
 	const top = await getBriefingStories({
 		lang: options.lang,
 		limit: DAILY_SHARE_MAX_STORIES,
 		now: options.now.getTime(),
-		topics: [options.topic],
+		...list,
 	});
 	const stories: DailyShareStory[] = [];
 	const otherLanguageStories: DailyShareStory[] = [];
@@ -100,7 +173,9 @@ export async function loadDailyShareStories(options: {
 		otherLanguageStories.push(other.story);
 		translationsPending ||= !mapped.translated;
 	}
-	if (translationsPending) {
+	// An audience list has no topic feed of its own; its stories come from
+	// the topic feeds, which queue their own translations.
+	if (translationsPending && !("audience" in list)) {
 		// The top-stories service only reads translations that already exist.
 		// Reading the topic's feed in background mode queues the missing ones,
 		// so the next rebuild of the list has them.
@@ -112,5 +187,13 @@ export async function loadDailyShareStories(options: {
 		}).catch(() => undefined);
 		options.waitUntil?.(queued);
 	}
-	return { stories, otherLanguageStories, translationsPending };
+	const deals = dealsIn(top.deals, options.lang);
+	return {
+		stories,
+		otherLanguageStories,
+		translationsPending,
+		...(deals
+			? { deals, otherLanguageDeals: dealsIn(top.deals, otherLang) }
+			: {}),
+	};
 }
