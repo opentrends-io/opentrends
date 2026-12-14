@@ -7,6 +7,7 @@ import {
 	dealBonus,
 	dealKindOf,
 	investorDeals,
+	isRoundupTitle,
 	largestSumUsd,
 	rankForInvestors,
 	readForInvestors,
@@ -172,6 +173,32 @@ describe("reading a story for investors", () => {
 			storyOf(candidate("e5", "A new species of frog found in Peru"))
 		);
 		expect(other.relevance).toBe(0);
+	});
+
+	it("matches whole words only, and sums without a word before them", () => {
+		// "SPAC" is not in "space".
+		const space = readForInvestors(
+			storyOf(
+				candidate("e6", "Sega wants players to vote on a franchise", {
+					summary: "Fans pick which game gets space on the 2027 slate.",
+				})
+			)
+		);
+		expect(space.relevance).toBe(0);
+		const sum = readForInvestors(
+			storyOf(candidate("e7", "Chip designer lands $500M from Saudi fund"))
+		);
+		expect(sum.relevance).toBeGreaterThanOrEqual(1);
+	});
+
+	it("does not take a deal from a morning digest's other items", () => {
+		const digest =
+			"华为：2026 营收望超万亿；比尔·盖茨：黄仁勋并非无可替代；某芯片公司港股上市首日大涨";
+		expect(isRoundupTitle(digest)).toBe(true);
+		const reading = readForInvestors(storyOf(candidate("e8", digest)));
+		expect(reading.dealKind).toBeNull();
+		// Its revenue news still counts.
+		expect(reading.relevance).toBeGreaterThanOrEqual(1);
 	});
 });
 

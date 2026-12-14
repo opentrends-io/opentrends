@@ -19,11 +19,11 @@ export function isAudienceId(value: string | undefined): value is AudienceId {
 export type DealKind = "funding" | "acquisition" | "ipo";
 
 const STRONG_RE =
-	/\b(?:rais(?:es|ed|ing)\s+\$|funding|funded|Series [A-H]\b|seed round|pre-seed|valuation|valued at|IPO|go(?:es|ing)? public|SPAC|acquir(?:e|es|ed|ing|ition)s?|merger|merg(?:e|es|ed|ing) with|buyout|takeover|stake in|investors?|invest(?:s|ed|ing|ment)|venture|VCs?|earnings|revenue|profits?|quarterly|guidance|10-Q|10-K|8-K|SEC filing|share price|stocks?|market cap|layoffs?|lay(?:s|ing)? off|job cuts|antitrust|FTC|DOJ|export controls?|tariffs?|capex|(?:gross |operating )?margins?|sold out|\$\d+(?:\.\d+)?\s?(?:[bm]illion|bn|[BM])\b)|\bshares (?:rose|fell|jumped|slid|surged|plunged|dropped|soared|tumbled|climbed|sank)\b|融资|估值|收购|并购|IPO|财报|营收|净利|毛利率|售罄|投资|股价|市值|裁员|反垄断|出口管制|关税|亿(?:美元|元)/giu;
+	/\b(?:funding|funded|Series [A-H]|seed round|pre-seed|valuation|valued at|IPO|go(?:es|ing)? public|SPAC|acquir(?:e|es|ed|ing|ition)s?|merger|merg(?:e|es|ed|ing) with|buyout|takeover|stake in|investors?|invest(?:s|ed|ing|ment)|venture|VCs?|earnings|revenue|profits?|quarterly|guidance|10-Q|10-K|8-K|SEC filing|share price|stocks?|market cap|layoffs?|lay(?:s|ing)? off|job cuts|antitrust|FTC|DOJ|export controls?|tariffs?|capex|(?:gross |operating )?margins?|sold out|shares (?:rose|fell|jumped|slid|surged|plunged|dropped|soared|tumbled|climbed|sank))\b|\$\s?\d+(?:\.\d+)?\s?(?:[bm]illion|bn|[BM])\b|融资|估值|收购|并购|财报|营收|净利|毛利率|售罄|投资|股价|市值|裁员|反垄断|出口管制|关税|亿(?:美元|元)/giu;
 const MEDIUM_RE =
 	/\b(?:partner(?:s|ship)? with|deal with|sues|sued|lawsuit|pricing|price hike|subscriptions?|CEO|CFO|steps? down|appoint\w*|hires?|chips?|GPUs?|Nvidia|TSMC|OpenAI|Anthropic|xAI|Google|Microsoft|Meta|Apple|Amazon)\b|合作|定价|涨价|订阅|首席执行官|芯片|英伟达|台积电|起诉/giu;
 const NOT_FOR_INVESTORS_RE =
-	/\b(?:how to|tutorial|tips|deals? on|% off|best [\w\s]{1,30} (?:to buy|for)|review:|hands-on|recipe)\b|教程|评测|上手|优惠/giu;
+	/\b(?:how to|tutorials?|tips|deals? on|best [\w\s]{1,30} to buy|hands-on|recipes?)\b|\d+% off\b|\breview:|教程|评测|上手|优惠/giu;
 const CN_LISTING =
 	"IPO|递表|招股|敲钟|挂牌|(?:港股|美股|A股|科创板|创业板|北交所|港交所|纳斯达克|纽交所)(?:IPO|上市)|登陆(?:港交所|纳斯达克|纽交所|科创板|创业板|北交所)|上市(?:申请|首日|募资|招股)|赴(?:港|美)上市";
 const DEAL_RE = new RegExp(
@@ -80,14 +80,25 @@ function distinctMatches(re: RegExp, text: string): number {
 		.size;
 }
 
-function headlines(story: RankedStory): string {
+function headlineList(story: RankedStory): string[] {
 	return [
 		story.lead.title,
 		...story.members.flatMap((member) => [
 			member.title,
 			...member.reports.map((report) => report.title),
 		]),
-	].join("\n");
+	];
+}
+
+// "华为：…；比尔·盖茨：…；国际汽联：…": a morning digest. A deal named in
+// one of its items is not this story's deal.
+const ROUNDUP_SEPARATOR_RE = /[；;]/g;
+const ROUNDUP_MIN_SEPARATORS = 2;
+
+export function isRoundupTitle(title: string): boolean {
+	return (
+		(title.match(ROUNDUP_SEPARATOR_RE)?.length ?? 0) >= ROUNDUP_MIN_SEPARATORS
+	);
 }
 
 /**
@@ -121,9 +132,12 @@ export function dealKindOf(text: string): DealKind | null {
 }
 
 export function readForInvestors(story: RankedStory): InvestorReading {
-	const titles = headlines(story);
-	const text = `${titles}\n${story.lead.summary ?? ""}`;
-	const dealKind = dealKindOf(titles);
+	const titles = headlineList(story);
+	const text = `${titles.join("\n")}\n${story.lead.summary ?? ""}`;
+	const dealTitles = titles
+		.filter((title) => !isRoundupTitle(title))
+		.join("\n");
+	const dealKind = dealKindOf(dealTitles);
 	// A deal counts as money moving even when nothing else in the text does.
 	const strong = Math.max(distinctMatches(STRONG_RE, text), dealKind ? 1 : 0);
 	let relevance = 0;
@@ -146,7 +160,7 @@ export function readForInvestors(story: RankedStory): InvestorReading {
 	}
 	return {
 		dealKind,
-		dealUsd: dealKind ? largestSumUsd(titles) : 0,
+		dealUsd: dealKind ? largestSumUsd(dealTitles) : 0,
 		relevance: Math.round(relevance * 100) / 100,
 	};
 }
