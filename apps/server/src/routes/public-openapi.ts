@@ -139,6 +139,7 @@ const story = object(
 	{
 		rank: integer,
 		id: string,
+		kind: choices(["story", "discussion"]),
 		mergedIds: array(string),
 		score: { type: "number" },
 		title: string,
@@ -162,6 +163,18 @@ const story = object(
 		),
 		sourceCount: integer,
 		outlets: array(outlet),
+		discussions: array(
+			object(
+				{
+					community: choices(["hn", "reddit"]),
+					points: integer,
+					source: string,
+					sourceId: string,
+					url: string,
+				},
+				["community", "points", "source", "url"]
+			)
+		),
 		firstSeenAt: string,
 		lastSeenAt: string,
 		followUp: boolean,

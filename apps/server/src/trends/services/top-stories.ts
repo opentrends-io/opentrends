@@ -2,6 +2,19 @@ import { db, schema } from "@opentrends/db";
 import { and, desc, eq, exists, gte, inArray, sql } from "drizzle-orm";
 
 import { type Company, getCompany, namesCompany } from "../config/companies";
+import type { NewsItem } from "../types";
+import {
+	type BlendedEntry,
+	blendCommunityPosts,
+	COMMUNITY_RANKING_FORMULA,
+	COMMUNITY_TOPICS,
+	type Community,
+	type CommunityPost,
+	communityLabel,
+	communitySourceIdsFor,
+	pickCommunityPosts,
+	readCommunityRows,
+} from "./community-hits";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
 	type EventFeedItem,
@@ -27,7 +40,10 @@ import {
 	type StoryOutlet,
 	type StoryWindow,
 } from "./top-stories-rank";
-import type { TranslationLanguage } from "./translate-news-items";
+import {
+	type TranslationLanguage,
+	translateNewsItems,
+} from "./translate-news-items";
 
 // "What matters today" in one call: the clustered events of the chosen
 // topics, merged where they are plainly one story, ranked by a published
@@ -57,12 +73,32 @@ export interface TopStoriesOptions {
 	window?: StoryWindow;
 }
 
+/** A developer-community thread about a story, with its points then. */
+export interface StoryDiscussion {
+	community: Community;
+	points: number;
+	/** "Hacker News", "r/programming". */
+	source: string;
+	sourceId: string;
+	url: string;
+}
+
 export interface TopStory {
+	/**
+	 * The event's API detail; for a discussion, the community thread itself.
+	 */
 	detailUrl: string;
+	/** Community threads that added their heat to this story's score. */
+	discussions: StoryDiscussion[];
 	firstSeenAt: string;
 	/** First reported before the window: a continuing story. */
 	followUp: boolean;
 	id: string;
+	/**
+	 * "story": press reports merged into one event. "discussion": a developer-
+	 * community post no ranked story covers (programming only).
+	 */
+	kind: "story" | "discussion";
 	language: string;
 	lastSeenAt: string;
 	/** Other event ids folded into this story. */
@@ -297,6 +333,51 @@ async function localize(
 	});
 }
 
+// Community posts are stored items: their translations are the ones the
+// topic page shows, read from the same store without calling a model.
+async function localizePosts(
+	posts: readonly CommunityPost[],
+	lang: TranslationLanguage
+): Promise<LocalizedText[]> {
+	if (posts.length === 0) {
+		return [];
+	}
+	// A Hacker News post sits in several feeds; any of them may hold the
+	// translation, so each is tried and the first hit is used.
+	const items: NewsItem[] = posts.flatMap((post) =>
+		post.sourceIds.map((sourceId) => ({
+			description: post.description ?? undefined,
+			fetchedAt: post.fetchedAt.getTime(),
+			id: post.itemId,
+			sourceId,
+			title: post.title,
+			url: post.url,
+		}))
+	);
+	const translated = await translateNewsItems(items, lang);
+	let offset = 0;
+	return posts.map((post) => {
+		const own = translated.slice(offset, offset + post.sourceIds.length);
+		offset += post.sourceIds.length;
+		const hit = own.find((item) => item.original);
+		return {
+			summary: null,
+			title: hit?.title ?? post.title,
+			translated: Boolean(hit) || detectLanguage(post.title) === lang,
+		};
+	});
+}
+
+function toDiscussion(post: CommunityPost): StoryDiscussion {
+	return {
+		community: post.community,
+		points: post.points,
+		source: communityLabel(post.sourceId),
+		sourceId: post.sourceId,
+		url: post.discussionUrl,
+	};
+}
+
 // A story already written in the language counts as translated; one with
 // no cached translation is null rather than the original in disguise.
 function textIn(text: LocalizedText | undefined): {
@@ -333,6 +414,136 @@ export function storyNamesCompany(
 	return namesCompany(company, text);
 }
 
+type TextFor = (
+	language: TranslationLanguage,
+	index: number
+) => LocalizedText | undefined;
+
+function storyToTop(
+	entry: Extract<BlendedEntry, { kind: "story" }>,
+	context: {
+		lang: TranslationLanguage;
+		rank: number;
+		slugs: Map<string, string>;
+		textFor: TextFor;
+		textIndex: number;
+	}
+): TopStory {
+	const { story, related } = entry.thread;
+	const { lang, textFor, textIndex } = context;
+	const originalTitle = story.lead.title;
+	const language = detectLanguage(originalTitle);
+	const requested = textFor(lang, textIndex);
+	const en = textIn(textFor("en", textIndex));
+	const zh = textIn(textFor("zh", textIndex));
+	const slug = story.members
+		.map((member) => context.slugs.get(member.eventId))
+		.find(Boolean);
+	const mergedIds = story.members
+		.map((member) => member.eventId)
+		.filter((id) => id !== story.lead.eventId);
+	return {
+		rank: context.rank,
+		id: story.lead.eventId,
+		kind: "story",
+		...(mergedIds.length > 0 ? { mergedIds } : {}),
+		score: entry.score,
+		title: requested?.translated ? requested.title : originalTitle,
+		titleLang: requested?.translated ? lang : language,
+		summary: requested?.translated
+			? oneLine(requested.summary)
+			: oneLine(story.lead.summary),
+		titleEn: en.title,
+		summaryEn: en.summary,
+		titleZh: zh.title,
+		summaryZh: zh.summary,
+		originalTitle,
+		language,
+		primarySource: story.primary,
+		sourceCount: story.publisherCount,
+		outlets: story.outlets,
+		discussions: entry.discussions.map(toDiscussion),
+		firstSeenAt: story.firstSeenAt.toISOString(),
+		lastSeenAt: story.lastSeenAt.toISOString(),
+		followUp: story.followUp,
+		topics: story.topicIds,
+		storyUrl: slug ? `${SITE_URL}/events/${slug}` : null,
+		detailUrl: `${API_URL}/api/events/${encodeURIComponent(story.lead.eventId)}`,
+		related: related.map((other) => ({
+			id: other.lead.eventId,
+			title: other.lead.title,
+			url: other.primary.url,
+			sourceCount: other.publisherCount,
+			lastSeenAt: other.lastSeenAt.toISOString(),
+		})),
+	};
+}
+
+function postToTop(
+	entry: Extract<BlendedEntry, { kind: "discussion" }>,
+	context: {
+		lang: TranslationLanguage;
+		rank: number;
+		textFor: TextFor;
+		textIndex: number;
+		topics: string[];
+	}
+): TopStory {
+	const { post } = entry;
+	const { lang, textFor, textIndex } = context;
+	const language = detectLanguage(post.title);
+	const requested = textFor(lang, textIndex);
+	const en = textIn(textFor("en", textIndex));
+	const zh = textIn(textFor("zh", textIndex));
+	const publishedAt = post.publishedAt.toISOString();
+	const outlet = {
+		name: communityLabel(post.sourceId),
+		publishedAt,
+		sourceId: post.sourceId,
+		url: post.url,
+	};
+	return {
+		rank: context.rank,
+		id: `${post.community}:${post.itemId}`,
+		kind: "discussion",
+		score: entry.score,
+		title: requested?.translated ? requested.title : post.title,
+		titleLang: requested?.translated ? lang : language,
+		summary: null,
+		titleEn: en.title,
+		summaryEn: null,
+		titleZh: zh.title,
+		summaryZh: null,
+		originalTitle: post.title,
+		language,
+		primarySource: { ...outlet, firstHand: false },
+		sourceCount: 1,
+		outlets: [outlet],
+		discussions: entry.discussions.map(toDiscussion),
+		firstSeenAt: publishedAt,
+		lastSeenAt: post.lastSeenAt.toISOString(),
+		followUp: false,
+		topics: context.topics.filter((topic) => COMMUNITY_TOPICS.has(topic)),
+		storyUrl: null,
+		detailUrl: post.discussionUrl,
+		related: [],
+	};
+}
+
+async function readCommunityPosts(
+	sourceIds: readonly string[],
+	now: number,
+	windowStart: number
+): Promise<CommunityPost[]> {
+	if (sourceIds.length === 0) {
+		return [];
+	}
+	return pickCommunityPosts(
+		await readCommunityRows(sourceIds, new Date(windowStart)),
+		{ now, windowStart }
+	);
+}
+
 export async function getTopStories(
 	options: TopStoriesOptions
 ): Promise<TopStoriesResponse> {
@@ -345,9 +556,17 @@ export async function getTopStories(
 	const topics = options.topics?.length ? [...options.topics].sort() : [];
 	const windowStart = storyWindowStart(window, now);
 	const company = options.company ? getCompany(options.company) : undefined;
-	const candidates = (
-		await readStoryCandidates(topics, new Date(windowStart))
-	).filter((candidate) => !company || storyNamesCompany(candidate, company));
+	// A post is one voice, not first-hand and about no company in particular:
+	// those filters leave the community out.
+	const communitySources =
+		firstHand || company || minSources > 1 ? [] : communitySourceIdsFor(topics);
+	const [storyCandidates, posts] = await Promise.all([
+		readStoryCandidates(topics, new Date(windowStart)),
+		readCommunityPosts(communitySources, now, windowStart),
+	]);
+	const candidates = storyCandidates.filter(
+		(candidate) => !company || storyNamesCompany(candidate, company)
+	);
 	const threads = collapseThreads(
 		rankStoryGroups(mergeDuplicateStories(candidates), {
 			now,
@@ -358,17 +577,49 @@ export async function getTopStories(
 				(!firstHand || story.primary.firstHand)
 		)
 	);
-	const pageThreads = threads.slice(0, limit);
-	const page = pageThreads.map((thread) => thread.story);
+	const entries = blendCommunityPosts(threads, posts);
+	const page = entries.slice(0, limit);
+	const pageStories = page.flatMap((entry) =>
+		entry.kind === "story" ? [entry.thread.story] : []
+	);
+	const pagePosts = page.flatMap((entry) =>
+		entry.kind === "discussion" ? [entry.post] : []
+	);
 	const languages = [
 		...new Set<TranslationLanguage>(["en", "zh", options.lang]),
 	];
-	const [slugs, ...localized] = await Promise.all([
+	const [slugs, storyTexts, postTexts] = await Promise.all([
 		readStoryPageSlugs(),
-		...languages.map((language) => localize(page, language)),
+		Promise.all(languages.map((language) => localize(pageStories, language))),
+		Promise.all(
+			languages.map((language) => localizePosts(pagePosts, language))
+		),
 	]);
-	const textFor = (language: TranslationLanguage, index: number) =>
-		localized[languages.indexOf(language)]?.[index];
+	let storyIndex = 0;
+	let postIndex = 0;
+	const stories = page.map((entry, index): TopStory => {
+		if (entry.kind === "story") {
+			const textIndex = storyIndex;
+			storyIndex += 1;
+			return storyToTop(entry, {
+				lang: options.lang,
+				rank: index + 1,
+				slugs,
+				textFor: (language, at) =>
+					storyTexts[languages.indexOf(language)]?.[at],
+				textIndex,
+			});
+		}
+		const textIndex = postIndex;
+		postIndex += 1;
+		return postToTop(entry, {
+			lang: options.lang,
+			rank: index + 1,
+			textFor: (language, at) => postTexts[languages.indexOf(language)]?.[at],
+			textIndex,
+			topics,
+		});
+	});
 	return {
 		...(company ? { company: company.id } : {}),
 		firstHand,
@@ -376,55 +627,13 @@ export async function getTopStories(
 		lang: options.lang,
 		limit,
 		minSources,
-		ranking: STORY_RANKING_FORMULA,
-		stories: page.map((story, index) => {
-			const originalTitle = story.lead.title;
-			const language = detectLanguage(originalTitle);
-			const requested = textFor(options.lang, index);
-			const en = textIn(textFor("en", index));
-			const zh = textIn(textFor("zh", index));
-			const slug = story.members
-				.map((member) => slugs.get(member.eventId))
-				.find(Boolean);
-			const mergedIds = story.members
-				.map((member) => member.eventId)
-				.filter((id) => id !== story.lead.eventId);
-			return {
-				rank: index + 1,
-				id: story.lead.eventId,
-				...(mergedIds.length > 0 ? { mergedIds } : {}),
-				score: story.score,
-				title: requested?.translated ? requested.title : originalTitle,
-				titleLang: requested?.translated ? options.lang : language,
-				summary: requested?.translated
-					? oneLine(requested.summary)
-					: oneLine(story.lead.summary),
-				titleEn: en.title,
-				summaryEn: en.summary,
-				titleZh: zh.title,
-				summaryZh: zh.summary,
-				originalTitle,
-				language,
-				primarySource: story.primary,
-				sourceCount: story.publisherCount,
-				outlets: story.outlets,
-				firstSeenAt: story.firstSeenAt.toISOString(),
-				lastSeenAt: story.lastSeenAt.toISOString(),
-				followUp: story.followUp,
-				topics: story.topicIds,
-				storyUrl: slug ? `${SITE_URL}/events/${slug}` : null,
-				detailUrl: `${API_URL}/api/events/${encodeURIComponent(story.lead.eventId)}`,
-				related: (pageThreads[index]?.related ?? []).map((other) => ({
-					id: other.lead.eventId,
-					title: other.lead.title,
-					url: other.primary.url,
-					sourceCount: other.publisherCount,
-					lastSeenAt: other.lastSeenAt.toISOString(),
-				})),
-			};
-		}),
+		ranking:
+			communitySources.length > 0
+				? `${STORY_RANKING_FORMULA} ${COMMUNITY_RANKING_FORMULA}`
+				: STORY_RANKING_FORMULA,
+		stories,
 		topics,
-		total: threads.length,
+		total: entries.length,
 		window,
 		windowEnd: new Date(now).toISOString(),
 		windowStart: new Date(windowStart).toISOString(),

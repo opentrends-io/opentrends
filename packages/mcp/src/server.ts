@@ -150,9 +150,13 @@ interface SourceDirectory {
 }
 
 interface TopStory {
+	/** Developer-community threads (programming); older servers omit it. */
+	discussions?: { points: number; source: string; url: string }[];
 	firstSeenAt: string;
 	followUp: boolean;
 	id: string;
+	/** "discussion": a community post no outlet covered; omitted by older servers. */
+	kind?: "story" | "discussion";
 	outlets: { name: string; publishedAt: string; url: string }[];
 	primarySource: { name: string; url: string };
 	rank: number;
@@ -320,10 +324,18 @@ function historySearchQuery(args: {
 
 function storyLine(story: TopStory): string {
 	const others = story.sourceCount - 1;
-	const outlets =
+	const threads = (story.discussions ?? []).map(
+		(thread) => `${thread.source} ${thread.points} points`
+	);
+	let outlets =
 		others > 0
 			? `${story.primarySource.name} +${others} more`
 			: story.primarySource.name;
+	if (story.kind === "discussion") {
+		outlets = `community post: ${threads.join(", ")}`;
+	} else if (threads.length > 0) {
+		outlets = `${outlets}; discussed on ${threads.join(", ")}`;
+	}
 	const lines = [
 		`${story.rank}. ${story.title} (${outlets}; first ${story.firstSeenAt.slice(0, 16)}Z${story.followUp ? "; follow-up" : ""}; score ${story.score})`,
 		`   ${story.primarySource.url}`,

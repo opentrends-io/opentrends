@@ -2,8 +2,8 @@ import { Hono } from "hono";
 
 export const OPENTRENDS_SKILL_MANIFEST = {
 	name: "opentrends",
-	version: "2026.12.07.2",
-	updatedAt: "2026-12-07T08:00:00Z",
+	version: "2026.12.14.1",
+	updatedAt: "2026-12-14T04:00:00Z",
 	baseUrl: "https://api.opentrends.io",
 	installUrl: "https://opentrends.io/agents",
 	skillUrl: "https://opentrends.io/skills/opentrends/SKILL.md",

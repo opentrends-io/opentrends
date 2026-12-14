@@ -210,6 +210,21 @@ export function shareCardCopy(options: {
 }
 
 /** "+3 outlets" / "另有 3 家报道"; empty when only one outlet has it. */
+/** "390 分" / "390 points": a community post's points, for its source line. */
+export function discussionPointsLabel(
+	discussion: DailyShareStory["discussion"],
+	lang: ShareLanguage
+): string {
+	if (!discussion) {
+		return "";
+	}
+	const { community, points } = discussion;
+	if (lang === "zh") {
+		return community === "hn" ? `${points} 分` : `${points} 赞`;
+	}
+	return community === "hn" ? `${points} points` : `${points} upvotes`;
+}
+
 export function otherOutletsLabel(
 	sourceCount: number,
 	lang: ShareLanguage
@@ -386,7 +401,9 @@ function storyRow(
 	fit: FitText,
 	height: number
 ): CardNode {
-	const others = otherOutletsLabel(story.sourceCount, lang);
+	const others =
+		discussionPointsLabel(story.discussion, lang) ||
+		otherOutletsLabel(story.sourceCount, lang);
 	const firstDate =
 		story.followUp && story.firstSeenAt
 			? story.firstSeenAt.slice(0, 10)
@@ -722,7 +739,8 @@ export function shareCardText(input: ShareCardInput): string {
 		parts.push(
 			story.title,
 			story.sourceName,
-			otherOutletsLabel(story.sourceCount, input.lang)
+			otherOutletsLabel(story.sourceCount, input.lang),
+			discussionPointsLabel(story.discussion, input.lang)
 		);
 	}
 	return [...new Set(parts.join(""))].sort().join("");

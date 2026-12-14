@@ -48,8 +48,17 @@ export function toDailyShareStory(
 			outlets.push(name);
 		}
 	}
+	const thread = story.kind === "discussion" ? story.discussions[0] : undefined;
 	return {
 		story: {
+			...(thread
+				? {
+						discussion: {
+							community: thread.community,
+							points: thread.points,
+						},
+					}
+				: {}),
 			id: story.id,
 			outlets,
 			publishedAt: story.primarySource.publishedAt,
