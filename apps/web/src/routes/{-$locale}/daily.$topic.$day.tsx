@@ -18,6 +18,16 @@ import { isSeoTopicId } from "@/lib/topic-seo";
 interface Board {
 	date: string;
 	dateLabel: string;
+	/** The investors' edition: the day's funding rounds and acquisitions. */
+	deals?: {
+		amountLabel: string;
+		id: string;
+		kindLabel: string;
+		sourceCount: number;
+		sourceName: string;
+		sourceUrl: string;
+		title: string;
+	}[];
 	edition: string;
 	heading: string;
 	images: Record<"qr" | "url" | "brand", string>;
@@ -31,6 +41,12 @@ interface Board {
 		/** A developer-community post: its points, e.g. "390 分". */
 		discussion?: { label: string };
 	}[];
+}
+// Boards that rank every topic for one readership rather than one topic.
+// Unlisted for now: reachable by URL only.
+const AUDIENCE_BOARDS = new Set(["vc"]);
+function isBoardId(topic: string): boolean {
+	return isSeoTopicId(topic) || AUDIENCE_BOARDS.has(topic);
 }
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // The API answers 503 not_enough_stories until a topic has five stories for
@@ -108,7 +124,7 @@ export const Route = createFileRoute("/{-$locale}/daily/$topic/$day")({
 		const lang = resolveLocale(params.locale);
 		if (
 			params.day === "today" &&
-			isSeoTopicId(params.topic) &&
+			isBoardId(params.topic) &&
 			(lang === "zh" || lang === "en") &&
 			!deps.edition
 		) {
@@ -123,7 +139,7 @@ export const Route = createFileRoute("/{-$locale}/daily/$topic/$day")({
 		}
 		if (
 			!(
-				isSeoTopicId(params.topic) &&
+				isBoardId(params.topic) &&
 				DAY.test(params.day) &&
 				(lang === "zh" || lang === "en")
 			) ||
@@ -188,13 +204,14 @@ function DailyBoard() {
 		!data && (loaded.tooFew || error instanceof TooFewStoriesError);
 	const [sharing, setSharing] = useState(false);
 	const t = useT();
+	// An edition has no topic page; its links go home.
+	const topicHref = isSeoTopicId(topic)
+		? `/${lang}/trends/${topic}`
+		: `/${lang}`;
 	return (
 		<main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
-			<a
-				className="text-[var(--accent-blue)]"
-				href={`/${lang}/trends/${topic}`}
-			>
-				← {isSeoTopicId(topic) ? t(`topic.${topic}`) : topic}
+			<a className="text-[var(--accent-blue)]" href={topicHref}>
+				← {isSeoTopicId(topic) ? t(`topic.${topic}`) : "OpenTrends"}
 			</a>
 			<header className="flex flex-wrap items-center justify-between gap-2">
 				<div>
@@ -239,6 +256,32 @@ function DailyBoard() {
 					))}
 				</ol>
 			)}
+			{data?.deals && data.deals.length > 0 && (
+				<section className="space-y-2">
+					<h2 className="font-semibold text-lg">{t("summary.dailyDeals")}</h2>
+					<ul className="divide-y divide-[var(--border-subtle)]">
+						{data.deals.map((deal) => (
+							<li className="py-2" key={deal.id}>
+								<span className="mr-2 text-[12px] text-[var(--text-secondary)]">
+									{deal.kindLabel}
+									{deal.amountLabel ? ` · ${deal.amountLabel}` : ""}
+								</span>
+								<a
+									className="hover:underline"
+									href={deal.sourceUrl}
+									rel="noopener noreferrer"
+									target="_blank"
+								>
+									{deal.title}
+								</a>
+								<p className="text-[12px] text-[var(--text-secondary)]">
+									{deal.sourceName} · {deal.sourceCount} {t("summary.sources")}
+								</p>
+							</li>
+						))}
+					</ul>
+				</section>
+			)}
 			{sharing && data && (
 				<SummaryShareDialog
 					date={day}
@@ -257,9 +300,11 @@ function DailyBoard() {
 					<p role="status">{t("summary.dailyTooFew")}</p>
 					<a
 						className="text-[var(--accent-blue)] hover:underline"
-						href={`/${lang}/trends/${topic}`}
+						href={topicHref}
 					>
-						{t("summary.dailyTooFewLink")}
+						{isSeoTopicId(topic)
+							? t("summary.dailyTooFewLink")
+							: t("summary.dailyHomeLink")}
 					</a>
 				</div>
 			)}

@@ -247,6 +247,7 @@ export function dailyShareJson(
 			followUp: story.followUp,
 			score: story.score,
 		})),
+		...(snapshot.deals ? { deals: snapshot.deals } : {}),
 	};
 }
 

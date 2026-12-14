@@ -2,6 +2,7 @@
 // bilingual selection. The language only changes which text is displayed.
 import { getWorkerBindings } from "../../runtime";
 import { topicPresets } from "../config/topics";
+import { isAudienceId } from "./investor-lens";
 import {
 	getTopStories,
 	type TopStoriesOptions,
@@ -24,10 +25,13 @@ export function dailyRankingCacheControl(now: number): string {
 
 export function isDailyRanking(options: TopStoriesOptions): boolean {
 	const topic = options.topics?.[0];
+	const oneTopic = Boolean(
+		topic && Object.hasOwn(topicPresets, topic) && options.topics?.length === 1
+	);
+	// An audience list reads every topic, so it comes without one.
+	const audience = isAudienceId(options.audience) && !options.topics?.length;
 	return Boolean(
-		topic &&
-			Object.hasOwn(topicPresets, topic) &&
-			options.topics?.length === 1 &&
+		(oneTopic || audience) &&
 			(options.lang === "zh" || options.lang === "en") &&
 			(options.limit ?? DEFAULT_STORY_LIMIT) === 10 &&
 			(options.window ?? DEFAULT_STORY_WINDOW) === "36h" &&
@@ -47,6 +51,16 @@ export function inLanguage(
 	return {
 		...ranking,
 		lang,
+		...(ranking.deals
+			? {
+					deals: ranking.deals.map((deal) => ({
+						...deal,
+						title:
+							(lang === "zh" ? deal.titleZh : deal.titleEn) ||
+							deal.originalTitle,
+					})),
+				}
+			: {}),
 		stories: ranking.stories.map((story) => {
 			const translated = lang === "zh" ? story.titleZh : story.titleEn;
 			const translatedSummary =
@@ -74,7 +88,10 @@ export async function getBriefingStories(
 	}
 	const now = options.now ?? Date.now();
 	const bucket = Math.floor(now / RANKING_PERIOD_MS);
-	const key = `briefing:ranking:v1:${options.topics?.[0]}:${bucket}`;
+	const list = options.audience
+		? `audience-${options.audience}`
+		: options.topics?.[0];
+	const key = `briefing:ranking:v1:${list}:${bucket}`;
 	const kv = getWorkerBindings()?.HOT_CACHE;
 	const cached = await kv
 		?.get<TopStoriesResponse>(key, "json")

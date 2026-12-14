@@ -10,6 +10,7 @@ import {
 import type { DailyShareSource } from "./share-daily-source";
 import {
 	DAILY_SHARE_MIN_STORIES,
+	type DailyShareDeal,
 	type DailyShareStory,
 	type ShareLanguage,
 	shareDateFor,
@@ -26,9 +27,12 @@ const STORE_TTL_SECONDS = 8 * 24 * 60 * 60;
 export interface DailyShareSnapshot {
 	builtAt: number;
 	date: string;
+	/** The investors' edition only. */
+	deals?: DailyShareDeal[];
 	/** Hash of the list: names the PNGs rendered from it. */
 	id: string;
 	lang: ShareLanguage;
+	otherLanguageDeals?: DailyShareDeal[];
 	otherLanguageStories?: DailyShareStory[];
 	schemaVersion: number;
 	stories: DailyShareStory[];
@@ -132,6 +136,9 @@ async function readPinnedEdition(
 				lang: params.lang,
 				stories: other.otherLanguageStories,
 				otherLanguageStories: other.stories,
+				...(other.deals
+					? { deals: other.otherLanguageDeals, otherLanguageDeals: other.deals }
+					: {}),
 			},
 		};
 	}
@@ -192,6 +199,9 @@ export async function resolveDailySnapshot(
 		date: params.date,
 		id: await hashStories(source, params.lang),
 		otherLanguageStories: source.otherLanguageStories,
+		...(source.deals
+			? { deals: source.deals, otherLanguageDeals: source.otherLanguageDeals }
+			: {}),
 		lang: params.lang,
 		schemaVersion: SNAPSHOT_SCHEMA_VERSION,
 		stories: source.stories,

@@ -13,6 +13,7 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"appleinsider",
 	"ars-technica",
 	"big-think",
+	"crunchbase-news",
 	"cult-of-mac",
 	"engadget",
 	"engadget-robotics",
@@ -37,6 +38,7 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"quanta-magazine",
 	"robot-report",
 	"securityonline",
+	"sifted",
 	"singularity-hub",
 	"solidot",
 	"sspai",
@@ -44,6 +46,7 @@ const PRESS_EVENT_SOURCE_ID_LIST = [
 	"techcrunch",
 	"techcrunch-ai",
 	"techcrunch-robotics",
+	"technode",
 	"techmeme",
 	"techxplore-robotics",
 	"the-decoder",
@@ -265,6 +268,29 @@ export const sourcePresets = {
 		provider: "rss",
 		homeUrl: "https://techcrunch.com/",
 		feedUrl: "https://techcrunch.com/feed/",
+		refresh: "rss",
+	},
+	// Startup money: rounds, acquisitions and venture funds, for the
+	// investors' list and the Featured page's startups section.
+	"crunchbase-news": {
+		name: "Crunchbase News",
+		provider: "rss",
+		homeUrl: "https://news.crunchbase.com/",
+		feedUrl: "https://news.crunchbase.com/feed/",
+		refresh: "rss",
+	},
+	sifted: {
+		name: "Sifted",
+		provider: "rss",
+		homeUrl: "https://sifted.eu/",
+		feedUrl: "https://sifted.eu/feed",
+		refresh: "rss",
+	},
+	technode: {
+		name: "TechNode",
+		provider: "rss",
+		homeUrl: "https://technode.com/",
+		feedUrl: "https://technode.com/feed/",
 		refresh: "rss",
 	},
 	"techcrunch-ai": {
@@ -2088,6 +2114,8 @@ export const sourceNotes = {
 	"cloudflare-blog": "Cloudflare engineering and infrastructure posts.",
 	"cmu-ml-blog": "Machine learning research notes from Carnegie Mellon.",
 	cnblogs: "Chinese developer blog posts from the Cnblogs front page.",
+	"crunchbase-news":
+		"Startup funding rounds, acquisitions and venture data from Crunchbase.",
 	"comfy-blog":
 		"ComfyUI product updates, new model support, and release notes.",
 	"conductor-changelog":
@@ -2328,6 +2356,7 @@ export const sourceNotes = {
 	"sky-news": "Breaking news and international coverage from Sky News.",
 	slashdot: "Classic tech news links and reader discussion.",
 	"smashing-mag": "Design and frontend engineering articles.",
+	sifted: "European startups, funding rounds and venture capital.",
 	solidot: "Chinese technology and open source news from Solidot.",
 	"sam-altman": "Essays and updates from Sam Altman's personal blog.",
 	"stackoverflow-blog": "Developer ecosystem, survey, and product updates.",
@@ -2338,6 +2367,7 @@ export const sourceNotes = {
 	"techcrunch-ai": "TechCrunch coverage focused on artificial intelligence.",
 	"techcrunch-robotics": "Startup and venture coverage focused on robotics.",
 	techcrunch: "Startup, venture, and technology business news.",
+	technode: "Chinese technology companies and startups, reported in English.",
 	techmeme: "The tech headlines editors pick from across the press.",
 	"techxplore-robotics": "Accessible robotics research and technology news.",
 	"tencent-hot": "Aggregated Chinese morning news from Tencent.",

@@ -30,6 +30,11 @@ export const topicPresets = {
 				],
 			},
 			{
+				id: "startups",
+				title: "Startups & Funding",
+				sourceIds: ["crunchbase-news", "sifted", "technode"],
+			},
+			{
 				id: "makers",
 				title: "Makers",
 				sourceIds: [

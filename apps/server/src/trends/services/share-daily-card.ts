@@ -152,6 +152,7 @@ const TOPIC_LABELS: Record<string, Record<ShareLanguage, string>> = {
 	cn: { en: "Chinese", zh: "中文" },
 	hardware: { en: "Hardware", zh: "硬件" },
 	tech: { en: "Tech", zh: "科技" },
+	vc: { en: "For investors", zh: "投资人" },
 };
 
 const EN_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -209,7 +210,6 @@ export function shareCardCopy(options: {
 	};
 }
 
-/** "+3 outlets" / "另有 3 家报道"; empty when only one outlet has it. */
 /** "390 分" / "390 points": a community post's points, for its source line. */
 export function discussionPointsLabel(
 	discussion: DailyShareStory["discussion"],
@@ -225,6 +225,7 @@ export function discussionPointsLabel(
 	return community === "hn" ? `${points} points` : `${points} upvotes`;
 }
 
+/** "+3 outlets" / "另有 3 家报道"; empty when only one outlet has it. */
 export function otherOutletsLabel(
 	sourceCount: number,
 	lang: ShareLanguage

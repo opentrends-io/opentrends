@@ -77,6 +77,8 @@
   "summary_daily_board": "Главное за день",
   "summary_daily_too_few": "Сегодня по этой теме меньше 5 материалов, поэтому подборки пока нет.",
   "summary_daily_too_few_link": "Сводка дня на странице темы →",
+  "summary_daily_deals": "Сделки и раунды за день",
+  "summary_daily_home_link": "На главную OpenTrends →",
   "share_heading_today": "Топ-10 за сегодня",
   "share_heading_week": "Топ-10 за неделю",
   "share_heading_month": "Топ-10 за месяц",
