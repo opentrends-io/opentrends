@@ -170,6 +170,12 @@ export const api = await Worker("api", {
 			: {}),
 		SILICONFLOW_EMBEDDING_MODEL:
 			process.env.SILICONFLOW_EMBEDDING_MODEL ?? "Qwen/Qwen3-VL-Embedding-8B",
+		...(process.env.SILICONFLOW_RELAY_URL && process.env.SILICONFLOW_RELAY_TOKEN
+			? {
+					SILICONFLOW_RELAY_TOKEN: alchemy.secret.env.SILICONFLOW_RELAY_TOKEN,
+					SILICONFLOW_RELAY_URL: process.env.SILICONFLOW_RELAY_URL,
+				}
+			: {}),
 		TRENDS_REFRESH_SCHEDULER: process.env.TRENDS_REFRESH_SCHEDULER ?? "auto",
 	},
 	crons: refreshCrons,

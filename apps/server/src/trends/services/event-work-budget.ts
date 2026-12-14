@@ -46,6 +46,9 @@ export const EVENT_CANDIDATE_READ_QUERY_COUNT = 3;
 const EVENT_STATE_READ_QUERY_COUNT = 3;
 const EVENT_STALE_DELETE_QUERY_COUNT = 3;
 const EMBEDDING_USAGE_WRITES_PER_PROVIDER_CALL = 1;
+// The refused call that switches an invocation to the relay, and its usage
+// row (event-embedding.ts). It happens at most once per invocation.
+const EMBEDDING_RELAY_SWITCH_SUBREQUESTS = 2;
 const QUEUE_CONTINUATION_SUBREQUEST_COUNT = 1;
 const CONTENT_READ_QUERY_COUNT = 1;
 // Legacy-failure retry (event-content-retry.ts): one claiming UPDATE plus one
@@ -137,6 +140,7 @@ export function estimateEventRebuildSubrequests(input: {
 	return (
 		EVENT_CANDIDATE_READ_QUERY_COUNT +
 		estimateEmbeddingSubrequests(input.embeddedItemCount) +
+		(input.embeddedItemCount > 0 ? EMBEDDING_RELAY_SWITCH_SUBREQUESTS : 0) +
 		EVENT_STATE_READ_QUERY_COUNT +
 		estimateEventWriteQueries(input.writes) +
 		QUEUE_CONTINUATION_SUBREQUEST_COUNT

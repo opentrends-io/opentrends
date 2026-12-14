@@ -22,16 +22,30 @@ function vectorsFor(input: string[]): Response {
 	});
 }
 
+interface SentRequest {
+	authorization: string | null;
+	relayToken: string | null;
+	url: string;
+}
+
 // Answers each call in turn: a status means a refusal, "ok" the vectors.
 async function withProvider<T>(
 	answers: Array<number | "ok">,
-	run: () => Promise<T>
-): Promise<{ calls: number; result: T }> {
+	run: () => Promise<T>,
+	extraEnv: Record<string, string> = {}
+): Promise<{ calls: number; result: T; sent: SentRequest[] }> {
 	const originalFetch = globalThis.fetch;
 	let calls = 0;
-	globalThis.fetch = (_input, init) => {
+	const sent: SentRequest[] = [];
+	globalThis.fetch = (input, init) => {
 		const answer = answers[calls] ?? "ok";
 		calls += 1;
+		const headers = new Headers(init?.headers);
+		sent.push({
+			authorization: headers.get("Authorization"),
+			relayToken: headers.get("X-Relay-Token"),
+			url: String(input),
+		});
 		if (answer === "ok") {
 			const payload = JSON.parse(String(init?.body)) as { input: string[] };
 			return Promise.resolve(vectorsFor(payload.input));
@@ -48,8 +62,8 @@ async function withProvider<T>(
 		);
 	};
 	try {
-		const result = await runWithServerEnv(testEnv, run);
-		return { calls, result };
+		const result = await runWithServerEnv({ ...testEnv, ...extraEnv }, run);
+		return { calls, result, sent };
 	} finally {
 		globalThis.fetch = originalFetch;
 	}
@@ -82,6 +96,47 @@ describe("SiliconFlow event embeddings", () => {
 		expect(result.failure?.message).toContain("x-request-id=req-2");
 		expect(result.failure?.message).toContain("retry-after=0");
 		expect(result.failure?.message).not.toContain("content-type");
+	});
+
+	it("goes through the relay once SiliconFlow refuses Cloudflare's address", async () => {
+		const relayEnv = {
+			SILICONFLOW_RELAY_TOKEN: "relay-token-0123456789",
+			SILICONFLOW_RELAY_URL: "https://relay.example.com",
+		};
+		const { result, sent } = await withProvider(
+			["ok", 429, "ok", "ok"],
+			() => embedTextsUntilFailure(texts(24)),
+			relayEnv
+		);
+		expect(result.vectors).toHaveLength(24);
+		expect(result.failure).toBeNull();
+		expect(result.failedRequests).toBe(1);
+		// Direct first; after the refusal, that batch and the rest go through
+		// the relay, which gets the key to pass on but keeps none of its own.
+		expect(sent.map((request) => [request.url, request.relayToken])).toEqual([
+			["https://api.siliconflow.cn/v1/embeddings", null],
+			["https://api.siliconflow.cn/v1/embeddings", null],
+			["https://relay.example.com/v1/embeddings", "relay-token-0123456789"],
+			["https://relay.example.com/v1/embeddings", "relay-token-0123456789"],
+		]);
+		expect(
+			sent.every((request) => request.authorization === "Bearer test-key")
+		).toBe(true);
+	});
+
+	it("stops as before when the relay refuses too", async () => {
+		const { calls, result } = await withProvider(
+			[429, 429],
+			() => embedTextsUntilFailure(texts(16)),
+			{
+				SILICONFLOW_RELAY_TOKEN: "relay-token-0123456789",
+				SILICONFLOW_RELAY_URL: "https://relay.example.com",
+			}
+		);
+		expect(calls).toBe(2);
+		expect(result.vectors).toHaveLength(0);
+		expect(result.failedRequests).toBe(2);
+		expect(result.failure?.message).toContain("(429)");
 	});
 
 	it("does not retry a request the provider rejects outright", async () => {

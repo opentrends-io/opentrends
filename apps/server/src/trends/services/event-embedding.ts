@@ -167,15 +167,46 @@ function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// From 2026-12-09 SiliconFlow refused most requests from Cloudflare Workers
+// with "RPM limit exceeded" while the same key worked from elsewhere: the
+// limit is on Cloudflare's shared egress, not the account. A request goes to
+// SiliconFlow directly first; once one is refused, it and the rest of the
+// invocation's requests go through the relay (scripts/siliconflow-relay),
+// which forwards them from its own address. The relay never holds the key.
+// If it is down, the rebuild stops as it would have without it.
+const RATE_LIMITED_STATUS = 429;
+
+interface EmbeddingRoute {
+	viaRelay: boolean;
+}
+
+function relay(): { token: string; url: string } | null {
+	const url = env.SILICONFLOW_RELAY_URL;
+	const token = env.SILICONFLOW_RELAY_TOKEN;
+	return url && token
+		? { token, url: new URL("/v1/embeddings", url).href }
+		: null;
+}
+
 async function embedTextBatch(
 	texts: string[],
-	counter: { failedRequests: number }
+	counter: { failedRequests: number },
+	route: EmbeddingRoute
 ): Promise<number[][]> {
 	for (let attempt = 1; ; attempt += 1) {
 		try {
-			return await requestEmbeddingBatch(texts);
+			return await requestEmbeddingBatch(texts, route);
 		} catch (error) {
 			counter.failedRequests += 1;
+			const refusedHere =
+				error instanceof EmbeddingRequestError &&
+				error.status === RATE_LIMITED_STATUS &&
+				!route.viaRelay &&
+				relay() !== null;
+			if (refusedHere) {
+				route.viaRelay = true;
+				continue;
+			}
 			const retry =
 				error instanceof EmbeddingRequestError &&
 				error.retryable &&
@@ -188,13 +219,34 @@ async function embedTextBatch(
 	}
 }
 
-async function requestEmbeddingBatch(texts: string[]): Promise<number[][]> {
+function embeddingRequest(route: EmbeddingRoute): {
+	headers: Record<string, string>;
+	url: string;
+} {
+	const headers: Record<string, string> = {
+		Authorization: `Bearer ${env.SILICONFLOW_API_KEY}`,
+		"Content-Type": "application/json",
+	};
+	const through = route.viaRelay ? relay() : null;
+	return through
+		? {
+				headers: { ...headers, "X-Relay-Token": through.token },
+				url: through.url,
+			}
+		: { headers, url: SILICONFLOW_EMBEDDINGS_URL };
+}
+
+async function requestEmbeddingBatch(
+	texts: string[],
+	route: EmbeddingRoute
+): Promise<number[][]> {
 	const usageId = crypto.randomUUID();
 	const started = new Date().toISOString();
 	let usage: unknown = null;
 	let outcome: "ok" | "error" = "error";
 	try {
-		const response = await fetch(SILICONFLOW_EMBEDDINGS_URL, {
+		const { headers, url } = embeddingRequest(route);
+		const response = await fetch(url, {
 			body: JSON.stringify({
 				dimensions: EVENT_EMBEDDING_DIMENSIONS,
 				input: texts,
@@ -202,10 +254,7 @@ async function requestEmbeddingBatch(texts: string[]): Promise<number[][]> {
 				truncate: "right",
 				user: "opentrends-event-feed",
 			}),
-			headers: {
-				Authorization: `Bearer ${env.SILICONFLOW_API_KEY}`,
-				"Content-Type": "application/json",
-			},
+			headers,
 			method: "POST",
 		});
 		if (!response.ok) {
@@ -278,6 +327,7 @@ export async function embedTextsUntilFailure(
 	assertEventEmbeddingConfigured();
 
 	const counter = { failedRequests: 0 };
+	const route: EmbeddingRoute = { viaRelay: false };
 	const vectors: number[][] = [];
 	for (
 		let index = 0;
@@ -288,7 +338,8 @@ export async function embedTextsUntilFailure(
 			vectors.push(
 				...(await embedTextBatch(
 					texts.slice(index, index + SILICONFLOW_EMBEDDING_BATCH_SIZE),
-					counter
+					counter,
+					route
 				))
 			);
 		} catch (error) {
