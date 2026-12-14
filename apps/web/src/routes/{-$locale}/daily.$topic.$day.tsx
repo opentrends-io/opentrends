@@ -28,9 +28,26 @@ interface Board {
 		source: string;
 		sourceUrl?: string;
 		sourceCount: number;
+		/** A developer-community post: its points, e.g. "390 分". */
+		discussion?: { label: string };
 	}[];
 }
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// The API answers 503 not_enough_stories until a topic has five stories for
+// the day. That is not a fault a retry fixes, so the page says so instead.
+class TooFewStoriesError extends Error {
+	constructor() {
+		super("Not enough stories for today's board yet");
+		this.name = "TooFewStoriesError";
+	}
+}
+function isTooFewStories(body: unknown): boolean {
+	return (
+		typeof body === "object" &&
+		body !== null &&
+		(body as { error?: unknown }).error === "not_enough_stories"
+	);
+}
 const VERSION = /^[0-9a-f]{16}$/;
 const NO_ENTRIES: never[] = [];
 function boardQuery(
@@ -64,6 +81,12 @@ function boardQuery(
 				});
 				if (response.status === 404 || response.status === 400) {
 					throw notFound();
+				}
+				if (
+					response.status === 503 &&
+					isTooFewStories(await response.json().catch(() => null))
+				) {
+					throw new TooFewStoriesError();
 				}
 				if (!response.ok) {
 					throw new Error("Daily edition unavailable");
@@ -122,16 +145,24 @@ export const Route = createFileRoute("/{-$locale}/daily/$topic/$day")({
 			if (result.data) {
 				context.queryClient.setQueryData(options.queryKey, result.data);
 			}
-			return { heading: result.data?.heading, unavailable: !result.data };
+			return {
+				heading: result.data?.heading,
+				tooFew: result.status === 503 && isTooFewStories(result.problem),
+				unavailable: !result.data,
+			};
 		}
 		try {
 			const board = await context.queryClient.ensureQueryData(options);
-			return { heading: board.heading, unavailable: false };
+			return { heading: board.heading, tooFew: false, unavailable: false };
 		} catch (error) {
 			if (isNotFound(error)) {
 				throw error;
 			}
-			return { heading: undefined, unavailable: true };
+			return {
+				heading: undefined,
+				tooFew: error instanceof TooFewStoriesError,
+				unavailable: true,
+			};
 		}
 	},
 	head: ({ params, loaderData }) =>
@@ -148,10 +179,13 @@ function DailyBoard() {
 	const { locale, day, topic } = Route.useParams();
 	const lang = resolveLocale(locale);
 	const { edition } = Route.useSearch();
-	const { unavailable } = Route.useLoaderData();
+	const loaded = Route.useLoaderData();
 	const { data, error, isFetching, isPending, refetch } = useQuery(
 		boardQuery(topic, day, lang, edition).options
 	);
+	const unavailable = loaded.unavailable;
+	const tooFew =
+		!data && (loaded.tooFew || error instanceof TooFewStoriesError);
 	const [sharing, setSharing] = useState(false);
 	const t = useT();
 	return (
@@ -196,7 +230,10 @@ function DailyBoard() {
 								<strong>{s.title}</strong>
 							)}
 							<p className="text-[12px] text-[var(--text-secondary)]">
-								{s.source} · {s.sourceCount} {t("summary.sources")}
+								{s.source} ·{" "}
+								{s.discussion
+									? s.discussion.label
+									: `${s.sourceCount} ${t("summary.sources")}`}
 							</p>
 						</li>
 					))}
@@ -215,7 +252,18 @@ function DailyBoard() {
 				/>
 			)}
 			{isPending && !unavailable && <p>{t("summary.preparing")}</p>}
-			{!data && (error || unavailable) && (
+			{tooFew && (
+				<div className="space-y-2">
+					<p role="status">{t("summary.dailyTooFew")}</p>
+					<a
+						className="text-[var(--accent-blue)] hover:underline"
+						href={`/${lang}/trends/${topic}`}
+					>
+						{t("summary.dailyTooFewLink")}
+					</a>
+				</div>
+			)}
+			{!(data || tooFew) && (error || unavailable) && (
 				<div className="flex items-center gap-3">
 					<p role="status">{t("feed.loadError")}</p>
 					<button

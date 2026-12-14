@@ -75,6 +75,8 @@
   "share_variant_brand": "Somente marca",
   "summary_ai_digest": "Resumo de IA",
   "summary_daily_board": "Destaques do dia",
+  "summary_daily_too_few": "Chegaram menos de 5 notícias sobre este tema hoje, então ainda não há lista.",
+  "summary_daily_too_few_link": "Ler o resumo de hoje na página do tema →",
   "share_heading_today": "Top 10 de hoje",
   "share_heading_week": "Top 10 da semana",
   "share_heading_month": "Top 10 do mês",

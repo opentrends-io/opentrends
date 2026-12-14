@@ -129,6 +129,8 @@ const MESSAGE_IDS = {
 	"share.variantBrand": "share_variant_brand",
 	"summary.aiDigest": "summary_ai_digest",
 	"summary.dailyBoard": "summary_daily_board",
+	"summary.dailyTooFew": "summary_daily_too_few",
+	"summary.dailyTooFewLink": "summary_daily_too_few_link",
 	"share.headingToday": "share_heading_today",
 	"share.headingWeek": "share_heading_week",
 	"share.headingMonth": "share_heading_month",

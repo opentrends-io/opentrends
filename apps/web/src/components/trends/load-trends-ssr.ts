@@ -30,6 +30,8 @@ export interface SsrRead<T> {
 	data: T | null;
 	/** Why the read failed, when it did not reach the API at all. */
 	error?: string;
+	/** The JSON body of a non-2xx answer, when the API sent one. */
+	problem?: unknown;
 	status: number;
 }
 
@@ -49,6 +51,10 @@ const readApiJson = createServerOnlyFn(
 				new Request(url, { credentials: "omit", signal: controller.signal })
 			);
 			if (!response.ok) {
+				if (response.headers.get("content-type")?.includes("json")) {
+					const problem: unknown = await response.json().catch(() => null);
+					return { status: response.status, data: null, problem };
+				}
 				await response.body?.cancel();
 				return { status: response.status, data: null };
 			}
