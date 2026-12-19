@@ -112,12 +112,71 @@ const STOPWORDS = new Set([
 ]);
 
 export interface StoryReport {
+	description?: string | null;
 	isPrimary: boolean;
+	itemId?: string;
 	/** Publication time, or first fetch when the feed gave none (epoch ms). */
 	publishedAt: number;
 	sourceId: string;
 	title: string;
 	url: string;
+}
+
+// Keep the headline and description attached to the article we link to.
+export function storyPresentation(story: RankedStory): {
+	description: string | null;
+	id: string;
+	sourceId: string;
+	title: string;
+} {
+	const official = story.primary.firstHand
+		? story.members
+				.flatMap((member) => member.reports)
+				.find(
+					(report) =>
+						report.sourceId === story.primary.sourceId &&
+						report.url === story.primary.url
+				)
+		: undefined;
+	// A clustered event may have a different summary from its source item.
+	// Reuse the source's translation when its headline is the displayed one.
+	const source =
+		official ??
+		story.lead.reports.find(
+			(report) =>
+				report.sourceId === story.lead.primarySourceId &&
+				report.url === story.lead.primaryUrl &&
+				report.title === story.lead.title
+		);
+	// Preserve the source text for the translation cache's content hash.
+	const description =
+		(source ? source.description : story.lead.summary) ?? null;
+	return source?.itemId
+		? {
+				description,
+				id: source.itemId,
+				sourceId: source.sourceId,
+				title: source.title,
+			}
+		: {
+				description: story.lead.summary,
+				id: story.lead.eventId,
+				sourceId: `event:${story.lead.eventId}`,
+				title: story.lead.title,
+			};
+}
+
+const NAVIGATION_DESCRIPTION =
+	/^(?:点击查看原文|點擊查看原文|查看原文|点击阅读原文|阅读原文|click to view (?:the )?original article|read (?:the )?(?:original(?: article)?|more))\s*[>＞›»。.!！…]*\s*$/iu;
+
+export function usableStoryDescription(
+	value: string | null | undefined
+): string | null {
+	const text = value?.trim();
+	if (!text || NAVIGATION_DESCRIPTION.test(text)) {
+		return null;
+	}
+	return text;
 }
 
 export interface StoryCandidate {
@@ -630,7 +689,9 @@ export function detectLanguage(text: string): "en" | "ru" | "zh" {
 
 /** The first sentence, or the first 220 characters, on one line. */
 export function oneLine(text: string | null | undefined): string | null {
-	const flat = cleanEventSummary(text)?.replace(WHITESPACE_RE, " ").trim();
+	const flat = cleanEventSummary(usableStoryDescription(text))
+		?.replace(WHITESPACE_RE, " ")
+		.trim();
 	if (!flat) {
 		return null;
 	}
