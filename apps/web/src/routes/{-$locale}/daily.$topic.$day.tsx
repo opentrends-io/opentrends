@@ -11,6 +11,7 @@ import { useState } from "react";
 import { toolButtonClassName } from "@/components/chrome-styles";
 import { readApiJsonForSsr } from "@/components/trends/load-trends-ssr";
 import { SummaryShareDialog } from "@/components/trends/summary-share-dialog";
+import type { DigestJsonData } from "@/components/trends/types";
 import { resolveLocale, useT } from "@/lib/i18n";
 import { buildSeo } from "@/lib/seo";
 import { isSeoTopicId } from "@/lib/topic-seo";
@@ -30,7 +31,7 @@ interface Board {
 	}[];
 	edition: string;
 	heading: string;
-	images: Record<"qr" | "url" | "brand", string>;
+	images?: Record<"qr" | "url" | "brand", string>;
 	stories: {
 		id: string;
 		rank: number;
@@ -66,6 +67,44 @@ function isTooFewStories(body: unknown): boolean {
 }
 const VERSION = /^[0-9a-f]{16}$/;
 const NO_ENTRIES: never[] = [];
+function summaryBoard(summary: DigestJsonData, day: string): Board | null {
+	const stories = summary.entries.flatMap((entry, index) => {
+		const citation = entry.citations[0];
+		if (!entry.takeaway || !citation?.url) {
+			return [];
+		}
+		return [
+			{
+				id: citation.url,
+				rank: index + 1,
+				title: entry.takeaway,
+				source: citation.source ?? "OpenTrends",
+				sourceUrl: citation.url,
+				sourceCount: entry.citations.length,
+			},
+		];
+	});
+	if (!stories.length) {
+		return null;
+	}
+	return {
+		date: day,
+		dateLabel: day,
+		edition: "",
+		heading: "OpenTrends",
+		stories,
+	};
+}
+
+function summaryPath(topic: string, lang: string): string {
+	return `/api/trends/${topic}/summary?format=json&lang=${lang}&window=today`;
+}
+
+function isToday(day: string): boolean {
+	return (
+		day === new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
+	);
+}
 function boardQuery(
 	topic: string,
 	day: string,
@@ -98,13 +137,28 @@ function boardQuery(
 				if (response.status === 404 || response.status === 400) {
 					throw notFound();
 				}
-				if (
-					response.status === 503 &&
-					isTooFewStories(await response.json().catch(() => null))
-				) {
-					throw new TooFewStoriesError();
-				}
 				if (!response.ok) {
+					if (!edition && isToday(day)) {
+						const fallback = await fetch(
+							`${env.VITE_SERVER_URL}${summaryPath(topic, lang)}`,
+							{ signal, credentials: "omit" }
+						);
+						if (fallback.ok) {
+							const board = summaryBoard(
+								(await fallback.json()) as DigestJsonData,
+								day
+							);
+							if (board) {
+								return board;
+							}
+						}
+					}
+					if (
+						response.status === 503 &&
+						isTooFewStories(await response.json().catch(() => null))
+					) {
+						throw new TooFewStoriesError();
+					}
 					throw new Error("Daily edition unavailable");
 				}
 				return response.json() as Promise<Board>;
@@ -157,6 +211,21 @@ export const Route = createFileRoute("/{-$locale}/daily/$topic/$day")({
 			const result = await readApiJsonForSsr<Board>(path);
 			if (result.status === 404 || result.status === 400) {
 				throw notFound();
+			}
+			if (
+				!result.data &&
+				!deps.edition &&
+				isToday(params.day) &&
+				result.status !== 404 &&
+				result.status !== 400
+			) {
+				const summary = await readApiJsonForSsr<DigestJsonData>(
+					summaryPath(params.topic, lang),
+					1000
+				);
+				result.data = summary.data
+					? summaryBoard(summary.data, params.day)
+					: null;
 			}
 			if (result.data) {
 				context.queryClient.setQueryData(options.queryKey, result.data);
@@ -220,7 +289,7 @@ function DailyBoard() {
 					</h1>
 					<time dateTime={day}>{data?.dateLabel ?? day}</time>
 				</div>
-				{data && (
+				{data?.images && (
 					<button
 						className="border px-3 py-1"
 						onClick={() => setSharing(true)}
@@ -282,7 +351,7 @@ function DailyBoard() {
 					</ul>
 				</section>
 			)}
-			{sharing && data && (
+			{sharing && data?.images && (
 				<SummaryShareDialog
 					date={day}
 					entries={NO_ENTRIES}

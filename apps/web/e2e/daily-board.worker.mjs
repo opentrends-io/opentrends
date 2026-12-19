@@ -77,6 +77,15 @@ test("a redirect or a missing edition cannot prevent the next request from rende
 				serviceBindings: {
 					API: (request) => {
 						const url = new URL(request.url);
+						if (unavailable && url.pathname.endsWith("/summary")) {
+							return Response.json({
+								entries: [{
+									n: 1,
+									takeaway: "Fallback summary",
+									citations: [{ url: "https://example.com/story", source: "Fixture" }],
+								}],
+							});
+						}
 						if (
 							url.pathname !== "/api/share/daily.json" ||
 							url.searchParams.get("edition") === missingEdition
@@ -134,6 +143,12 @@ test("a redirect or a missing edition cannot prevent the next request from rende
 				assert.equal(failed.status, 200);
 				assert.ok(failed.html.includes('role="status">内容加载失败，请重试。'));
 				assert.match(failed.html, retryButton);
+				const today = await document(worker, "/zh/daily/featured/today");
+				assert.ok(today.location);
+				const fallback = await document(worker, today.location);
+				assert.equal(fallback.status, 200);
+				assert.ok(fallback.html.includes("Fallback summary"));
+				assert.ok(!fallback.html.includes("内容加载失败，请重试。"));
 			} finally {
 				await worker.dispose();
 			}
