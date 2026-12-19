@@ -17,10 +17,8 @@ import {
 } from "./community-hits";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
-	type EventFeedItem,
 	eventFeedRowSelection,
 	isLowValueEventFeedRow,
-	localizeEventFeedItems,
 	readEventTopicIds,
 } from "./event-feed";
 import { readEventPageIndex } from "./event-page-store";
@@ -47,11 +45,14 @@ import {
 	type StoryCandidate,
 	type StoryOutlet,
 	type StoryWindow,
+	storyPresentation,
+	usableStoryDescription,
 } from "./top-stories-rank";
 import {
 	type TranslationLanguage,
 	translateNewsItems,
 } from "./translate-news-items";
+import { resolveEventTranslationItems } from "./translation-prewarm-jobs";
 
 // "What matters today" in one call: the clustered events of the chosen
 // topics, merged where they are plainly one story, ranked by a published
@@ -231,7 +232,9 @@ async function readReports(
 	for (const ids of chunk(eventIds, ID_CHUNK)) {
 		const rows = await db
 			.select({
+				description: sourceItem.description,
 				eventId: trendEventSourceItem.eventId,
+				itemId: sourceItem.itemId,
 				fetchedAt: sourceItem.fetchedAt,
 				isPrimary: trendEventSourceItem.isPrimary,
 				publishedAt: sourceItem.publishedAt,
@@ -251,6 +254,8 @@ async function readReports(
 		for (const row of rows) {
 			const list = reports.get(row.eventId) ?? [];
 			list.push({
+				description: row.description,
+				itemId: row.itemId,
 				isPrimary: row.isPrimary === 1,
 				publishedAt: (row.publishedAt ?? row.fetchedAt).getTime(),
 				sourceId: row.sourceId,
@@ -325,38 +330,50 @@ interface LocalizedText {
 	translated: boolean;
 }
 
-// Cached translations only: localizeEventFeedItems reads the translation
-// store and never schedules or calls a model.
+// Read the translation of the article actually shown. Official articles may
+// belong to a different event than the cluster's lead.
 async function localize(
 	stories: readonly RankedStory[],
 	lang: TranslationLanguage
 ): Promise<LocalizedText[]> {
-	const items: EventFeedItem[] = stories.map((story) => ({
-		eventId: story.lead.eventId,
-		firstSeenAt: story.lead.firstSeenAt.toISOString(),
-		lastSeenAt: story.lead.lastSeenAt.toISOString(),
-		primarySource: story.lead.primaryUrl
-			? {
-					sourceId: story.lead.primarySourceId ?? "",
-					title: "",
-					url: story.lead.primaryUrl,
+	const presentations = stories.map(storyPresentation);
+	const eventItems = presentations.filter((item) =>
+		item.sourceId.startsWith("event:")
+	);
+	const resolved = await resolveEventTranslationItems(
+		eventItems.map((item) => ({
+			id: item.id,
+			sourceId: item.sourceId,
+			title: item.title,
+			description: item.description ?? undefined,
+			fetchedAt: Date.now(),
+			url: "",
+		}))
+	);
+	let eventIndex = 0;
+	const items: NewsItem[] = presentations.map((item) =>
+		item.sourceId.startsWith("event:")
+			? (resolved[eventIndex++] as NewsItem)
+			: {
+					id: item.id,
+					sourceId: item.sourceId,
+					title: item.title,
+					description: item.description ?? undefined,
+					fetchedAt: Date.now(),
+					url: "",
 				}
-			: undefined,
-		score: story.lead.score,
-		sourceCount: story.publisherCount,
-		sources: [],
-		summary: story.lead.summary ?? undefined,
-		title: story.lead.title,
-		topicId: story.topicIds[0] ?? "",
-	}));
-	const { events } = await localizeEventFeedItems(items, lang, "background");
-	return events.map((event, index) => {
-		const story = stories[index];
-		const original = detectLanguage(story?.lead.title ?? "");
-		const translated = Boolean(event.original) || original === lang;
+	);
+	const translatedItems = await translateNewsItems(items, lang);
+	return translatedItems.map((item, index) => {
+		const translated = detectLanguage(item.title) === lang;
 		return {
-			summary: event.summary ?? null,
-			title: event.title,
+			summary:
+				usableStoryDescription(presentations[index]?.description) &&
+				item.description &&
+				detectLanguage(item.description) === lang
+					? (item.description ?? null)
+					: null,
+			title: item.title,
 			translated,
 		};
 	});
@@ -460,7 +477,8 @@ function storyToTop(
 ): TopStory {
 	const { story, related } = entry.thread;
 	const { lang, textFor, textIndex } = context;
-	const originalTitle = story.lead.title;
+	const presentation = storyPresentation(story);
+	const originalTitle = presentation.title;
 	const language = detectLanguage(originalTitle);
 	const requested = textFor(lang, textIndex);
 	const en = textIn(textFor("en", textIndex));
@@ -479,9 +497,7 @@ function storyToTop(
 		score: entry.score,
 		title: requested?.translated ? requested.title : originalTitle,
 		titleLang: requested?.translated ? lang : language,
-		summary: requested?.translated
-			? oneLine(requested.summary)
-			: oneLine(story.lead.summary),
+		summary: requested?.translated ? oneLine(requested.summary) : null,
 		titleEn: en.title,
 		summaryEn: en.summary,
 		titleZh: zh.title,
