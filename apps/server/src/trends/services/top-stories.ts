@@ -330,13 +330,13 @@ interface LocalizedText {
 	translated: boolean;
 }
 
-// Read the translation of the article actually shown. Official articles may
-// belong to a different event than the cluster's lead.
-async function localize(
-	stories: readonly RankedStory[],
+async function readLocalizedPresentations(
+	presentations: ReturnType<typeof storyPresentation>[],
 	lang: TranslationLanguage
 ): Promise<LocalizedText[]> {
-	const presentations = stories.map(storyPresentation);
+	if (!presentations.length) {
+		return [];
+	}
 	const eventItems = presentations.filter((item) =>
 		item.sourceId.startsWith("event:")
 	);
@@ -366,17 +366,53 @@ async function localize(
 	const translatedItems = await translateNewsItems(items, lang);
 	return translatedItems.map((item, index) => {
 		const translated = detectLanguage(item.title) === lang;
-		return {
-			summary:
-				usableStoryDescription(presentations[index]?.description) &&
-				item.description &&
-				detectLanguage(item.description) === lang
-					? (item.description ?? null)
-					: null,
-			title: item.title,
-			translated,
-		};
+		const description =
+			usableStoryDescription(presentations[index]?.description) &&
+			item.description &&
+			detectLanguage(item.description) === lang
+				? item.description
+				: null;
+		return { summary: description, title: item.title, translated };
 	});
+}
+
+// Prefer the linked official article. If its translation is not ready, an
+// already translated lead can keep the story readable while the job finishes.
+async function localize(
+	stories: readonly RankedStory[],
+	lang: TranslationLanguage
+): Promise<LocalizedText[]> {
+	const presentations = stories.map((story) => storyPresentation(story));
+	const primary = await readLocalizedPresentations(presentations, lang);
+	const alternatives = stories.flatMap((story, index) => {
+		if (!story.primary.firstHand || primary[index]?.translated) {
+			return [];
+		}
+		const lead = storyPresentation(story, false);
+		const original = presentations[index];
+		return lead.id === original?.id && lead.sourceId === original.sourceId
+			? []
+			: [{ index, lead }];
+	});
+	const fallback = await readLocalizedPresentations(
+		alternatives.map(({ lead }) => lead),
+		lang
+	);
+	for (const [position, { index }] of alternatives.entries()) {
+		const text = fallback[position];
+		if (text?.translated) {
+			primary[index] = text;
+		}
+	}
+	return primary.map((text, index) => ({
+		...text,
+		// Some official feeds only publish a headline.
+		summary:
+			text.summary ??
+			(stories[index]?.primary.firstHand && text.translated
+				? text.title
+				: null),
+	}));
 }
 
 // Community posts are stored items: their translations are the ones the

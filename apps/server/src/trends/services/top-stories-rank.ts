@@ -123,21 +123,25 @@ export interface StoryReport {
 }
 
 // Keep the headline and description attached to the article we link to.
-export function storyPresentation(story: RankedStory): {
+export function storyPresentation(
+	story: RankedStory,
+	preferOfficial = true
+): {
 	description: string | null;
 	id: string;
 	sourceId: string;
 	title: string;
 } {
-	const official = story.primary.firstHand
-		? story.members
-				.flatMap((member) => member.reports)
-				.find(
-					(report) =>
-						report.sourceId === story.primary.sourceId &&
-						report.url === story.primary.url
-				)
-		: undefined;
+	const official =
+		preferOfficial && story.primary.firstHand
+			? story.members
+					.flatMap((member) => member.reports)
+					.find(
+						(report) =>
+							report.sourceId === story.primary.sourceId &&
+							report.url === story.primary.url
+					)
+			: undefined;
 	// A clustered event may have a different summary from its source item.
 	// Reuse the source's translation when its headline is the displayed one.
 	const source =
