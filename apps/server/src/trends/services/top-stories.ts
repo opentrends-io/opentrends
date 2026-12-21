@@ -17,10 +17,8 @@ import {
 } from "./community-hits";
 import { assertEventEmbeddingConfigured } from "./event-embedding";
 import {
-	type EventFeedItem,
 	eventFeedRowSelection,
 	isLowValueEventFeedRow,
-	localizeEventFeedItems,
 	readEventTopicIds,
 } from "./event-feed";
 import { readEventPageIndex } from "./event-page-store";
@@ -47,11 +45,14 @@ import {
 	type StoryCandidate,
 	type StoryOutlet,
 	type StoryWindow,
+	storyPresentation,
+	usableStoryDescription,
 } from "./top-stories-rank";
 import {
 	type TranslationLanguage,
 	translateNewsItems,
 } from "./translate-news-items";
+import { resolveEventTranslationItems } from "./translation-prewarm-jobs";
 
 // "What matters today" in one call: the clustered events of the chosen
 // topics, merged where they are plainly one story, ranked by a published
@@ -231,7 +232,9 @@ async function readReports(
 	for (const ids of chunk(eventIds, ID_CHUNK)) {
 		const rows = await db
 			.select({
+				description: sourceItem.description,
 				eventId: trendEventSourceItem.eventId,
+				itemId: sourceItem.itemId,
 				fetchedAt: sourceItem.fetchedAt,
 				isPrimary: trendEventSourceItem.isPrimary,
 				publishedAt: sourceItem.publishedAt,
@@ -251,6 +254,8 @@ async function readReports(
 		for (const row of rows) {
 			const list = reports.get(row.eventId) ?? [];
 			list.push({
+				description: row.description,
+				itemId: row.itemId,
 				isPrimary: row.isPrimary === 1,
 				publishedAt: (row.publishedAt ?? row.fetchedAt).getTime(),
 				sourceId: row.sourceId,
@@ -325,41 +330,89 @@ interface LocalizedText {
 	translated: boolean;
 }
 
-// Cached translations only: localizeEventFeedItems reads the translation
-// store and never schedules or calls a model.
+async function readLocalizedPresentations(
+	presentations: ReturnType<typeof storyPresentation>[],
+	lang: TranslationLanguage
+): Promise<LocalizedText[]> {
+	if (!presentations.length) {
+		return [];
+	}
+	const eventItems = presentations.filter((item) =>
+		item.sourceId.startsWith("event:")
+	);
+	const resolved = await resolveEventTranslationItems(
+		eventItems.map((item) => ({
+			id: item.id,
+			sourceId: item.sourceId,
+			title: item.title,
+			description: item.description ?? undefined,
+			fetchedAt: Date.now(),
+			url: "",
+		}))
+	);
+	let eventIndex = 0;
+	const items: NewsItem[] = presentations.map((item) =>
+		item.sourceId.startsWith("event:")
+			? (resolved[eventIndex++] as NewsItem)
+			: {
+					id: item.id,
+					sourceId: item.sourceId,
+					title: item.title,
+					description: item.description ?? undefined,
+					fetchedAt: Date.now(),
+					url: "",
+				}
+	);
+	const translatedItems = await translateNewsItems(items, lang);
+	return translatedItems.map((item, index) => {
+		const translated = detectLanguage(item.title) === lang;
+		const description =
+			usableStoryDescription(presentations[index]?.description) &&
+			item.description &&
+			detectLanguage(item.description) === lang
+				? item.description
+				: null;
+		return { summary: description, title: item.title, translated };
+	});
+}
+
+// Prefer the linked official article. If its translation is not ready, an
+// already translated lead can keep the story readable while the job finishes.
 async function localize(
 	stories: readonly RankedStory[],
 	lang: TranslationLanguage
 ): Promise<LocalizedText[]> {
-	const items: EventFeedItem[] = stories.map((story) => ({
-		eventId: story.lead.eventId,
-		firstSeenAt: story.lead.firstSeenAt.toISOString(),
-		lastSeenAt: story.lead.lastSeenAt.toISOString(),
-		primarySource: story.lead.primaryUrl
-			? {
-					sourceId: story.lead.primarySourceId ?? "",
-					title: "",
-					url: story.lead.primaryUrl,
-				}
-			: undefined,
-		score: story.lead.score,
-		sourceCount: story.publisherCount,
-		sources: [],
-		summary: story.lead.summary ?? undefined,
-		title: story.lead.title,
-		topicId: story.topicIds[0] ?? "",
-	}));
-	const { events } = await localizeEventFeedItems(items, lang, "background");
-	return events.map((event, index) => {
-		const story = stories[index];
-		const original = detectLanguage(story?.lead.title ?? "");
-		const translated = Boolean(event.original) || original === lang;
-		return {
-			summary: event.summary ?? null,
-			title: event.title,
-			translated,
-		};
+	const presentations = stories.map((story) => storyPresentation(story));
+	const primary = await readLocalizedPresentations(presentations, lang);
+	const alternatives = stories.flatMap((story, index) => {
+		if (!story.primary.firstHand || primary[index]?.translated) {
+			return [];
+		}
+		const lead = storyPresentation(story, false);
+		const original = presentations[index];
+		return lead.id === original?.id && lead.sourceId === original.sourceId
+			? []
+			: [{ index, lead }];
 	});
+	const fallback = await readLocalizedPresentations(
+		alternatives.map(({ lead }) => lead),
+		lang
+	);
+	for (const [position, { index }] of alternatives.entries()) {
+		const text = fallback[position];
+		if (text?.translated) {
+			primary[index] = text;
+		}
+	}
+	return primary.map((text, index) => ({
+		...text,
+		// Some official feeds only publish a headline.
+		summary:
+			text.summary ??
+			(stories[index]?.primary.firstHand && text.translated
+				? text.title
+				: null),
+	}));
 }
 
 // Community posts are stored items: their translations are the ones the
@@ -460,7 +513,8 @@ function storyToTop(
 ): TopStory {
 	const { story, related } = entry.thread;
 	const { lang, textFor, textIndex } = context;
-	const originalTitle = story.lead.title;
+	const presentation = storyPresentation(story);
+	const originalTitle = presentation.title;
 	const language = detectLanguage(originalTitle);
 	const requested = textFor(lang, textIndex);
 	const en = textIn(textFor("en", textIndex));
@@ -479,9 +533,7 @@ function storyToTop(
 		score: entry.score,
 		title: requested?.translated ? requested.title : originalTitle,
 		titleLang: requested?.translated ? lang : language,
-		summary: requested?.translated
-			? oneLine(requested.summary)
-			: oneLine(story.lead.summary),
+		summary: requested?.translated ? oneLine(requested.summary) : null,
 		titleEn: en.title,
 		summaryEn: en.summary,
 		titleZh: zh.title,
