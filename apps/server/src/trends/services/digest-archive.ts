@@ -1,5 +1,6 @@
 import { getWorkerBindings } from "../../runtime";
 import { type CacheEnvelope, hotCache } from "../cache/hot-cache";
+import { sanitizeDigestMarkdown } from "./digest-json";
 import type { Citation } from "./get-trends-summary";
 import type { TranslationLanguage } from "./translate-news-items";
 
@@ -73,7 +74,7 @@ export async function readArchivedDigest(
 		archiveKey(topicId, lang, day)
 	);
 	return envelope?.schemaVersion === ARCHIVE_SCHEMA_VERSION
-		? envelope.value
+		? { ...envelope.value, text: sanitizeDigestMarkdown(envelope.value.text) }
 		: null;
 }
 
