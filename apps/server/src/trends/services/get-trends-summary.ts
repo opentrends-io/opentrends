@@ -29,7 +29,7 @@ import {
 	type SourceSpread,
 	sourceSpreadRetryNote,
 } from "./digest-candidates";
-import { enforceDigestCitations } from "./digest-json";
+import { enforceDigestCitations, sanitizeDigestMarkdown } from "./digest-json";
 import { readStoryHints } from "./digest-story-hints";
 import {
 	getFollowedSourcesPage,
@@ -776,6 +776,7 @@ export function buildSystemPrompt(
 		"Rules:",
 		"- The items are not ranked. Read the whole list before choosing: an item near the end is as likely to matter as one at the top.",
 		"- Merge items that report the same story into one entry and cite all of them. A story covered by several sources matters more: `{N outlets}` on a line says how many outlets reported it.",
+		"- Coverage notes in braces are input metadata. Never copy them into the output. Give every entry its own numbered, bold title; never emit a continuation line.",
 		"- Never include the same real-world event twice, even when different headlines emphasize different angles. Before writing, compare all selected entries and remove semantic duplicates.",
 		"- When a company's or lab's own announcement (marked `official`) and press coverage of it are both listed, cite the official item first.",
 		"- Spread the list across outlets: no more than 3 entries whose first citation comes from the same outlet, unless the material truly offers nothing comparable elsewhere.",
@@ -1010,6 +1011,7 @@ async function readHotSummaryCache(
 	}
 	return {
 		...envelope.value,
+		text: sanitizeDigestMarkdown(envelope.value.text),
 		generatedAt: envelope.value.generatedAt ?? envelope.createdAt,
 	};
 }
@@ -1111,7 +1113,7 @@ function cachedSummaryToEntry(
 		generatedAt: cached.createdAt,
 		prompt: cached.prompt,
 		staleUntil: cached.createdAt + SUMMARY_WINDOW_PROFILES[window].staleMs,
-		text: cached.text,
+		text: sanitizeDigestMarkdown(cached.text),
 	};
 }
 

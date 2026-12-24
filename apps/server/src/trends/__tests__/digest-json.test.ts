@@ -3,7 +3,35 @@ import { describe, expect, test } from "bun:test";
 import {
 	enforceDigestCitations,
 	parseDigestEntries,
+	sanitizeDigestMarkdown,
 } from "../services/digest-json";
+
+test("removes prompt coverage metadata and orphan lines from stored and generated digests", () => {
+	const text = [
+		"1. **第一条** — 说明 {7 outlets} [1]",
+		"— 无标题的残行 [60]",
+		"2. **第二条** — 说明 {6 outlets; also [3]} [2]",
+		"3. — 缺少标题 [3]",
+		"4. **第三条** — 说明 [3]",
+	].join("\n");
+	const expected =
+		"1. **第一条** — 说明 [1]\n2. **第二条** — 说明 [2]\n3. **第三条** — 说明 [3]";
+	expect(sanitizeDigestMarkdown(text)).toBe(expected);
+	expect(
+		parseDigestEntries(text, [
+			{ n: 1, url: "a" },
+			{ n: 2, url: "b" },
+			{ n: 3, url: "c" },
+		])
+	).toHaveLength(3);
+	const citations = [
+		{ n: 1, url: "a" },
+		{ n: 2, url: "b" },
+		{ n: 3, url: "c" },
+	];
+	expect(enforceDigestCitations(text, citations)).toBeNull();
+	expect(enforceDigestCitations(expected, citations)?.text).toBe(expected);
+});
 
 describe("parseDigestEntries", () => {
 	test("turns the Markdown list into entries with resolved citations", () => {

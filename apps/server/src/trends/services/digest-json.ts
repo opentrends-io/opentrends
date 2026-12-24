@@ -22,6 +22,36 @@ const HAS_CITATION_RE = /\[\d+\]/;
 const BOLD_LEAD_RE = /^\*\*(.+?)\*\*\s*(?:[—–-]+\s*)?(.*)$/;
 const BOLD_MARK_RE = /\*\*/g;
 const TRAILING_PERIOD_RE = /[\s.。]+$/;
+const COVERAGE_NOTE_RE =
+	/[ \t]*\{\s*(?:\d+|N)\s+outlets(?:\s*;\s*also\b[^}\n]*)?\s*\}/gi;
+const LEADING_DASH_RE = /^[—–-]/;
+
+function hasDigestTitle(body: string): boolean {
+	const trimmed = body.trim();
+	return Boolean(
+		trimmed &&
+			!LEADING_DASH_RE.test(trimmed) &&
+			(!trimmed.startsWith("**") || BOLD_LEAD_RE.test(trimmed))
+	);
+}
+
+// The model sometimes echoes the coverage notes from its input or emits a
+// continuation without a title. Keep the public Markdown and entries aligned,
+// including for previously stored digests.
+export function sanitizeDigestMarkdown(markdown: string): string {
+	const lines = markdown.replace(COVERAGE_NOTE_RE, "").split("\n");
+	if (!lines.some((line) => ENTRY_RE.test(line))) {
+		return lines.join("\n");
+	}
+	const entries: string[] = [];
+	for (const line of lines) {
+		const body = ENTRY_RE.exec(line)?.[2];
+		if (body && hasDigestTitle(body)) {
+			entries.push(`${entries.length + 1}. ${body.trimEnd()}`);
+		}
+	}
+	return entries.join("\n");
+}
 
 export function parseDigestEntries(
 	markdown: string,
@@ -29,7 +59,7 @@ export function parseDigestEntries(
 ): DigestJsonEntry[] {
 	const byNumber = new Map(citations.map((citation) => [citation.n, citation]));
 	const entries: DigestJsonEntry[] = [];
-	for (const line of markdown.split("\n")) {
+	for (const line of sanitizeDigestMarkdown(markdown).split("\n")) {
 		const match = ENTRY_RE.exec(line);
 		if (!match?.[2]) {
 			continue;
@@ -76,17 +106,23 @@ export function enforceDigestCitations(
 	corroborates?: (lead: number, extra: number) => boolean
 ): CitationCheck | null {
 	if (citations.length === 0) {
-		return { dropped: 0, text: markdown };
+		return { dropped: 0, text: sanitizeDigestMarkdown(markdown) };
 	}
 	const known = new Set(citations.map((citation) => citation.n));
 	const lines: string[] = [];
 	let kept = 0;
 	let dropped = 0;
-	for (const line of markdown.split("\n")) {
+	for (const line of markdown.replace(COVERAGE_NOTE_RE, "").split("\n")) {
 		const match = ENTRY_RE.exec(line);
 		if (!match?.[2]) {
-			lines.push(line);
+			// A continuation may be a titleless entry. Retry the generation.
+			if (line.trim()) {
+				return null;
+			}
 			continue;
+		}
+		if (!hasDigestTitle(match[2])) {
+			return null;
 		}
 		let primary: number | undefined;
 		const body = match[2].replace(CITATION_RE, (tag, raw: string) => {
