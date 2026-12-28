@@ -38,6 +38,7 @@ import {
 } from "./get-trends-page";
 import { llmProviderOptions } from "./llm";
 import { isSiliconFlow, trackSiliconFlowModel } from "./llm-usage";
+import { titleTokens } from "./top-stories-rank";
 import type { TranslationLanguage } from "./translate-news-items";
 
 // Clients that still read citations from the response header only get this
@@ -137,6 +138,7 @@ const CACHED_CHUNK_SIZE = 128;
 const CACHED_CHUNK_DELAY_MS = 4;
 const PROMOTIONAL_TITLE_RE =
 	/\b(?:tickets?|sale|save \$|discount|coupon|sponsored|giveaway|hiring|jobs?)\b|门票|优惠|折扣|促销|招聘|报名|早鸟|抽奖/i;
+const REPOSITORY_SLUG_RE = /^[\w.-]+\s*\/\s*[\w.-]+$/;
 const HIGH_SIGNAL_TITLE_RE =
 	/\b(?:release|launch|open.?source|security|vulnerab|breach|regulat|funding|acqui|research|study|benchmark|model|chip|robot|clinical|approval)\b|发布|开源|安全|漏洞|泄露|监管|法规|融资|收购|研究|模型|芯片|机器人|临床|获批|突破/i;
 
@@ -810,6 +812,13 @@ function fallbackCandidates(cited: CitedItem[]): CitedItem[] {
 	const normalized: CitedItem[] = [];
 	const seenUrls = new Set<string>();
 	for (const entry of cited) {
+		// A repository slug and its README tagline do not establish a news event.
+		if (
+			entry.item.sourceId.startsWith("github-trending") &&
+			REPOSITORY_SLUG_RE.test(entry.item.title.trim())
+		) {
+			continue;
+		}
 		if (seenUrls.has(entry.item.url)) {
 			continue;
 		}
@@ -819,7 +828,42 @@ function fallbackCandidates(cited: CitedItem[]): CitedItem[] {
 	const withoutPromotions = normalized.filter(
 		(entry) => !PROMOTIONAL_TITLE_RE.test(entry.item.title)
 	);
-	return withoutPromotions.length > 0 ? withoutPromotions : normalized;
+	return withoutPromotions;
+}
+
+function sameFallbackStory(a: CitedItem, b: CitedItem): boolean {
+	if (a === b) {
+		return true;
+	}
+	if (a.story && b.story && a.story.lead === b.story.lead) {
+		return true;
+	}
+	// Compare the original and translated titles when available. Require
+	// several shared terms so a company name alone cannot merge two stories.
+	const titles = (entry: CitedItem) => [
+		entry.item.title,
+		entry.item.original?.title ?? entry.item.title,
+	];
+	return titles(a).some((left) =>
+		titles(b).some((right) => {
+			const x = titleTokens(left);
+			const y = titleTokens(right);
+			let shared = 0;
+			for (const token of x) {
+				if (y.has(token)) {
+					shared += 1;
+				}
+			}
+			return shared >= 4 && shared / Math.min(x.size, y.size) >= 0.2;
+		})
+	);
+}
+
+function repeatsSelectedStory(
+	selected: readonly CitedItem[],
+	candidate: CitedItem
+): boolean {
+	return selected.some((entry) => sameFallbackStory(entry, candidate));
 }
 
 function scoreFallbackCandidates(
@@ -849,14 +893,13 @@ function scoreFallbackCandidates(
 function selectCrossTopicFallbackItems(cited: CitedItem[]): CitedItem[] {
 	const scored = scoreFallbackCandidates(fallbackCandidates(cited));
 	const selected: CitedItem[] = [];
-	const selectedEntries = new Set<CitedItem>();
 	const topicCounts = new Map<string, number>();
 	const sourceCounts = new Map<string, number>();
 	while (selected.length < Math.min(10, scored.length)) {
 		let bestIndex = -1;
 		let bestScore = Number.NEGATIVE_INFINITY;
 		for (const [index, candidate] of scored.entries()) {
-			if (selectedEntries.has(candidate.entry)) {
+			if (repeatsSelectedStory(selected, candidate.entry)) {
 				continue;
 			}
 			const topicId = topicForSource(candidate.entry.item.sourceId) ?? "other";
@@ -879,7 +922,6 @@ function selectCrossTopicFallbackItems(cited: CitedItem[]): CitedItem[] {
 			break;
 		}
 		selected.push(best);
-		selectedEntries.add(best);
 		const topicId = topicForSource(best.item.sourceId) ?? "other";
 		topicCounts.set(topicId, (topicCounts.get(topicId) ?? 0) + 1);
 		sourceCounts.set(best.source, (sourceCounts.get(best.source) ?? 0) + 1);

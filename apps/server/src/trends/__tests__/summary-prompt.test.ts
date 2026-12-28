@@ -18,6 +18,40 @@ const topic: TopicPreset = {
 };
 
 describe("trends summary prompt", () => {
+	test("fallback groups repeated headlines and excludes bare repository promotions", async () => {
+		setServerEnv();
+		const { buildCrossTopicFallbackSummary } = await import(
+			"../services/get-trends-summary"
+		);
+		const titles = [
+			"特朗普拒绝签署AI芯片出口法案，称会严重损害美中关系",
+			"特朗普警告新的芯片出口限制可能促使中国入侵台湾，引发第三次世界大战",
+			"特朗普警告共和党人，芯片出口法案将使对台湾的攻击不可避免",
+			"独家：特朗普警告芯片法案可能引发第三次世界大战",
+			"日本1966年出生人数骤降的原因",
+			"Thysrael / Horizon",
+		];
+		const cited = titles.map((title, index) => ({
+			n: index + 1,
+			source: index === 5 ? "GitHub Trending" : `Outlet ${index}`,
+			item: {
+				description:
+					index === 5
+						? "你的专属AI驱动新闻雷达。每日生成中英文简报。"
+						: undefined,
+				fetchedAt: Date.now(),
+				id: String(index),
+				sourceId: index === 5 ? "github-trending" : `source-${index}`,
+				title,
+				url: `https://example.com/${index}`,
+			},
+		}));
+		const text = buildCrossTopicFallbackSummary(cited, "zh");
+		expect(text.split("\n")).toHaveLength(2);
+		expect(text).not.toContain("Thysrael / Horizon");
+		expect(text.match(/特朗普/g)).toHaveLength(1);
+	});
+
 	test("includes source item dates so summaries can prioritize recent updates", async () => {
 		setServerEnv();
 		const { buildPrompt } = await import("../services/get-trends-summary");
