@@ -20,6 +20,11 @@ import type {
 	TopicPreset,
 	TrendsPageData,
 } from "../types";
+import {
+	alignCachedDigest,
+	alignDigest,
+	DigestLineBuffer,
+} from "./digest-alignment";
 import { archiveDigest, readArchivedDigest, utcDay } from "./digest-archive";
 import {
 	arrangeCitedItems,
@@ -777,6 +782,7 @@ export function buildSystemPrompt(
 		"- The items are not ranked. Read the whole list before choosing: an item near the end is as likely to matter as one at the top.",
 		"- Merge items that report the same story into one entry and cite all of them. A story covered by several sources matters more: `{N outlets}` on a line says how many outlets reported it.",
 		"- Never include the same real-world event twice, even when different headlines emphasize different angles. Before writing, compare all selected entries and remove semantic duplicates.",
+		"- Each takeaway and its explanation must describe the same event as the cited article. Repeat the key entity or subject in the explanation. Copy company and product names exactly from the source.",
 		"- When a company's or lab's own announcement (marked `official`) and press coverage of it are both listed, cite the official item first.",
 		"- Spread the list across outlets: no more than 3 entries whose first citation comes from the same outlet, unless the material truly offers nothing comparable elsewhere.",
 		...scopeRules,
@@ -1057,6 +1063,7 @@ export async function hasFreshHotSummaryCache(
 	}
 	return (
 		Boolean(envelope.value.text.trim()) &&
+		alignCachedDigest(envelope.value.text, envelope.value.citations) !== null &&
 		hasCurrentSummaryPromptVersion(envelope.value.prompt, topicId)
 	);
 }
@@ -1115,7 +1122,7 @@ function cachedSummaryToEntry(
 	};
 }
 
-async function readAnyCachedSummary(
+async function readUncheckedCachedSummary(
 	topicId: string,
 	lang: TranslationLanguage,
 	window: SummaryWindow,
@@ -1152,6 +1159,25 @@ async function readAnyCachedSummary(
 	return null;
 }
 
+async function readAnyCachedSummary(
+	topicId: string,
+	lang: TranslationLanguage,
+	window: SummaryWindow,
+	readTimeoutMs = SUMMARY_CACHE_READ_TIMEOUT_MS
+): Promise<CachedSummaryEntry | null> {
+	const entry = await readUncheckedCachedSummary(
+		topicId,
+		lang,
+		window,
+		readTimeoutMs
+	);
+	if (!entry) {
+		return null;
+	}
+	const text = alignCachedDigest(entry.text, entry.citations);
+	return text === null ? null : { ...entry, text };
+}
+
 // Generates and caches a digest. One retry in all, shared by the language
 // check and the source-spread check, so a digest costs at most two model
 // calls. Returns whether a digest was cached.
@@ -1186,7 +1212,9 @@ async function generateWithRetry(
 		if (written?.prompt === prompt && !written.degraded) {
 			return true;
 		}
-		retryNote = narrow ? sourceSpreadRetryNote(narrow) : undefined;
+		retryNote = narrow
+			? sourceSpreadRetryNote(narrow)
+			: "Check that each takeaway and its explanation describe the same event as its cited source. Copy company names exactly from the source.";
 	}
 	return false;
 }
@@ -1216,7 +1244,7 @@ async function refreshSummaryCache(
 		window,
 		SUMMARY_BACKGROUND_CACHE_TIMEOUT_MS
 	);
-	if (cachedEntry && cachedEntry.prompt === prompt) {
+	if (cachedEntry && !cachedEntry.degraded && cachedEntry.prompt === prompt) {
 		if (!(await writeHotSummaryCache(cacheTopicId, lang, cachedEntry))) {
 			throw new SummaryCacheWriteError();
 		}
@@ -1488,6 +1516,14 @@ async function cacheGeneratedSummary(
 		);
 		return;
 	}
+	const aligned = alignDigest(checked.text, params.cited);
+	if (!aligned) {
+		console.warn(
+			`[trends-summary] discarded ${params.cacheTopicId} digest with mismatched takeaway and explanation`
+		);
+		return;
+	}
+	checked.text = aligned;
 	if (checked.dropped > 0) {
 		console.warn(
 			`[trends-summary] dropped ${checked.dropped} uncited line(s) from ${params.cacheTopicId}:${params.lang}`
@@ -1523,6 +1559,7 @@ async function* streamGeneratedSummary(
 		includeUsage: isSiliconFlow(env.LLM_BASE_URL),
 	});
 	const chunks: string[] = [];
+	const buffer = new DigestLineBuffer(params.cited);
 	let iterator: AsyncIterator<string> | undefined;
 	try {
 		// streamText reports provider failures through onError and then simply
@@ -1556,11 +1593,17 @@ async function* streamGeneratedSummary(
 			}
 			chunks.push(chunk);
 			timeoutMs = SUMMARY_IDLE_CHUNK_TIMEOUT_MS;
-			yield chunk;
+			for (const line of buffer.push(chunk)) {
+				yield line;
+			}
 		}
 		const text = chunks.join("").trim();
 		if (!text) {
 			throw providerError ?? new Error("The model returned an empty summary.");
+		}
+		const finalLine = buffer.finish();
+		if (finalLine) {
+			yield finalLine;
 		}
 		await cacheGeneratedSummary(params, text);
 	} catch (error) {
@@ -1576,7 +1619,7 @@ async function* streamGeneratedSummary(
 		if (error instanceof SummaryCacheWriteError) {
 			throw error;
 		}
-		if (chunks.length === 0) {
+		if (!buffer.emitted) {
 			yield buildFallbackSummary(params.topic, params.cited, params.lang);
 		}
 	}
