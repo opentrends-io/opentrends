@@ -15,9 +15,11 @@ import {
 	rankStoryGroups,
 	STORY_RANKING_FORMULA,
 	type StoryCandidate,
+	storyPresentation,
 	titleNames,
 	titleSimilarity,
 } from "../services/top-stories-rank";
+import { translationHash } from "../services/translation-identity";
 import fixture from "./fixtures/events-2026-12-05.json";
 import { SqliteD1 } from "./support/d1-sqlite";
 
@@ -429,6 +431,41 @@ describe("merging", () => {
 });
 
 describe("one-line summaries", () => {
+	it("rejects navigation placeholders in both languages", () => {
+		expect(oneLine("点击查看原文 >")).toBeNull();
+		expect(oneLine("Click to view original article >")).toBeNull();
+		expect(oneLine("查看原文后，研究人员发现了新方法。")).toBe(
+			"查看原文后，研究人员发现了新方法。"
+		);
+	});
+
+	it("uses the official article text and translation identity for its link", () => {
+		const input = candidate("launch", "中文媒体的夸张标题", [
+			["techcrunch", 2, "https://techcrunch.com/launch"],
+			["openai-news", 3, "https://openai.com/index/launch"],
+		]);
+		const official = input.reports[1];
+		if (!official) {
+			throw new Error("missing official report");
+		}
+		Object.assign(official, {
+			itemId: "official-item",
+			title: "A model launch",
+			description: "The lab released a model.",
+		});
+		input.summary = "点击查看原文 >";
+		const [story] = rank([input]);
+		if (!story) {
+			throw new Error("missing story");
+		}
+		expect(storyPresentation(story)).toEqual({
+			id: "official-item",
+			sourceId: "openai-news",
+			title: "A model launch",
+			description: "The lab released a model.",
+		});
+	});
+
 	it("keeps the first sentence, flattened and bounded", () => {
 		expect(
 			oneLine(
@@ -618,9 +655,13 @@ function loadFixture(d1: SqliteD1) {
 	}
 }
 
-function withDatabase<T>(run: () => Promise<T>): Promise<T> {
+function withDatabase<T>(
+	run: () => Promise<T>,
+	setup?: (d1: SqliteD1) => void
+): Promise<T> {
 	const d1 = new SqliteD1();
 	loadFixture(d1);
+	setup?.(d1);
 	return runWithServerEnv(
 		{
 			BETTER_AUTH_SECRET: "test".repeat(8),
@@ -634,6 +675,193 @@ function withDatabase<T>(run: () => Promise<T>): Promise<T> {
 }
 
 describe("getTopStories against the stored events", () => {
+	it("uses a translated lead while the official translation is unavailable", async () => {
+		const event = events.find((entry) => entry.topicIds.includes("ai"));
+		if (!event) {
+			throw new Error("missing AI fixture");
+		}
+		const primary = event.reports.find((report) => report.isPrimary);
+		if (!primary) {
+			throw new Error("missing primary report");
+		}
+		const itemId = `${event.eventId}:${primary.url}`;
+		const result = await withDatabase(
+			() =>
+				getTopStories({
+					lang: "zh",
+					now: NOW,
+					topics: ["ai"],
+					firstHand: true,
+				}),
+			(d1) => {
+				d1.database
+					.query(
+						"INSERT INTO source_item (source_id,item_id,generation,url,title,rank,published_at,fetched_at,last_seen_at,content_hash) VALUES ('openai-news','official',1,'https://openai.com/index/test',?,1,?,?,?,'h')"
+					)
+					.run(
+						event.title,
+						Math.floor(NOW / 1000),
+						Math.floor(NOW / 1000),
+						Math.floor(NOW / 1000)
+					);
+				d1.database
+					.query(
+						"INSERT INTO trend_event_source_item (event_id,source_id,item_id,is_primary,merge_confidence,created_at) VALUES (?,'openai-news','official',0,100,0)"
+					)
+					.run(event.eventId);
+				d1.database
+					.query(
+						"INSERT INTO source_item_translation (source_id,item_id,lang,text_hash,title,model,created_at,updated_at) VALUES (?,?,'zh',?,?,'test',0,0)"
+					)
+					.run(
+						primary.sourceId,
+						itemId,
+						translationHash({ title: primary.title }),
+						"已译的媒体标题"
+					);
+			}
+		);
+		expect(result.stories[0]).toMatchObject({
+			titleZh: "已译的媒体标题",
+			primarySource: { firstHand: true },
+		});
+	});
+
+	it("keeps a factual localized line for official feeds without descriptions", async () => {
+		const event = events.find((entry) => entry.topicIds.includes("ai"));
+		if (!event) {
+			throw new Error("missing AI fixture");
+		}
+		const title = event.title;
+		const result = await withDatabase(
+			() =>
+				getTopStories({
+					lang: "zh",
+					now: NOW,
+					topics: ["ai"],
+					firstHand: true,
+				}),
+			(d1) => {
+				d1.database
+					.query(
+						"INSERT INTO source_item (source_id,item_id,generation,url,title,rank,published_at,fetched_at,last_seen_at,content_hash) VALUES ('stackoverflow-blog','official',1,'https://stackoverflow.blog/test',?,1,?,?,?,'h')"
+					)
+					.run(
+						title,
+						Math.floor(NOW / 1000),
+						Math.floor(NOW / 1000),
+						Math.floor(NOW / 1000)
+					);
+				d1.database
+					.query(
+						"INSERT INTO trend_event_source_item (event_id,source_id,item_id,is_primary,merge_confidence,created_at) VALUES (?,'stackoverflow-blog','official',0,100,0)"
+					)
+					.run(event.eventId);
+				d1.database
+					.query(
+						"INSERT INTO source_item_translation (source_id,item_id,lang,text_hash,title,model,created_at,updated_at) VALUES ('stackoverflow-blog','official','zh',?,?,'test',0,0)"
+					)
+					.run(translationHash({ title }), "开发者工具更新");
+			}
+		);
+		expect(result.stories[0]).toMatchObject({
+			titleZh: "开发者工具更新",
+			summaryZh: "开发者工具更新",
+			summary: "开发者工具更新",
+		});
+	});
+
+	it("reuses a source translation when the event summary differs", async () => {
+		const event = events.find((entry) => entry.topicIds.includes("ai"));
+		if (!event) {
+			throw new Error("missing AI fixture");
+		}
+		const primary = event.reports.find((report) => report.isPrimary);
+		if (!primary) {
+			throw new Error("missing primary report");
+		}
+		const itemId = `${event.eventId}:${primary.url}`;
+		const description = "The source provides the original description.";
+		const result = await withDatabase(
+			() => getTopStories({ lang: "zh", now: NOW, topics: ["ai"], limit: 50 }),
+			(d1) => {
+				d1.database
+					.query(
+						"UPDATE source_item SET description=? WHERE source_id=? AND item_id=?"
+					)
+					.run(description, primary.sourceId, itemId);
+				d1.database
+					.query(
+						"INSERT INTO source_item_translation (source_id,item_id,lang,text_hash,title,description,model,created_at,updated_at) VALUES (?,?,'zh',?,?,?,'test',0,0)"
+					)
+					.run(
+						primary.sourceId,
+						itemId,
+						translationHash({ title: primary.title, description }),
+						"已缓存的中文标题",
+						"原文的中文摘要。"
+					);
+			}
+		);
+		expect(
+			result.stories.find((story) => story.id === event.eventId)
+		).toMatchObject({
+			titleZh: "已缓存的中文标题",
+			summaryZh: "原文的中文摘要。",
+		});
+	});
+
+	it("uses the cached official translation instead of the media headline", async () => {
+		const event = events.find((entry) => entry.topicIds.includes("ai"));
+		if (!event) {
+			throw new Error("missing AI fixture");
+		}
+		const title = event.title;
+		const description = "The lab released a new model.";
+		const result = await withDatabase(
+			() =>
+				getTopStories({
+					lang: "zh",
+					now: NOW,
+					topics: ["ai"],
+					firstHand: true,
+				}),
+			(d1) => {
+				d1.database
+					.query(
+						"INSERT INTO source_item (source_id,item_id,generation,url,title,description,rank,published_at,fetched_at,last_seen_at,content_hash) VALUES ('openai-news','official',1,'https://openai.com/index/test',?,?,1,?,?,?,'h')"
+					)
+					.run(
+						title,
+						description,
+						Math.floor(NOW / 1000),
+						Math.floor(NOW / 1000),
+						Math.floor(NOW / 1000)
+					);
+				d1.database
+					.query(
+						"INSERT INTO trend_event_source_item (event_id,source_id,item_id,is_primary,merge_confidence,created_at) VALUES (?,'openai-news','official',0,100,0)"
+					)
+					.run(event.eventId);
+				d1.database
+					.query(
+						"INSERT INTO source_item_translation (source_id,item_id,lang,text_hash,title,description,model,created_at,updated_at) VALUES ('openai-news','official','zh',?,?,?,'test',0,0)"
+					)
+					.run(
+						translationHash({ title, description }),
+						"实验室发布新模型",
+						"实验室推出了一款新模型。"
+					);
+			}
+		);
+		expect(result.stories[0]).toMatchObject({
+			title: "实验室发布新模型",
+			titleZh: "实验室发布新模型",
+			summaryZh: "实验室推出了一款新模型。",
+			primarySource: { firstHand: true, url: "https://openai.com/index/test" },
+		});
+	});
+
 	it("returns a small, ranked, de-duplicated page across topics", async () => {
 		const result = await withDatabase(() =>
 			getTopStories({ lang: "en", now: NOW, topics: ["ai", "programming"] })

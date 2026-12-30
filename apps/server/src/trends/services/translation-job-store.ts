@@ -271,8 +271,9 @@ export async function failTranslationAttempt(
 		database
 			.prepare(`UPDATE translation_job SET state=CASE WHEN ?=0 AND attempts>=3 THEN 'failed' ELSE 'retry_wait' END,
  attempts=CASE WHEN ?=1 THEN max(attempts-1,0) ELSE attempts END,
- error_code=?,next_attempt_at=?,lease_until=0,updated_at=? WHERE lease_owner=? AND state='running'`)
+ error_code=CASE WHEN error_code='output_recovery' THEN CASE WHEN ?=0 AND attempts>=3 THEN 'output_final' ELSE 'output_recovery' END ELSE ? END,next_attempt_at=?,lease_until=0,updated_at=? WHERE lease_owner=? AND state='running'`)
 			.bind(
+				refused,
 				refused,
 				refused,
 				reason,
@@ -324,6 +325,12 @@ export async function expireTranslationLeases(
 			.prepare(`UPDATE translation_job SET state='retry_wait',attempts=0,next_attempt_at=?,updated_at=? WHERE id IN (
  SELECT id FROM translation_job WHERE state='failed' AND error_code='rate_limit' AND ${CURRENT} LIMIT ?)`)
 			.bind(now, now, REVIVED_PER_SWEEP),
+		// Give malformed output one delayed recovery cycle. A final failure
+		// remains terminal, so unchanged items cannot retry indefinitely.
+		database
+			.prepare(`UPDATE translation_job SET state='retry_wait',attempts=0,error_code='output_recovery',next_attempt_at=?,updated_at=? WHERE id IN (
+ SELECT id FROM translation_job WHERE state='failed' AND error_code='output' AND updated_at<=? AND ${CURRENT} LIMIT ?)`)
+			.bind(now, now, now - 86_400_000, REVIVED_PER_SWEEP),
 	]);
 }
 

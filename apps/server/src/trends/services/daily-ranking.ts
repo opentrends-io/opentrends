@@ -91,7 +91,7 @@ export async function getBriefingStories(
 	const list = options.audience
 		? `audience-${options.audience}`
 		: options.topics?.[0];
-	const key = `briefing:ranking:v1:${list}:${bucket}`;
+	const key = `briefing:ranking:v2:${list}:${bucket}`;
 	const kv = getWorkerBindings()?.HOT_CACHE;
 	const cached = await kv
 		?.get<TopStoriesResponse>(key, "json")
@@ -101,8 +101,15 @@ export async function getBriefingStories(
 	}
 	const ranking = await getTopStories({ ...options, now, lang: "en" });
 	if (ranking.stories.length) {
+		// A missing translation can arrive after this ranking was cached.
+		// Re-read the translation store soon while keeping the same ranking bucket.
+		const incomplete = ranking.stories.some(
+			(story) => !(story.titleZh && story.titleEn)
+		);
 		await kv
-			?.put(key, JSON.stringify(ranking), { expirationTtl: 3600 })
+			?.put(key, JSON.stringify(ranking), {
+				expirationTtl: incomplete ? 60 : 3600,
+			})
 			.catch(() => undefined);
 	}
 	return inLanguage(ranking, options.lang);

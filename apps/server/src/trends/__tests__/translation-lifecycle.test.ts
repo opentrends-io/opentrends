@@ -3,6 +3,7 @@ import type { TranslationSubject } from "../services/translation-identity";
 import {
 	claimTranslationBatch,
 	completeTranslationJob,
+	expireTranslationLeases,
 	failTranslationAttempt,
 	registerTranslationJobs,
 	selectTranslationBatch,
@@ -114,6 +115,47 @@ test("failure budget survives redelivery and stops the fourth paid attempt", asy
 			database.all<{ state: string }>("SELECT state FROM translation_job")[0]
 				?.state
 		).toBe("failed");
+	} finally {
+		database.close();
+	}
+});
+
+test("failed output gets one delayed recovery cycle and never revives again", async () => {
+	const database = fixture();
+	const binding = database.binding();
+	try {
+		await registerTranslationJobs(binding, [subject], NOW);
+		for (let i = 0; i < 3; i++) {
+			const now = NOW + i * 600_000;
+			const batch = await claimTranslationBatch(binding, "zh", limits, now);
+			if (!batch) {
+				throw new Error("missing claim");
+			}
+			await failTranslationAttempt(binding, batch.id, "output", now);
+		}
+		await expireTranslationLeases(binding, NOW + 3_600_000);
+		expect(
+			await claimTranslationBatch(binding, "zh", limits, NOW + 3_600_000)
+		).toBeNull();
+		const recovery = NOW + 86_400_000 + 2_000_000;
+		await expireTranslationLeases(binding, recovery);
+		for (let i = 0; i < 3; i++) {
+			const now = recovery + i * 600_000;
+			const batch = await claimTranslationBatch(binding, "zh", limits, now);
+			if (!batch) {
+				throw new Error("missing recovery claim");
+			}
+			await failTranslationAttempt(binding, batch.id, "output", now);
+		}
+		await expireTranslationLeases(binding, recovery + 86_400_000);
+		expect(
+			database.all<{ state: string; error_code: string }>(
+				"SELECT state,error_code FROM translation_job"
+			)[0]
+		).toEqual({ state: "failed", error_code: "output_final" });
+		expect(
+			await claimTranslationBatch(binding, "zh", limits, recovery + 86_400_000)
+		).toBeNull();
 	} finally {
 		database.close();
 	}
