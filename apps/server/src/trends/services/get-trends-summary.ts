@@ -139,6 +139,13 @@ const CACHED_CHUNK_DELAY_MS = 4;
 const PROMOTIONAL_TITLE_RE =
 	/\b(?:tickets?|sale|save \$|discount|coupon|sponsored|giveaway|hiring|jobs?)\b|门票|优惠|折扣|促销|招聘|报名|早鸟|抽奖/i;
 const REPOSITORY_SLUG_RE = /^[\w.-]+\s*\/\s*[\w.-]+$/;
+const FALLBACK_BOILERPLATE_RE =
+	/(?:\barxiv\s*:|\babstract\s*:|\bcomments?\s*:|发布类型\s*[:：]|^评论$|^comments?$|首次发表于)/i;
+const FALLBACK_SENTENCE_END_RE = /[。！？]|[.!?](?=\s|$)/g;
+const FALLBACK_FRAGMENT_RE =
+	/(?:…|\.\.\.|[:：]|\b(?:from|to|the|a|and|of))\s*$/i;
+const ROUTINE_PATCH_RE =
+	/(?:\b\d+\.\d+\.\d+\b.*(?:修复|补丁|bug fixes|fixes)|(?:修复|补丁|bug fixes|fixes).*\b\d+\.\d+\.\d+\b)/i;
 const HIGH_SIGNAL_TITLE_RE =
 	/\b(?:release|launch|open.?source|security|vulnerab|breach|regulat|funding|acqui|research|study|benchmark|model|chip|robot|clinical|approval)\b|发布|开源|安全|漏洞|泄露|监管|法规|融资|收购|研究|模型|芯片|机器人|临床|获批|突破/i;
 
@@ -794,11 +801,14 @@ export function buildCrossTopicFallbackSummary(
 	cited: CitedItem[],
 	lang: TranslationLanguage
 ): string {
-	const selected = selectCrossTopicFallbackItems(cited);
+	const selected = selectCrossTopicFallbackItems(
+		cited.filter(({ item }) => isWrittenInTargetLanguage(item.title, lang))
+	);
 	return selected
 		.map(({ item, n }, index) => {
 			const title = item.title.replace(/\s+/g, " ").replaceAll("**", "").trim();
-			return `${index + 1}. **${title}** — ${fallbackEditorialReason(item, lang)} [${n}]`;
+			const reason = fallbackEditorialReason(item, lang);
+			return `${index + 1}. **${title}**${reason ? ` — ${reason}` : ""} [${n}]`;
 		})
 		.join("\n");
 }
@@ -817,6 +827,9 @@ function fallbackCandidates(cited: CitedItem[]): CitedItem[] {
 			entry.item.sourceId.startsWith("github-trending") &&
 			REPOSITORY_SLUG_RE.test(entry.item.title.trim())
 		) {
+			continue;
+		}
+		if (ROUTINE_PATCH_RE.test(entry.item.title)) {
 			continue;
 		}
 		if (seenUrls.has(entry.item.url)) {
@@ -932,7 +945,7 @@ function selectCrossTopicFallbackItems(cited: CitedItem[]): CitedItem[] {
 function fallbackEditorialReason(
 	item: NewsItem,
 	lang: TranslationLanguage
-): string {
+): string | undefined {
 	const description = item.description
 		?.replace(/<[^>]+>/g, " ")
 		.replace(/\s+/g, " ")
@@ -940,21 +953,26 @@ function fallbackEditorialReason(
 	if (
 		description &&
 		!isDescriptionRedundant(item.title, description) &&
+		!FALLBACK_BOILERPLATE_RE.test(description) &&
 		isWrittenInTargetLanguage(description, lang)
 	) {
 		const limit = lang === "zh" || lang === "zh-Hant" ? 44 : 120;
 		const characters = Array.from(description);
-		return characters.length > limit
-			? `${characters.slice(0, limit).join("")}…`
-			: description;
+		const start = characters.slice(0, limit).join("");
+		const endings = [...start.matchAll(FALLBACK_SENTENCE_END_RE)];
+		const end = endings.at(-1)?.index;
+		if (end !== undefined && end >= 10) {
+			return start.slice(0, end + 1);
+		}
+		if (
+			characters.length <= limit &&
+			characters.length >= 12 &&
+			!FALLBACK_FRAGMENT_RE.test(description)
+		) {
+			return description;
+		}
 	}
-	if (lang === "zh") {
-		return "涉及产品、研究或行业格局的新变化";
-	}
-	if (lang === "zh-Hant") {
-		return "涉及產品、研究或產業格局的新變化";
-	}
-	return "A concrete change in products, research, or the industry";
+	return;
 }
 
 const CJK_CHAR_RE = /[\u3400-\u9fff]/g;
@@ -1258,7 +1276,7 @@ async function refreshSummaryCache(
 		window,
 		SUMMARY_BACKGROUND_CACHE_TIMEOUT_MS
 	);
-	if (cachedEntry && cachedEntry.prompt === prompt) {
+	if (cachedEntry && !cachedEntry.degraded && cachedEntry.prompt === prompt) {
 		if (!(await writeHotSummaryCache(cacheTopicId, lang, cachedEntry))) {
 			throw new SummaryCacheWriteError();
 		}

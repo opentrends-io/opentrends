@@ -18,6 +18,38 @@ const topic: TopicPreset = {
 };
 
 describe("trends summary prompt", () => {
+	test("fallback omits source boilerplate and incomplete descriptions", async () => {
+		setServerEnv();
+		const { buildCrossTopicFallbackSummary } = await import(
+			"../services/get-trends-summary"
+		);
+		const cited = [
+			{ title: "研究团队发布新模型", description: "评论" },
+			{
+				title: "机器人融资取得进展",
+				description: "arXiv: 2601.12345 发布类型：新 Abstract: 研究团队提出",
+			},
+			{
+				title: "芯片制造商扩大产能",
+				description: "芯片制造商宣布新工厂将于明年投产并计划".repeat(4),
+			},
+		].map((item, index) => ({
+			n: index + 1,
+			source: "Outlet",
+			item: {
+				...item,
+				id: String(index),
+				sourceId: "example",
+				fetchedAt: Date.now(),
+				url: `https://example.com/${index}`,
+			},
+		}));
+		const text = buildCrossTopicFallbackSummary(cited, "zh");
+		expect(text).not.toContain("评论");
+		expect(text).not.toContain("arXiv:");
+		expect(text).not.toContain("…");
+	});
+
 	test("fallback groups repeated headlines and excludes bare repository promotions", async () => {
 		setServerEnv();
 		const { buildCrossTopicFallbackSummary } = await import(
@@ -151,6 +183,14 @@ describe("trends summary prompt", () => {
 			"github-trending",
 			"weibo",
 		] as const;
+		const titles = [
+			"人工智能模型公布评测成绩",
+			"机器人实验室展示新设备",
+			"芯片制造商宣布扩建工厂",
+			"科学家发现神经元新机制",
+			"开源编辑器发布桌面版本",
+			"地方政府公布数字经济规划",
+		];
 		const cited = sourceIds.map((sourceId, index) => ({
 			n: index + 1,
 			source: sourceId,
@@ -158,7 +198,7 @@ describe("trends summary prompt", () => {
 				fetchedAt: Date.UTC(2026, 8, 23, 8 - index),
 				id: `${sourceId}-1`,
 				sourceId,
-				title: `Story ${index + 1}`,
+				title: titles[index] ?? "",
 				url: `https://example.com/${sourceId}`,
 			},
 		}));
@@ -194,7 +234,7 @@ describe("trends summary prompt", () => {
 					fetchedAt: now - 2 * 60 * 60 * 1000,
 					id: "security",
 					sourceId: "github-trending",
-					title: "Critical authentication bypass fixed",
+					title: "研究团队公布模型评测结果",
 					url: "https://example.com/security",
 				},
 			},
@@ -202,7 +242,7 @@ describe("trends summary prompt", () => {
 
 		const text = buildCrossTopicFallbackSummary([...cited], "zh");
 
-		expect(text).toContain("Critical authentication bypass fixed");
+		expect(text).toContain("研究团队公布模型评测结果");
 		expect(text).toContain("新漏洞可绕过身份验证");
 		expect(text).not.toContain("Conference tickets");
 	});
