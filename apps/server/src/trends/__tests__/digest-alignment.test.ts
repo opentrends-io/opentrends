@@ -22,6 +22,14 @@ function cited(title: string, n = 1): CitedItem {
 }
 
 describe("digest alignment", () => {
+	test("restores SK hynix when the source confirms the company", () => {
+		expect(
+			alignDigest("1. **SK海信量产HBM4E** — SK hynix 开始量产 HBM4E [1]", [
+				cited("SK hynix Starts Mass Production of 8-High HBM4E"),
+			])
+		).toContain("**SK hynix量产HBM4E**");
+	});
+
 	test("checks complete lines before streaming them", () => {
 		const buffer = new DigestLineBuffer([cited("中国调整商品关税")]);
 		expect(buffer.push("1. **中国调整")).toEqual([]);

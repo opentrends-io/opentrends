@@ -8,6 +8,7 @@ const OBSERVED_BRAND_MISSPELLINGS: Record<string, string> = {
 const LATIN_WORD_RE = /[A-Za-z]{6,}/g;
 const CJK_RE = /[\u3400-\u9fff]/;
 const LATIN_RE = /[A-Za-z]/;
+const SK_HYNIX_MISSPELLING_RE = /SK\s*海信/gi;
 
 function sharedTerms(left: string, right: string): number {
 	const terms = titleTokens(right);
@@ -15,7 +16,10 @@ function sharedTerms(left: string, right: string): number {
 }
 
 function restoreBrandNames(text: string, source: string): string {
-	return text.replace(LATIN_WORD_RE, (word) => {
+	const confirmed = source.toLowerCase().includes("sk hynix")
+		? text.replace(SK_HYNIX_MISSPELLING_RE, "SK hynix")
+		: text;
+	return confirmed.replace(LATIN_WORD_RE, (word) => {
 		const known = OBSERVED_BRAND_MISSPELLINGS[word.toLowerCase()];
 		if (known && source.toLowerCase().includes(known.toLowerCase())) {
 			return known;
