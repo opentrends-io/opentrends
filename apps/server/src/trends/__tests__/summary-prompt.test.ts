@@ -18,6 +18,30 @@ const topic: TopicPreset = {
 };
 
 describe("trends summary prompt", () => {
+	test("topic fallback excludes untranslated titles and generic descriptions", async () => {
+		setServerEnv();
+		const { buildFallbackSummary } = await import(
+			"../services/get-trends-summary"
+		);
+		const cited = [
+			{ title: "New model released", description: "A model is available" },
+			{ title: "研究团队发布新模型", description: "评论" },
+		].map((item, index) => ({
+			n: index + 1,
+			source: "Outlet",
+			item: {
+				...item,
+				id: String(index),
+				sourceId: "example",
+				fetchedAt: 1,
+				url: `https://example.com/${index}`,
+			},
+		}));
+		const result = buildFallbackSummary(topic, cited, "zh");
+		expect(result).toContain("研究团队发布新模型");
+		expect(result).not.toContain("New model released");
+		expect(result).not.toContain("评论");
+	});
 	test("fallback omits source boilerplate and incomplete descriptions", async () => {
 		setServerEnv();
 		const { buildCrossTopicFallbackSummary } = await import(

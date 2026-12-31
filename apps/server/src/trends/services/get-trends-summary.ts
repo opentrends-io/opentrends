@@ -1642,12 +1642,14 @@ async function* streamGeneratedSummary(
 	}
 }
 
-function buildFallbackSummary(
+export function buildFallbackSummary(
 	topic: TopicPreset,
 	cited: CitedItem[],
 	lang: TranslationLanguage
 ): string {
-	const top = cited.slice(0, FALLBACK_ITEM_LIMIT);
+	const top = cited
+		.filter(({ item }) => isWrittenInTargetLanguage(item.title, lang))
+		.slice(0, FALLBACK_ITEM_LIMIT);
 	if (top.length === 0) {
 		if (lang === "zh") {
 			return `当前 ${topic.title} 暂时没有可用于总结的最新条目。`;
@@ -1661,7 +1663,13 @@ function buildFallbackSummary(
 		return `No recent ${topic.title} items are available for summarization yet.`;
 	}
 
-	const bullets = top.map(({ item, n }) => `- ${item.title} [${n}]`).join("\n");
+	const bullets = top
+		.map(({ item, n }, index) => {
+			const title = item.title.replace(/\s+/g, " ").replaceAll("**", "").trim();
+			const reason = fallbackEditorialReason(item, lang);
+			return `${index + 1}. **${title}**${reason ? ` — ${reason}` : ""} [${n}]`;
+		})
+		.join("\n");
 	if (lang === "zh") {
 		return [
 			`当前 ${topic.title} 的最新动态主要包括：`,
