@@ -51,14 +51,13 @@ export function alignDigest(
 			entry.takeaway,
 			`${sourceTitle} ${localized}`
 		);
-		const comparable = CJK_RE.test(aligned)
-			? CJK_RE.test(localized)
-			: LATIN_RE.test(sourceTitle);
-		if (
-			comparable &&
-			sharedTerms(aligned, localized) === 0 &&
-			sharedTerms(aligned, sourceTitle) === 0
-		) {
+		const shared = Math.max(
+			sharedTerms(aligned, localized),
+			sharedTerms(aligned, sourceTitle)
+		);
+		// A different script is not evidence of a match. Without a localized
+		// source title, require a shared name or other identifiable term.
+		if (shared === 0 && (CJK_RE.test(aligned) || LATIN_RE.test(sourceTitle))) {
 			return null;
 		}
 		if (entry.reason && sharedTerms(aligned, entry.reason) === 0) {

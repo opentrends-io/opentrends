@@ -22,6 +22,21 @@ function cited(title: string, n = 1): CitedItem {
 }
 
 describe("digest alignment", () => {
+	test("rejects a Chinese takeaway attached to an unrelated English article", () => {
+		expect(
+			alignDigest(
+				"1. **美国联邦调查局正调查谷歌Gemini代码泄露事件** — 调查仍在进行 [1]",
+				[cited("Build Your 2026 Archive — My Year in Code, Posts, and Karma")]
+			)
+		).toBeNull();
+	});
+
+	test("keeps a translated headline with an identifiable source name", () => {
+		const text = "1. **Gemini 推出新功能** — Gemini 面向用户更新 [1]";
+		expect(alignDigest(text, [cited("Gemini launches a new feature")])).toBe(
+			text
+		);
+	});
 	test("restores SK hynix when the source confirms the company", () => {
 		expect(
 			alignDigest("1. **SK海信量产HBM4E** — SK hynix 开始量产 HBM4E [1]", [
