@@ -18,6 +18,96 @@ const topic: TopicPreset = {
 };
 
 describe("trends summary prompt", () => {
+	test("topic fallback excludes untranslated titles and generic descriptions", async () => {
+		setServerEnv();
+		const { buildFallbackSummary } = await import(
+			"../services/get-trends-summary"
+		);
+		const cited = [
+			{ title: "New model released", description: "A model is available" },
+			{ title: "研究团队发布新模型", description: "评论" },
+		].map((item, index) => ({
+			n: index + 1,
+			source: "Outlet",
+			item: {
+				...item,
+				id: String(index),
+				sourceId: "example",
+				fetchedAt: 1,
+				url: `https://example.com/${index}`,
+			},
+		}));
+		const result = buildFallbackSummary(topic, cited, "zh");
+		expect(result).toContain("研究团队发布新模型");
+		expect(result).not.toContain("New model released");
+		expect(result).not.toContain("评论");
+	});
+	test("fallback omits source boilerplate and incomplete descriptions", async () => {
+		setServerEnv();
+		const { buildCrossTopicFallbackSummary } = await import(
+			"../services/get-trends-summary"
+		);
+		const cited = [
+			{ title: "研究团队发布新模型", description: "评论" },
+			{
+				title: "机器人融资取得进展",
+				description: "arXiv: 2601.12345 发布类型：新 Abstract: 研究团队提出",
+			},
+			{
+				title: "芯片制造商扩大产能",
+				description: "芯片制造商宣布新工厂将于明年投产并计划".repeat(4),
+			},
+		].map((item, index) => ({
+			n: index + 1,
+			source: "Outlet",
+			item: {
+				...item,
+				id: String(index),
+				sourceId: "example",
+				fetchedAt: Date.now(),
+				url: `https://example.com/${index}`,
+			},
+		}));
+		const text = buildCrossTopicFallbackSummary(cited, "zh");
+		expect(text).not.toContain("评论");
+		expect(text).not.toContain("arXiv:");
+		expect(text).not.toContain("…");
+	});
+
+	test("fallback groups repeated headlines and excludes bare repository promotions", async () => {
+		setServerEnv();
+		const { buildCrossTopicFallbackSummary } = await import(
+			"../services/get-trends-summary"
+		);
+		const titles = [
+			"特朗普拒绝签署AI芯片出口法案，称会严重损害美中关系",
+			"特朗普警告新的芯片出口限制可能促使中国入侵台湾，引发第三次世界大战",
+			"特朗普警告共和党人，芯片出口法案将使对台湾的攻击不可避免",
+			"独家：特朗普警告芯片法案可能引发第三次世界大战",
+			"日本1966年出生人数骤降的原因",
+			"Thysrael / Horizon",
+		];
+		const cited = titles.map((title, index) => ({
+			n: index + 1,
+			source: index === 5 ? "GitHub Trending" : `Outlet ${index}`,
+			item: {
+				description:
+					index === 5
+						? "你的专属AI驱动新闻雷达。每日生成中英文简报。"
+						: undefined,
+				fetchedAt: Date.now(),
+				id: String(index),
+				sourceId: index === 5 ? "github-trending" : `source-${index}`,
+				title,
+				url: `https://example.com/${index}`,
+			},
+		}));
+		const text = buildCrossTopicFallbackSummary(cited, "zh");
+		expect(text.split("\n")).toHaveLength(2);
+		expect(text).not.toContain("Thysrael / Horizon");
+		expect(text.match(/特朗普/g)).toHaveLength(1);
+	});
+
 	test("includes source item dates so summaries can prioritize recent updates", async () => {
 		setServerEnv();
 		const { buildPrompt } = await import("../services/get-trends-summary");
@@ -117,6 +207,14 @@ describe("trends summary prompt", () => {
 			"github-trending",
 			"weibo",
 		] as const;
+		const titles = [
+			"人工智能模型公布评测成绩",
+			"机器人实验室展示新设备",
+			"芯片制造商宣布扩建工厂",
+			"科学家发现神经元新机制",
+			"开源编辑器发布桌面版本",
+			"地方政府公布数字经济规划",
+		];
 		const cited = sourceIds.map((sourceId, index) => ({
 			n: index + 1,
 			source: sourceId,
@@ -124,7 +222,7 @@ describe("trends summary prompt", () => {
 				fetchedAt: Date.UTC(2026, 8, 23, 8 - index),
 				id: `${sourceId}-1`,
 				sourceId,
-				title: `Story ${index + 1}`,
+				title: titles[index] ?? "",
 				url: `https://example.com/${sourceId}`,
 			},
 		}));
@@ -160,7 +258,7 @@ describe("trends summary prompt", () => {
 					fetchedAt: now - 2 * 60 * 60 * 1000,
 					id: "security",
 					sourceId: "github-trending",
-					title: "Critical authentication bypass fixed",
+					title: "研究团队公布模型评测结果",
 					url: "https://example.com/security",
 				},
 			},
@@ -168,7 +266,7 @@ describe("trends summary prompt", () => {
 
 		const text = buildCrossTopicFallbackSummary([...cited], "zh");
 
-		expect(text).toContain("Critical authentication bypass fixed");
+		expect(text).toContain("研究团队公布模型评测结果");
 		expect(text).toContain("新漏洞可绕过身份验证");
 		expect(text).not.toContain("Conference tickets");
 	});

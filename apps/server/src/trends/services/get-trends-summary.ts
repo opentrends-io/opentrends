@@ -38,6 +38,7 @@ import {
 } from "./get-trends-page";
 import { llmProviderOptions } from "./llm";
 import { isSiliconFlow, trackSiliconFlowModel } from "./llm-usage";
+import { titleTokens } from "./top-stories-rank";
 import type { TranslationLanguage } from "./translate-news-items";
 
 // Clients that still read citations from the response header only get this
@@ -137,6 +138,14 @@ const CACHED_CHUNK_SIZE = 128;
 const CACHED_CHUNK_DELAY_MS = 4;
 const PROMOTIONAL_TITLE_RE =
 	/\b(?:tickets?|sale|save \$|discount|coupon|sponsored|giveaway|hiring|jobs?)\b|门票|优惠|折扣|促销|招聘|报名|早鸟|抽奖/i;
+const REPOSITORY_SLUG_RE = /^[\w.-]+\s*\/\s*[\w.-]+$/;
+const FALLBACK_BOILERPLATE_RE =
+	/(?:\barxiv\s*:|\babstract\s*:|\bcomments?\s*:|发布类型\s*[:：]|^评论$|^comments?$|首次发表于)/i;
+const FALLBACK_SENTENCE_END_RE = /[。！？]|[.!?](?=\s|$)/g;
+const FALLBACK_FRAGMENT_RE =
+	/(?:…|\.\.\.|[:：]|\b(?:from|to|the|a|and|of))\s*$/i;
+const ROUTINE_PATCH_RE =
+	/(?:\b\d+\.\d+\.\d+\b.*(?:修复|补丁|bug fixes|fixes)|(?:修复|补丁|bug fixes|fixes).*\b\d+\.\d+\.\d+\b)/i;
 const HIGH_SIGNAL_TITLE_RE =
 	/\b(?:release|launch|open.?source|security|vulnerab|breach|regulat|funding|acqui|research|study|benchmark|model|chip|robot|clinical|approval)\b|发布|开源|安全|漏洞|泄露|监管|法规|融资|收购|研究|模型|芯片|机器人|临床|获批|突破/i;
 
@@ -792,11 +801,14 @@ export function buildCrossTopicFallbackSummary(
 	cited: CitedItem[],
 	lang: TranslationLanguage
 ): string {
-	const selected = selectCrossTopicFallbackItems(cited);
+	const selected = selectCrossTopicFallbackItems(
+		cited.filter(({ item }) => isWrittenInTargetLanguage(item.title, lang))
+	);
 	return selected
 		.map(({ item, n }, index) => {
 			const title = item.title.replace(/\s+/g, " ").replaceAll("**", "").trim();
-			return `${index + 1}. **${title}** — ${fallbackEditorialReason(item, lang)} [${n}]`;
+			const reason = fallbackEditorialReason(item, lang);
+			return `${index + 1}. **${title}**${reason ? ` — ${reason}` : ""} [${n}]`;
 		})
 		.join("\n");
 }
@@ -810,6 +822,16 @@ function fallbackCandidates(cited: CitedItem[]): CitedItem[] {
 	const normalized: CitedItem[] = [];
 	const seenUrls = new Set<string>();
 	for (const entry of cited) {
+		// A repository slug and its README tagline do not establish a news event.
+		if (
+			entry.item.sourceId.startsWith("github-trending") &&
+			REPOSITORY_SLUG_RE.test(entry.item.title.trim())
+		) {
+			continue;
+		}
+		if (ROUTINE_PATCH_RE.test(entry.item.title)) {
+			continue;
+		}
 		if (seenUrls.has(entry.item.url)) {
 			continue;
 		}
@@ -819,7 +841,42 @@ function fallbackCandidates(cited: CitedItem[]): CitedItem[] {
 	const withoutPromotions = normalized.filter(
 		(entry) => !PROMOTIONAL_TITLE_RE.test(entry.item.title)
 	);
-	return withoutPromotions.length > 0 ? withoutPromotions : normalized;
+	return withoutPromotions;
+}
+
+function sameFallbackStory(a: CitedItem, b: CitedItem): boolean {
+	if (a === b) {
+		return true;
+	}
+	if (a.story && b.story && a.story.lead === b.story.lead) {
+		return true;
+	}
+	// Compare the original and translated titles when available. Require
+	// several shared terms so a company name alone cannot merge two stories.
+	const titles = (entry: CitedItem) => [
+		entry.item.title,
+		entry.item.original?.title ?? entry.item.title,
+	];
+	return titles(a).some((left) =>
+		titles(b).some((right) => {
+			const x = titleTokens(left);
+			const y = titleTokens(right);
+			let shared = 0;
+			for (const token of x) {
+				if (y.has(token)) {
+					shared += 1;
+				}
+			}
+			return shared >= 4 && shared / Math.min(x.size, y.size) >= 0.2;
+		})
+	);
+}
+
+function repeatsSelectedStory(
+	selected: readonly CitedItem[],
+	candidate: CitedItem
+): boolean {
+	return selected.some((entry) => sameFallbackStory(entry, candidate));
 }
 
 function scoreFallbackCandidates(
@@ -849,14 +906,13 @@ function scoreFallbackCandidates(
 function selectCrossTopicFallbackItems(cited: CitedItem[]): CitedItem[] {
 	const scored = scoreFallbackCandidates(fallbackCandidates(cited));
 	const selected: CitedItem[] = [];
-	const selectedEntries = new Set<CitedItem>();
 	const topicCounts = new Map<string, number>();
 	const sourceCounts = new Map<string, number>();
 	while (selected.length < Math.min(10, scored.length)) {
 		let bestIndex = -1;
 		let bestScore = Number.NEGATIVE_INFINITY;
 		for (const [index, candidate] of scored.entries()) {
-			if (selectedEntries.has(candidate.entry)) {
+			if (repeatsSelectedStory(selected, candidate.entry)) {
 				continue;
 			}
 			const topicId = topicForSource(candidate.entry.item.sourceId) ?? "other";
@@ -879,7 +935,6 @@ function selectCrossTopicFallbackItems(cited: CitedItem[]): CitedItem[] {
 			break;
 		}
 		selected.push(best);
-		selectedEntries.add(best);
 		const topicId = topicForSource(best.item.sourceId) ?? "other";
 		topicCounts.set(topicId, (topicCounts.get(topicId) ?? 0) + 1);
 		sourceCounts.set(best.source, (sourceCounts.get(best.source) ?? 0) + 1);
@@ -890,7 +945,7 @@ function selectCrossTopicFallbackItems(cited: CitedItem[]): CitedItem[] {
 function fallbackEditorialReason(
 	item: NewsItem,
 	lang: TranslationLanguage
-): string {
+): string | undefined {
 	const description = item.description
 		?.replace(/<[^>]+>/g, " ")
 		.replace(/\s+/g, " ")
@@ -898,21 +953,26 @@ function fallbackEditorialReason(
 	if (
 		description &&
 		!isDescriptionRedundant(item.title, description) &&
+		!FALLBACK_BOILERPLATE_RE.test(description) &&
 		isWrittenInTargetLanguage(description, lang)
 	) {
 		const limit = lang === "zh" || lang === "zh-Hant" ? 44 : 120;
 		const characters = Array.from(description);
-		return characters.length > limit
-			? `${characters.slice(0, limit).join("")}…`
-			: description;
+		const start = characters.slice(0, limit).join("");
+		const endings = [...start.matchAll(FALLBACK_SENTENCE_END_RE)];
+		const end = endings.at(-1)?.index;
+		if (end !== undefined && end >= 10) {
+			return start.slice(0, end + 1);
+		}
+		if (
+			characters.length <= limit &&
+			characters.length >= 12 &&
+			!FALLBACK_FRAGMENT_RE.test(description)
+		) {
+			return description;
+		}
 	}
-	if (lang === "zh") {
-		return "涉及产品、研究或行业格局的新变化";
-	}
-	if (lang === "zh-Hant") {
-		return "涉及產品、研究或產業格局的新變化";
-	}
-	return "A concrete change in products, research, or the industry";
+	return;
 }
 
 const CJK_CHAR_RE = /[\u3400-\u9fff]/g;
@@ -1216,7 +1276,7 @@ async function refreshSummaryCache(
 		window,
 		SUMMARY_BACKGROUND_CACHE_TIMEOUT_MS
 	);
-	if (cachedEntry && cachedEntry.prompt === prompt) {
+	if (cachedEntry && !cachedEntry.degraded && cachedEntry.prompt === prompt) {
 		if (!(await writeHotSummaryCache(cacheTopicId, lang, cachedEntry))) {
 			throw new SummaryCacheWriteError();
 		}
@@ -1582,12 +1642,14 @@ async function* streamGeneratedSummary(
 	}
 }
 
-function buildFallbackSummary(
+export function buildFallbackSummary(
 	topic: TopicPreset,
 	cited: CitedItem[],
 	lang: TranslationLanguage
 ): string {
-	const top = cited.slice(0, FALLBACK_ITEM_LIMIT);
+	const top = cited
+		.filter(({ item }) => isWrittenInTargetLanguage(item.title, lang))
+		.slice(0, FALLBACK_ITEM_LIMIT);
 	if (top.length === 0) {
 		if (lang === "zh") {
 			return `当前 ${topic.title} 暂时没有可用于总结的最新条目。`;
@@ -1601,7 +1663,13 @@ function buildFallbackSummary(
 		return `No recent ${topic.title} items are available for summarization yet.`;
 	}
 
-	const bullets = top.map(({ item, n }) => `- ${item.title} [${n}]`).join("\n");
+	const bullets = top
+		.map(({ item, n }, index) => {
+			const title = item.title.replace(/\s+/g, " ").replaceAll("**", "").trim();
+			const reason = fallbackEditorialReason(item, lang);
+			return `${index + 1}. **${title}**${reason ? ` — ${reason}` : ""} [${n}]`;
+		})
+		.join("\n");
 	if (lang === "zh") {
 		return [
 			`当前 ${topic.title} 的最新动态主要包括：`,
